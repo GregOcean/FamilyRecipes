@@ -310,12 +310,17 @@ class FoundationIntegrationTest {
         return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     }
     Recipe recipe(String visibility) {
-        Recipe r = new Recipe(); r.setName("test dish"); r.setCreatorId(owner); r.setVisibility(visibility);
+        Recipe r = new Recipe(); r.setName("test dish"); r.setCreatorId(owner);
+        // Public creation now requires an image; create private, attach one, then publish.
+        r.setVisibility(visibility.equals("public") ? "private" : visibility);
         if (visibility.equals("group")) r.setSharedGroupIds("["+group+"]");
-        // Legacy private fixtures exercise pre-migration read permissions, not new writes.
-        if(visibility.equals("private"))r.setVisibility("public");
         var saved=recipes.createRecipe(r, null, null, null, null, null);
-        if(visibility.equals("private")) {db.update("UPDATE recipe SET visibility='private' WHERE id=?",saved.getId());saved.setVisibility("private");}
+        if(visibility.equals("public")) {
+            String image="https://example.com/test-cover.jpg";
+            db.update("INSERT INTO recipe_image(recipe_id,url,category,position) VALUES(?,?,?,0)",saved.getId(),image,"cover");
+            db.update("UPDATE recipe SET visibility='public',cover_image=? WHERE id=?",image,saved.getId());
+            saved.setVisibility("public");saved.setCoverImage(image);
+        }
         return saved;
     }
 
@@ -454,23 +459,42 @@ class FoundationIntegrationTest {
         var legacy=recipe("private");var restricted=recipe("group");
         String sql=new String(new org.springframework.core.io.ClassPathResource("migrations/2026-11-08-public-recipes.sql").getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
         // Avoid DDL's implicit commit in this rollback-isolated test; check the data migration twice.
-        String update=sql.substring(sql.indexOf("UPDATE"),sql.indexOf(';'));
+        String update=sql.substring(sql.indexOf("UPDATE"),sql.lastIndexOf(';'));
         db.update(update);db.update(update);
         assertEquals("public",recipeMapper.findById(legacy.getId()).getVisibility());
         assertEquals("group",recipeMapper.findById(restricted.getId()).getVisibility());
     }
-    @Test void newRecipeDefaultsToPublicAndPrivateWritesAreRejected() {
+    @Test void publicImageGuardMigrationPrivatizesOnlyImageLessPublicRecipes() throws Exception {
+        var withImage=recipe("public");
+        var noImage=recipe("group");
+        db.update("UPDATE recipe SET visibility='public',cover_image='' WHERE id=?",noImage.getId());
+        var withStepImage=recipe("group");
+        db.update("UPDATE recipe SET visibility='public' WHERE id=?",withStepImage.getId());
+        db.update("INSERT INTO cooking_step(recipe_id,step_number,description,image) VALUES(?,1,'step','https://example.com/step.jpg')",withStepImage.getId());
+        String sql=new String(new org.springframework.core.io.ClassPathResource("migrations/2026-11-26-public-recipe-image-guard.sql").getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        String update=sql.substring(sql.indexOf("UPDATE"),sql.lastIndexOf(';'));
+        db.update(update);db.update(update);
+        assertEquals("public",recipeMapper.findById(withImage.getId()).getVisibility());
+        assertEquals("private",recipeMapper.findById(noImage.getId()).getVisibility());
+        assertEquals("public",recipeMapper.findById(withStepImage.getId()).getVisibility());
+        assertEquals("[]",recipeMapper.findById(noImage.getId()).getSharedGroupIds());
+    }
+    @Test void publicRecipeNeedsImageAndPrivateWritesAreAllowed() {
         Recipe r = new Recipe(); r.setName("默认公开"); r.setCreatorId(owner);
-        var saved = recipes.createRecipe(r,null,null,null,null,null);
-        assertEquals("public",saved.getVisibility());
-        assertNotNull(recipes.getRecipeDetail(saved.getId(),outsider));
-        r.setId(null);r.setVisibility("private");
         assertThrows(ApiException.class,()->recipes.createRecipe(r,null,null,null,null,null));
-        saved.setVisibility("private");
+        r.setVisibility("private");
+        var saved=recipes.createRecipe(r,null,null,null,null,null);
+        assertEquals("private",saved.getVisibility());
+        assertThrows(ApiException.class,()->recipes.getRecipeDetail(saved.getId(),outsider));
+        saved.setVisibility("public");
         assertThrows(ApiException.class,()->recipes.updateRecipe(saved,null,null,null,null,null));
+        String image="https://example.com/owner-cover.jpg";
+        db.update("UPDATE recipe SET cover_image=? WHERE id=?",image,saved.getId());
+        saved.setCoverImage(image);
+        assertEquals("public",recipes.updateRecipe(saved,null,null,null,null,null).getVisibility());
     }
     @Test void externalLinksKeepNotesAndUserOrderAcrossEdits() {
-        Recipe r = new Recipe(); r.setName("多来源菜谱"); r.setCreatorId(owner); r.setVisibility("public");
+        Recipe r = new Recipe(); r.setName("多来源菜谱"); r.setCreatorId(owner); r.setVisibility("private");
         ExternalRecipe a = new ExternalRecipe(); a.setTitle("视频"); a.setUrl("https://youtu.be/demo");
         a.setNotes("孩子吃可以省略辣椒"); a.setSource("wrong"); a.setSortOrder(99);
         ExternalRecipe b = new ExternalRecipe(); b.setTitle("步骤"); b.setUrl("https://www.instagram.com/p/demo");
@@ -1113,14 +1137,16 @@ class FoundationIntegrationTest {
     @Autowired com.familyrecipes.controller.CatalogImportController catalog;
     @Test void catalogImportIsAdminOnlyAndIdempotent() throws Exception {
         org.springframework.test.util.ReflectionTestUtils.setField(catalog,"admin",owner);
-        String payload="{\"provenance\":{\"source\":\"test\",\"source_id\":\"one\",\"source_url\":\"https://example.com\",\"author\":\"Test\",\"license\":\"CC0\",\"license_url\":\"https://creativecommons.org/publicdomain/zero/1.0/\"},\"recipe\":{\"name\":\"Test imported recipe\"},\"steps\":[{\"step_number\":1,\"description\":\"Cook\"}],\"ingredients\":[],\"tags\":[]}";
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",bytes);
+        String image=media.upload(new MockMultipartFile("file","catalog.png","image/png",bytes.toByteArray()),owner,"cover");
+        String payload="{\"provenance\":{\"source\":\"test\",\"source_id\":\"one\",\"source_url\":\"https://example.com\",\"author\":\"Test\",\"license\":\"CC0\",\"license_url\":\"https://creativecommons.org/publicdomain/zero/1.0/\"},\"recipe\":{\"name\":\"Test imported recipe\",\"cover_image\":\""+image+"\"},\"steps\":[{\"step_number\":1,\"description\":\"Cook\"}],\"ingredients\":[],\"tags\":[]}";
         try {
             mvc.perform(post("/api/catalog/import").header("Authorization",otherAuth).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
             String first=mvc.perform(post("/api/catalog/import").header("Authorization",ownerAuth).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             String second=mvc.perform(post("/api/catalog/import").header("Authorization",ownerAuth).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             assertEquals(json.readTree(first).get("data"),json.readTree(second).get("data"));
             long id=json.readTree(first).get("data").asLong();
-            assertEquals("public",recipeMapper.findById(id).getVisibility());
+            assertEquals("private",recipeMapper.findById(id).getVisibility());
             var adapted=workflows.adapt(id,owner,kitchen);
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM recipe_provenance WHERE recipe_id=?",Integer.class,adapted.getId()));
             mvc.perform(put("/api/recipes/"+id).header("Authorization",otherAuth).contentType(MediaType.APPLICATION_JSON).content("{\"recipe\":{\"name\":\"Changed\"}}"))

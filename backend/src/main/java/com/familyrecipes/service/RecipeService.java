@@ -68,6 +68,23 @@ public class RecipeService {
         link.setSortOrder(position);
     }
 
+    /**
+     * Public recipes must carry at least one owned image. No placeholder or generated cover is
+     * created: an image-less recipe must be saved as private instead.
+     */
+    private void requirePublicImage(Long recipeId, String visibility) {
+        if (!"public".equals(visibility)) return;
+        String image = db.queryForObject(
+            "SELECT COALESCE(NULLIF(cover_image,''),"
+            + "(SELECT url FROM recipe_image WHERE recipe_id=? AND COALESCE(url,'')<>'' ORDER BY position,id LIMIT 1),"
+            + "(SELECT image FROM cooking_step WHERE recipe_id=? AND COALESCE(image,'')<>'' ORDER BY step_number,id LIMIT 1),"
+            + "'') FROM recipe WHERE id=?",
+            String.class, recipeId, recipeId, recipeId);
+        if (image == null || image.isBlank())
+            throw new com.familyrecipes.common.ApiException(400,
+                "公开菜谱至少需要一张图片，请先添加图片或设为仅自己可见 / Public recipes need at least one image");
+    }
+
     private void validateMedia(Recipe recipe, List<CookingStep> steps, List<ExternalRecipe> links) {
         if (links != null) {
             if (links.size()>30) throw new com.familyrecipes.common.ApiException(400,"最多添加30个外部链接");
@@ -179,6 +196,7 @@ public class RecipeService {
             images.delete(recipeId);
             for(RecipeImage image:recipe.getImages()) images.insert(recipeId,image);
         }
+        requirePublicImage(recipeId, recipe.getVisibility());
         if(recipe.getSourceRecipeId()!=null) db.update(
             "INSERT INTO recipe_provenance(recipe_id,source_identity,metadata) "
             + "SELECT ?,SHA2(CONCAT(source_identity,':adaptation:',?),256),"
@@ -255,6 +273,7 @@ public class RecipeService {
             images.delete(recipeId);
             for(RecipeImage image:recipe.getImages()) images.insert(recipeId,image);
         }
+        requirePublicImage(recipeId, recipe.getVisibility());
         previousUrls.forEach(media::retireIfUnlinked);
         return getRecipeDetail(recipeId, recipe.getCreatorId());
     }

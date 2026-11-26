@@ -496,4 +496,8 @@
   <string name="ui_88d24f25df" formatted="false">Add tutorial link</string>
   <string name="ui_ba6e91fa9e" formatted="false">Permissions</string>
   <string name="ui_e2edde5adb" formatted="false">Expand</string>
+  <string name="recipe_public_needs_image" formatted="false">Public recipe needs an image</string>
+  <string name="recipe_public_needs_image_message" formatted="false">Public recipes need at least one image. Add an image first, or save it as visible only to you.</string>
+  <string name="recipe_add_image" formatted="false">Add image</string>
+  <string name="recipe_save_private" formatted="false">Save as only me</string>
 </resources>

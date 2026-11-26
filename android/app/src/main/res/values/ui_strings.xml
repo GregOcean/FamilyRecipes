@@ -461,4 +461,8 @@
   <string name="ui_88d24f25df" formatted="false">添加外部做法链接</string>
   <string name="ui_ba6e91fa9e" formatted="false">权限</string>
   <string name="ui_e2edde5adb" formatted="false">展开</string>
+  <string name="recipe_public_needs_image" formatted="false">公开菜谱需要图片</string>
+  <string name="recipe_public_needs_image_message" formatted="false">公开菜谱至少需要一张图片。请先添加图片，或设为仅自己可见后保存。</string>
+  <string name="recipe_add_image" formatted="false">添加图片</string>
+  <string name="recipe_save_private" formatted="false">仅自己可见保存</string>
 </resources>

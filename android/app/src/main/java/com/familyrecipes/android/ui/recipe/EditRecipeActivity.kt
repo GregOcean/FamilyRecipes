@@ -447,9 +447,9 @@ class EditRecipeActivity : AppCompatActivity() {
      * 更新权限显示
      */
     private fun updatePermissionDisplay() {
-        if(selectedVisibility!="group")selectedVisibility="public"
         val subtitle = when (selectedVisibility) {
             "public" -> UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43)
+            "private" -> UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab)
             "group" -> {
                 if (selectedGroupIds.isEmpty()) {
                     // 显示当前厨房名称
@@ -470,25 +470,67 @@ class EditRecipeActivity : AppCompatActivity() {
      * 显示权限选择对话框
      */
     private fun showPermissionDialog() {
-        val options = arrayOf(UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43), UiStrings.s(com.familyrecipes.android.R.string.ui_012b318667))
+        val options = arrayOf(
+            UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43),
+            UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab),
+            UiStrings.s(com.familyrecipes.android.R.string.ui_012b318667)
+        )
 
         AlertDialog.Builder(this)
             .setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_f964950720))
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> {
-                        // 公开可见
-                        selectedVisibility = "public"
+                    0 -> choosePublicVisibility()
+                    1 -> {
+                        selectedVisibility = "private"
                         selectedGroupIds.clear()
                         updatePermissionDisplay()
                     }
-                    1 -> {
+                    2 -> {
                         // 分享给群组
                         showGroupSelectionDialog()
                     }
                 }
             }
             .show()
+    }
+
+    private fun choosePublicVisibility() {
+        if (hasAnyImage()) {
+            selectedVisibility = "public"
+            selectedGroupIds.clear()
+            updatePermissionDisplay()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.recipe_public_needs_image)
+            .setMessage(R.string.recipe_public_needs_image_message)
+            .setPositiveButton(R.string.recipe_add_image) { _, _ ->
+                pickImageLauncher.launch("image/*")
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun hasAnyImage(): Boolean =
+        selectedImages.isNotEmpty() || stepDrafts.any { !it.image.isNullOrBlank() }
+
+    private fun ensurePublicImageCanSave(save: () -> Unit): Boolean {
+        if (selectedVisibility != "public" || hasAnyImage()) return true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.recipe_public_needs_image)
+            .setMessage(R.string.recipe_public_needs_image_message)
+            .setPositiveButton(R.string.recipe_add_image) { _, _ ->
+                pickImageLauncher.launch("image/*")
+            }
+            .setNegativeButton(R.string.recipe_save_private) { _, _ ->
+                selectedVisibility = "private"
+                selectedGroupIds.clear()
+                updatePermissionDisplay()
+                save()
+            }
+            .show()
+        return false
     }
 
     /**
@@ -580,6 +622,7 @@ class EditRecipeActivity : AppCompatActivity() {
     }
 
     private fun publishRecipe() {
+        if (!ensurePublicImageCanSave(::publishRecipe)) return
         // 禁用发布按钮，防止重复提交
         saveDraft()
         setEditingEnabled(false)
@@ -694,6 +737,7 @@ class EditRecipeActivity : AppCompatActivity() {
     }
 
     private fun updateRecipe() {
+        if (!ensurePublicImageCanSave(::updateRecipe)) return
         // 禁用按钮，防止重复提交
         saveDraft()
         setEditingEnabled(false)
@@ -929,7 +973,7 @@ class EditRecipeActivity : AppCompatActivity() {
         linkAdapter.notifyDataSetChanged()
 
         // 加载权限信息
-        selectedVisibility = recipe.visibility?.takeIf { it == "group" } ?: "public"
+        selectedVisibility = recipe.visibility?.takeIf { it == "group" || it == "private" } ?: "public"
         recipe.sharedGroupIds?.let { json ->
             try {
                 val groupIds = com.google.gson.Gson().fromJson(json, Array<Long>::class.java)

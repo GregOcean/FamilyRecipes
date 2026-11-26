@@ -59,7 +59,9 @@ public class CatalogImportController {
         var existing=db.queryForList("SELECT recipe_id FROM recipe_provenance WHERE source_identity=?",Long.class,identity);
         if(!existing.isEmpty())return Result.success(existing.get(0));
         Recipe recipe=json.treeToValue(body.path("recipe"),Recipe.class);
-        recipe.setId(null);recipe.setCreatorId(admin);recipe.setVisibility("public");recipe.setKitchenId(null);recipe.setOwnerGroupId(null);recipe.setSharedGroupIds("[]");recipe.setSourceRecipeId(null);
+        // Catalog imports are staged privately until the admin attaches a licensed image.
+        // This keeps every public recipe image-backed and avoids placeholder covers.
+        recipe.setId(null);recipe.setCreatorId(admin);recipe.setVisibility("private");recipe.setKitchenId(null);recipe.setOwnerGroupId(null);recipe.setSharedGroupIds("[]");recipe.setSourceRecipeId(null);
         List<RecipeIngredient> ingredients=new ArrayList<>();
         if(body.path("ingredients").size()>100)throw new ApiException(400,"食材过多");
         for(JsonNode item:body.path("ingredients")) {

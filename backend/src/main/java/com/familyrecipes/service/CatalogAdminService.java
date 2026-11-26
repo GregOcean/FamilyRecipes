@@ -38,8 +38,8 @@ public class CatalogAdminService {
     private Path folder(String id) throws IOException { UUID.fromString(id);return root().resolve(id); }
     public Map<String,Object> recipes(String q, int page, boolean missing) {
         if(q.length()>100 || page<0 || page>10000)throw new ApiException(400,"查询参数不正确");
-        String where=" FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE r.visibility='public' AND (r.name LIKE ? OR EXISTS (SELECT 1 FROM content_translations t WHERE t.source_hash=SHA2(r.name,256) AND t.status='ready' AND t.translated_text LIKE ?))";
-        if(missing)where+=" AND (COALESCE(r.cover_image,'')='' OR (SELECT COUNT(*) FROM external_recipe e WHERE e.recipe_id=r.id)<2)";
+        String where=" FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE (r.visibility='public' OR r.visibility='private') AND (r.name LIKE ? OR EXISTS (SELECT 1 FROM content_translations t WHERE t.source_hash=SHA2(r.name,256) AND t.status='ready' AND t.translated_text LIKE ?))";
+        if(missing)where+=" AND (COALESCE(r.cover_image,'')='' AND NOT EXISTS(SELECT 1 FROM recipe_image i WHERE i.recipe_id=r.id) OR (SELECT COUNT(*) FROM external_recipe e WHERE e.recipe_id=r.id)<2)";
         String pattern="%"+q.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";
         var rows=db.queryForList("SELECT r.id,r.name,r.cover_image,(SELECT COUNT(*) FROM external_recipe e WHERE e.recipe_id=r.id) AS link_count"+where+" ORDER BY r.id LIMIT 30 OFFSET ?",pattern,pattern,page*30);
         return Map.of("items",rows,"total",db.queryForObject("SELECT COUNT(*)"+where,Long.class,pattern,pattern),"page",page);
@@ -51,8 +51,8 @@ public class CatalogAdminService {
         if(key().isBlank())throw new ApiException(400,"服务器尚未配置搜索API密钥");
         List<Map<String,Object>> snapshots=new ArrayList<>();
         for(Long id:ids) {
-            var rows=db.queryForList("SELECT r.id,r.name,IF(COALESCE(r.cover_image,'')<>'' OR EXISTS(SELECT 1 FROM recipe_image i WHERE i.recipe_id=r.id),1,0) AS has_image FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE r.id=? AND r.visibility='public'",id);
-            if(rows.isEmpty())throw new ApiException(400,"只能选择公开的初始化菜谱");
+            var rows=db.queryForList("SELECT r.id,r.name,IF(COALESCE(r.cover_image,'')<>'' OR EXISTS(SELECT 1 FROM recipe_image i WHERE i.recipe_id=r.id),1,0) AS has_image FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE r.id=?",id);
+            if(rows.isEmpty())throw new ApiException(400,"只能选择初始化菜谱");
             var row=rows.get(0);
             row.put("existing_links",db.queryForList("SELECT url FROM external_recipe WHERE recipe_id=?",String.class,id));
             row.put("tags",db.queryForList("SELECT tag_value FROM recipe_tag WHERE recipe_id=?",String.class,id));
@@ -183,8 +183,8 @@ public class CatalogAdminService {
         final String url=uploaded,creditHash=hash;final JsonNode credit=picture;
         try {
             tx.executeWithoutResult(status->{
-                var recipe=db.queryForList("SELECT r.id FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE r.id=? AND r.visibility='public' FOR UPDATE",recipeId);
-                if(recipe.isEmpty())throw new ApiException(409,"菜谱已删除或不再公开");
+                var recipe=db.queryForList("SELECT r.id FROM recipe r JOIN recipe_provenance p ON p.recipe_id=r.id WHERE r.id=? FOR UPDATE",recipeId);
+                if(recipe.isEmpty())throw new ApiException(409,"菜谱已删除或不是目录菜谱");
                 for(JsonNode l:selected) {
                     String target=l.path("url").asText();if(target.length()>500)throw new ApiException(400,"链接过长");
                     if(db.queryForObject("SELECT COUNT(*) FROM external_recipe WHERE recipe_id=? AND url=?",Integer.class,recipeId,target)==0)
@@ -192,7 +192,7 @@ public class CatalogAdminService {
                 }
                 if(url!=null) {
                     db.update("INSERT INTO recipe_image(recipe_id,url,category,caption,position) VALUES(?,?,'cover','',0)",recipeId,url);
-                    db.update("UPDATE recipe SET cover_image=? WHERE id=? AND COALESCE(cover_image,'')=''",url,recipeId);
+                    db.update("UPDATE recipe SET cover_image=COALESCE(NULLIF(cover_image,''), ?), visibility='public' WHERE id=?",url,recipeId);
                     db.update("INSERT INTO catalog_media_credit(recipe_id,source_hash,metadata,media_url) VALUES(?,?,?,?)",recipeId,creditHash,credit.toString(),url);
                     try {
                         var provenance=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(db.queryForObject("SELECT metadata FROM recipe_provenance WHERE recipe_id=?",String.class,recipeId));

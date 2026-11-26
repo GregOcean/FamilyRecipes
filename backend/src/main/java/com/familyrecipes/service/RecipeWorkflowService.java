@@ -264,7 +264,7 @@ public class RecipeWorkflowService {
     r.setName(r.getName().substring(0, Math.min(90, r.getName().length())) + " · 我的做法");
     r.setId(null);
     r.setCreatorId(user);
-    r.setVisibility("public");
+    r.setVisibility("public".equals(r.getVisibility()) ? "public" : "private");
     r.setSharedGroupIds("[]");
     r.setKitchenId(kitchen);
     r.setOwnerGroupId(null);
