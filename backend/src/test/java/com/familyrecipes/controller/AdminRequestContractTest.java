@@ -1,5 +1,6 @@
 package com.familyrecipes.controller;
 
+import com.familyrecipes.ai.AiAdminService;
 import com.familyrecipes.common.ApiExceptionHandler;
 import com.familyrecipes.config.WebConfig;
 import com.familyrecipes.interceptor.AuthInterceptor;
@@ -45,6 +46,7 @@ class AdminRequestContractTest {
     @Autowired ObjectMapper json;
     @MockBean CatalogAdminService admin;
     @MockBean AdminMonitoringService monitoring;
+    @MockBean AiAdminService ai;
     @MockBean TranslationService translations;
     @MockBean JwtUtil jwt;
     @TempDir Path directory;

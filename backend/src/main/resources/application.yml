@@ -95,6 +95,8 @@ app:
     jobs-dir: ${CATALOG_JOBS_DIR:./catalog-jobs}
     python: ${CATALOG_PYTHON:python3}
   ai:
+    # AES-GCM key for provider credentials stored through the admin console.
+    config-secret: ${AI_CONFIG_SECRET:${JWT_SECRET:}}
     routes:
       translation:
         url: ${TRANSLATION_LLM_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}
@@ -111,6 +113,15 @@ app:
         reasoning-effort: ${RECEIPT_TEXT_REASONING_EFFORT:low}
         timeout-seconds: ${RECEIPT_TEXT_TIMEOUT_SECONDS:45}
         max-tokens: ${RECEIPT_TEXT_MAX_TOKENS:4096}
+      # Free GLM fallback on the same endpoint and key. Used when the primary
+      # receipt_text route returns 429, 5xx, a timeout or invalid JSON.
+      receipt_text_fallback:
+        url: ${RECEIPT_TEXT_FALLBACK_URL:${RECEIPT_TEXT_LLM_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}}
+        key: ${RECEIPT_TEXT_FALLBACK_KEY:${RECEIPT_TEXT_LLM_KEY:${TRANSLATION_LLM_KEY:${VISION_LLM_KEY:${ZHIPU_API_KEY:}}}}}
+        model: ${RECEIPT_TEXT_FALLBACK_MODEL:glm-4.7-flash}
+        reasoning-effort: ${RECEIPT_TEXT_FALLBACK_REASONING_EFFORT:low}
+        timeout-seconds: ${RECEIPT_TEXT_FALLBACK_TIMEOUT_SECONDS:45}
+        max-tokens: ${RECEIPT_TEXT_FALLBACK_MAX_TOKENS:4096}
       # Receipt and item-photo tasks share one end-to-end vision model.
       vision:
         url: ${VISION_LLM_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}

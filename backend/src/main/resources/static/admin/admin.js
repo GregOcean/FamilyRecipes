@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id), selected=new Set();let token=sessionSto
 const statusNames={queued:'排队中',running:'搜索中',paused:'已暂停',failed:'有失败',review:'待审核',done:'完成',pending:'等待处理',interrupted:'执行中断'};
 function node(tag,text,parent){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;}
 function message(text){$('message').textContent=text;}
-async function api(path,body){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+async function api(path,body,timeout=15000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
  try{const response=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',signal:controller.signal,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});let result;try{result=await response.json();}catch{throw Error('服务暂不可用，请稍后重试');}if(!response.ok||result.code!==200){if(response.status===401)logout();throw Error(result.message||'请求失败');}return result.data;
  }catch(e){if(e.name==='AbortError')throw Error('请求超时，保留上次结果；请稍后刷新');throw e;}finally{clearTimeout(timer);}
 }
@@ -13,7 +13,7 @@ function logout(){token='';sessionStorage.removeItem('adminToken');$('login').hi
 async function enter(){await api('admin/monitor');$('login').hidden=true;$('app').hidden=false;$('logout').hidden=false;await show('monitor');}
 $('loginForm').onsubmit=run(async e=>{e.preventDefault();const data=await api('auth/login',{email:$('email').value.trim(),password:$('password').value});token=data.token;try{await enter();sessionStorage.setItem('adminToken',token);$('password').value='';}catch(e){logout();throw e;}});
 $('logout').onclick=logout;
-async function show(name){tab=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));for(const id of ['recipes','jobs','monitor'])$(id).hidden=id!==name;if(name==='recipes')await loadRecipes();if(name==='jobs')await loadJobs();if(name==='monitor')await monitor();}
+async function show(name){tab=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));for(const id of ['recipes','jobs','monitor','ai'])$(id).hidden=id!==name;if(name==='recipes')await loadRecipes();if(name==='jobs')await loadJobs();if(name==='monitor')await monitor();if(name==='ai')await loadAi();}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=run(()=>show(b.dataset.tab)));
 function count(){$('selection').textContent=`已选${selected.size}道`;$('create').disabled=selected.size===0;}
 async function loadRecipes(){const data=await api(`admin/recipes?q=${encodeURIComponent($('query').value.trim())}&page=${page}&missing=${$('missing').checked}`);rows=data.items;total=data.total;$('recipeRows').replaceChildren();rows.forEach(r=>{const tr=node('tr',null,$('recipeRows'));const check=node('input',null,node('td',null,tr));check.type='checkbox';check.checked=selected.has(r.id);check.setAttribute('aria-label','选择'+r.name);check.onchange=()=>{if(check.checked&&selected.size>=30){check.checked=false;message('每批最多30道');return;}check.checked?selected.add(r.id):selected.delete(r.id);count();};node('td',`#${r.id} ${r.name}`,tr);node('td',r.cover_image?'已有':'缺少',tr);node('td',String(r.link_count),tr);});$('page').textContent=`第${page+1}页 · 共${total}道`;$('prev').disabled=page===0;$('next').disabled=(page+1)*30>=total;count();}
@@ -58,6 +58,27 @@ const results=job.results.jobs||[];if(!results.length)node('p','尚未产生结�
 for(const j of results){const card=node('article',null,box);card.className='card';card.dataset.recipe=String(j.id);const prior=saved.get(String(j.id));const r=j.result||{};node('h2',`#${j.id} ${r.recipe?.name||''} · ${statusNames[j.status]||j.status}`,card);if(j.status!=='done'){node('p',r.error||'正在搜索',card);continue;}if(r.gaps?.length)node('p','待补充：'+r.gaps.join(' / '),card);const linkChecks=[];for(const [i,l] of (r.link_candidates||[]).entries()){const label=node('label',null,card),c=node('input',null,label);c.type='checkbox';c.value=String(i);c.checked=prior?.links.includes(i)||false;linkChecks.push([i,c]);safeLink(label,l.url,' '+l.title);node('p',l.description,card);}
 let imageIndex=prior?.image===undefined?null:Number(prior.image);const grid=node('div',null,card);grid.className='grid';for(const [i,img] of (r.images||[]).entries()){const tile=node('div',null,grid);tile.className='candidate';try{const u=new URL(img.url);if(u.protocol==='https:'&&u.hostname==='upload.wikimedia.org'){const preview=node('img',null,tile);preview.src=u.href;preview.alt=img.title;preview.loading='lazy';}}catch{}const label=node('label',null,tile),radio=node('input',null,label);radio.type='radio';radio.name='image-'+j.id;radio.value=String(i);radio.checked=imageIndex===i;radio.onchange=()=>imageIndex=i;label.append(document.createTextNode(' '+img.title));node('p',`${img.author} · ${img.license}`,tile);safeLink(tile,img.page,'查看原图和许可');}
 button(card,'不添加图片',()=>{imageIndex=null;card.querySelectorAll('input[type=radio]').forEach(c=>c.checked=false);});const apply=button(card,'确认添加所选内容',async()=>{const links=linkChecks.filter(([,c])=>c.checked).map(([i])=>i);if(!links.length&&imageIndex===null){message('请先选择图片或教程链接');return;}apply.disabled=true;try{await api(`admin/jobs/${id}/apply`,{recipe_id:j.id,links,image:imageIndex});message(`#${j.id} 已添加；重复确认不会重复入库。`);}finally{apply.disabled=false;}});}}
+
+let aiRows=[],aiEditId=null;
+const aiRouteNames={receipt_text:'小票文字（主）',receipt_text_fallback:'小票文字（兜底）',vision:'图片识别'};
+function aiReset(){aiEditId=null;$('aiId').value='';$('aiForm').reset();$('aiRoute').value='receipt_text';$('aiTimeout').value='45';$('aiMaxTokens').value='4096';$('aiEnabled').checked=true;$('aiKey').placeholder='新增必填；编辑时留空表示不修改';$('aiFormTitle').textContent='新增供应商';$('aiTestResult').textContent='';$('aiFormCard').hidden=false;}
+function aiEdit(id){const row=aiRows.find(r=>r.id===id);if(!row)return;aiEditId=id;$('aiId').value=String(id);$('aiRoute').value=row.route;$('aiName').value=row.name;$('aiUrl').value=row.url;$('aiModel').value=row.model;$('aiKey').value='';$('aiKey').placeholder=`留空不修改（当前 ${row.key_hint||'未配置'}）`;$('aiTimeout').value=row.timeout_seconds;$('aiMaxTokens').value=row.max_tokens;$('aiReasoning').value=row.reasoning_effort||'';$('aiThinking').value=row.thinking_type||'';$('aiEnabled').checked=!!row.enabled;$('aiFormTitle').textContent='编辑 '+row.name;$('aiTestResult').textContent='';$('aiFormCard').hidden=false;$('aiFormCard').scrollIntoView({block:'nearest'});}
+async function loadAi(){
+ const rows=await api('admin/ai/providers');aiRows=rows;$('aiError').hidden=true;const body=$('aiRows');body.replaceChildren();
+ if(!rows.length){const tr=node('tr',null,body);const td=node('td','暂无数据库配置；当前使用 application.yml 的环境变量主/备链。',tr);td.colSpan=7;return;}
+ rows.forEach((r,i)=>{const tr=node('tr',null,body);node('td',String(i+1),tr);node('td',r.name,tr);node('td',aiRouteNames[r.route]||r.route,tr);node('td',r.model,tr);node('td',(r.configured?(r.enabled?'启用':'停用'):'缺少密钥')+(r.cooling_down?' · 冷却中':''),tr);node('td',r.has_key?r.key_hint:'未配置',tr);const actions=node('td',null,tr);actions.className='task-actions';
+  button(actions,'测试',()=>testAi(r.id));
+  button(actions,'编辑',()=>aiEdit(r.id));
+  button(actions,r.enabled?'停用':'启用',async()=>{await api(`admin/ai/providers/${r.id}/toggle`,{enabled:!r.enabled});message('已更新 '+r.name);await loadAi();});
+  if(i>0&&rows[i-1].route===r.route)button(actions,'上移',async()=>{await api(`admin/ai/providers/${r.id}/move`,{direction:'up'});await loadAi();});
+  if(i<rows.length-1&&rows[i+1].route===r.route)button(actions,'下移',async()=>{await api(`admin/ai/providers/${r.id}/move`,{direction:'down'});await loadAi();});
+ });
+ $('aiHint').textContent='主路由按顺序尝试；主路由全部失败后，进入兜底路由。数据库配置优先于环境变量。';
+}
+async function testAi(id){$('aiTestResult').textContent='测试中…';try{const r=await api(`admin/ai/providers/${id}/test`,{},60000);$('aiTestResult').textContent=r.ok?`连接正常 · ${r.model} · ${r.latency_ms} ms`:`连接失败 · ${r.error||'未知错误'}`;}catch(e){$('aiTestResult').textContent='测试失败：'+e.message;}}
+$('aiNew').onclick=run(async()=>aiReset());
+$('aiCancel').onclick=run(async()=>{aiReset();$('aiFormCard').hidden=true;});
+$('aiForm').onsubmit=run(async e=>{e.preventDefault();const body={route:$('aiRoute').value,name:$('aiName').value.trim(),url:$('aiUrl').value.trim(),model:$('aiModel').value.trim(),key:$('aiKey').value,enabled:$('aiEnabled').checked,timeout_seconds:Number($('aiTimeout').value),max_tokens:Number($('aiMaxTokens').value),reasoning_effort:$('aiReasoning').value.trim(),thinking_type:$('aiThinking').value.trim()};if(aiEditId)body.id=aiEditId;$('aiSave').disabled=true;try{await api('admin/ai/providers',body);message(aiEditId?'已保存修改':'已新增供应商');aiReset();$('aiFormCard').hidden=true;await loadAi();}finally{$('aiSave').disabled=false;}});
 
 const bytes=value=>value==null?'不可用':value>=1073741824?(value/1073741824).toFixed(1)+' GB':value>=1048576?(value/1048576).toFixed(1)+' MB':value>=1024?(value/1024).toFixed(1)+' KB':Math.round(value)+' B';
 const number=(value,digits=0)=>value==null?'不可用':Number(value).toLocaleString('zh-CN',{maximumFractionDigits:digits});

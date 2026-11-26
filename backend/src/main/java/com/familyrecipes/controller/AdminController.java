@@ -12,9 +12,17 @@ import java.util.List;
 public class AdminController {
     @Autowired private CatalogAdminService admin;
     @Autowired private com.familyrecipes.service.AdminMonitoringService monitoring;
+    @Autowired private com.familyrecipes.ai.AiAdminService ai;
     private Long check(HttpServletRequest r){Long id=(Long)r.getAttribute("userId");admin.requireAdmin(id);return id;}
     @GetMapping("/recipes") public Result<?> recipes(HttpServletRequest r,@RequestParam(defaultValue="")String q,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="false")boolean missing){check(r);return Result.success(admin.recipes(q,page,missing));}
     @GetMapping("/monitor") public Result<?> monitor(HttpServletRequest r)throws Exception{check(r);return Result.success(admin.monitor());}
+    @GetMapping("/ai/providers") public Result<?> aiProviders(HttpServletRequest r,@RequestParam(defaultValue="")String route){check(r);return Result.success(ai.list(route));}
+    @PostMapping("/ai/providers") public Result<?> aiSave(HttpServletRequest r,@RequestBody com.familyrecipes.ai.AiProviderStore.Input body){check(r);return Result.success(ai.save(body));}
+    @PostMapping("/ai/providers/{id}/test") public Result<?> aiTest(HttpServletRequest r,@PathVariable long id){check(r);return Result.success(ai.test(id));}
+    @PostMapping("/ai/providers/{id}/toggle") public Result<?> aiToggle(HttpServletRequest r,@PathVariable long id,@RequestBody(required=false) Toggle body){check(r);return Result.success(ai.toggle(id,body==null?null:body.enabled()));}
+    @PostMapping("/ai/providers/{id}/move") public Result<?> aiMove(HttpServletRequest r,@PathVariable long id,@RequestBody Move body){check(r);ai.move(id,body.direction());return Result.success();}
+    public record Toggle(Boolean enabled){}
+    public record Move(String direction){}
     @GetMapping("/metrics") public Result<?> metrics(HttpServletRequest r){check(r);return Result.success(monitoring.snapshot());}
     @PostMapping("/tasks/{kind}/{action:pause|resume|retry}") public Result<?> task(HttpServletRequest r,@PathVariable String kind,@PathVariable String action){check(r);monitoring.control(kind,action);return Result.success();}
     @GetMapping("/jobs") public Result<?> jobs(HttpServletRequest r){check(r);return Result.success(admin.jobs());}

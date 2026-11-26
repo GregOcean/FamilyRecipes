@@ -1,38 +1,151 @@
 package com.familyrecipes.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+
 import java.net.URI;
-import java.net.http.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Common transport; each business route owns its prompt, validation and authorization. */
 @Service
 public class ChatCompletionClient {
-    private final AiRoutes routes; private final ObjectMapper json;
-    private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    public ChatCompletionClient(AiRoutes routes,ObjectMapper json){this.routes=routes;this.json=json;}
-    public String complete(String routeName,List<Map<String,Object>> messages) throws Exception {
-        var route=routes.route(routeName);
-        if(!route.configured())throw new IllegalStateException("AI route is not configured");
-        URI uri=URI.create(route.getUrl());
-        if(!"https".equals(uri.getScheme()) && !("http".equals(uri.getScheme()) && Set.of("127.0.0.1","localhost","::1","[::1]").contains(uri.getHost())))
-            throw new IllegalArgumentException("AI endpoint must use HTTPS or loopback");
-        var body=new LinkedHashMap<String,Object>();
-        body.put("model",route.getModel());body.put("messages",messages);body.put("stream",false);
-        body.put("temperature",0);body.put("max_tokens",route.getMaxTokens());
-        if(!route.getThinkingType().isBlank())body.put("thinking",Map.of("type",route.getThinkingType()));
-        if(!route.getReasoningEffort().isBlank())body.put("reasoning_effort",route.getReasoningEffort());
-        var request=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(route.getTimeoutSeconds()))
-            .header("Content-Type","application/json").header("Authorization","Bearer "+route.getKey())
-            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
-        var response=http.send(request,HttpResponse.BodyHandlers.ofString());
-        if(response.statusCode()!=200)throw new IllegalStateException("AI provider HTTP "+response.statusCode());
-        var choice=json.readTree(response.body()).path("choices").path(0);
-        if("length".equals(choice.path("finish_reason").asText()))throw new IllegalStateException("AI output truncated");
-        String result=choice.path("message").path("content").asText();
-        if(result.isBlank())throw new IllegalStateException("Empty AI response");
+    private static final Logger log = LoggerFactory.getLogger(ChatCompletionClient.class);
+    private static final long RATE_LIMIT_COOLDOWN_MS = Duration.ofMinutes(5).toMillis();
+    private static final long TRANSIENT_COOLDOWN_MS = Duration.ofSeconds(60).toMillis();
+
+    private final AiRoutes routes;
+    private final ObjectMapper json;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final Map<String, Long> cooldownUntil = new ConcurrentHashMap<>();
+
+    public ChatCompletionClient(AiRoutes routes, ObjectMapper json) {
+        this.routes = routes;
+        this.json = json;
+    }
+
+    @FunctionalInterface
+    public interface Parser<T> {
+        T parse(String content) throws Exception;
+    }
+
+    public record Attempt(String provider, String model, int status, long millis, String error) {}
+    public record Completion<T>(T value, String provider, String model, List<Attempt> attempts) {}
+
+    public static class AiProviderException extends Exception {
+        private final int status;
+        private final boolean fallbackAllowed;
+        public AiProviderException(int status, String message) {
+            super(message);
+            this.status = status;
+            this.fallbackAllowed = status != 400;
+        }
+        public int status() { return status; }
+        public boolean fallbackAllowed() { return fallbackAllowed; }
+    }
+
+    public static class AiUnavailableException extends Exception {
+        private final List<Attempt> attempts;
+        public AiUnavailableException(List<Attempt> attempts, Throwable cause) {
+            super("All configured AI providers failed", cause);
+            this.attempts = List.copyOf(attempts);
+        }
+        public List<Attempt> attempts() { return attempts; }
+    }
+
+    /** Existing callers keep the single-route behavior. */
+    public String complete(String routeName, List<Map<String, Object>> messages) throws Exception {
+        return complete(AiModelRoute.from(routeName, routes.route(routeName)), messages);
+    }
+
+    public String complete(AiModelRoute route, List<Map<String, Object>> messages) throws Exception {
+        if (!route.configured()) throw new IllegalStateException("AI route is not configured");
+        route.validateEndpoint();
+        URI uri = URI.create(route.url());
+        var body = new LinkedHashMap<String, Object>();
+        body.put("model", route.model());
+        body.put("messages", messages);
+        body.put("stream", false);
+        body.put("temperature", 0);
+        body.put("max_tokens", route.maxTokens());
+        if (!route.thinkingType().isBlank()) body.put("thinking", Map.of("type", route.thinkingType()));
+        if (!route.reasoningEffort().isBlank()) body.put("reasoning_effort", route.reasoningEffort());
+        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(route.timeoutSeconds()))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + route.key())
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new AiProviderException(response.statusCode(), "AI provider HTTP " + response.statusCode());
+        }
+        var choice = json.readTree(response.body()).path("choices").path(0);
+        if ("length".equals(choice.path("finish_reason").asText())) {
+            throw new IllegalStateException("AI output truncated");
+        }
+        String result = choice.path("message").path("content").asText();
+        if (result.isBlank()) throw new IllegalStateException("Empty AI response");
         return result;
+    }
+
+    /**
+     * Try providers in order. A provider is skipped when cooling down after 429/5xx.
+     * HTTP 400 is treated as a request error and is not retried elsewhere.
+     */
+    public <T> Completion<T> completeChain(List<AiModelRoute> chain, List<Map<String, Object>> messages,
+                                           Parser<T> parser) throws Exception {
+        if (chain == null || chain.isEmpty()) throw new AiUnavailableException(List.of(), null);
+        List<Attempt> attempts = new ArrayList<>();
+        Exception last = null;
+        for (AiModelRoute route : chain) {
+            if (route == null || !route.configured()) continue;
+            long now = System.currentTimeMillis();
+            Long until = cooldownUntil.get(route.cacheKey());
+            if (until != null && until > now) {
+                attempts.add(new Attempt(route.name(), route.model(), 0, 0, "cooldown"));
+                continue;
+            }
+            long started = System.currentTimeMillis();
+            try {
+                String content = complete(route, messages);
+                T value = parser.parse(content);
+                attempts.add(new Attempt(route.name(), route.model(), 200, System.currentTimeMillis() - started, ""));
+                cooldownUntil.remove(route.cacheKey());
+                log.info("AI route succeeded provider={} model={} ms={} attempts={}",
+                        route.name(), route.model(), System.currentTimeMillis() - started, attempts.size());
+                return new Completion<>(value, route.name(), route.model(), List.copyOf(attempts));
+            } catch (Exception e) {
+                last = e;
+                int status = e instanceof AiProviderException p ? p.status() : 0;
+                boolean fallback = !(e instanceof AiProviderException p) || p.fallbackAllowed();
+                if (status == 429) cooldownUntil.put(route.cacheKey(), now + RATE_LIMIT_COOLDOWN_MS);
+                else if (status >= 500 || status == 408 || e instanceof HttpTimeoutException
+                        || e instanceof java.io.IOException) {
+                    cooldownUntil.put(route.cacheKey(), now + TRANSIENT_COOLDOWN_MS);
+                }
+                String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                attempts.add(new Attempt(route.name(), route.model(), status,
+                        System.currentTimeMillis() - started, message));
+                log.warn("AI route failed provider={} model={} status={} fallback={} ms={} reason={}",
+                        route.name(), route.model(), status, fallback,
+                        System.currentTimeMillis() - started, message);
+                if (!fallback) throw e;
+            }
+        }
+        throw new AiUnavailableException(attempts, last);
+    }
+
+    public boolean isCoolingDown(AiModelRoute route) {
+        Long until = cooldownUntil.get(route.cacheKey());
+        return until != null && until > System.currentTimeMillis();
     }
 }

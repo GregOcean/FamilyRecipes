@@ -8,12 +8,13 @@ import java.util.*;
 @Component
 @ConfigurationProperties(prefix="app.ai")
 public class AiRoutes {
-    public static final String TRANSLATION="translation", VISION="vision", RECEIPT_TEXT="receipt_text";
+    public static final String TRANSLATION="translation", VISION="vision", RECEIPT_TEXT="receipt_text", RECEIPT_TEXT_FALLBACK="receipt_text_fallback";
+    public static final Set<String> NAMES=Set.of(TRANSLATION,VISION,RECEIPT_TEXT,RECEIPT_TEXT_FALLBACK);
     private Map<String,Route> routes=new HashMap<>();
     public Map<String,Route> getRoutes(){return routes;}
     public void setRoutes(Map<String,Route> value){routes=value;}
     public Route route(String name) {
-        if(!Set.of(TRANSLATION,VISION,RECEIPT_TEXT).contains(name))throw new IllegalArgumentException("Unknown AI route");
+        if(!NAMES.contains(name))throw new IllegalArgumentException("Unknown AI route");
         return routes.computeIfAbsent(name,k->new Route());
     }
     public static class Route {

@@ -25,6 +25,7 @@ public class ReceiptService {
     public record SaveRequest(String requestId, Long kitchenId, List<Item> items) {}
     private final ChatCompletionClient client;
     private final AiRoutes routes;
+    private final AiProviderStore providers;
     private final ObjectMapper json;
     private final KitchenService kitchens;
     private final FridgeService fridge;
@@ -32,14 +33,20 @@ public class ReceiptService {
     private final java.time.Clock clock;
     @org.springframework.beans.factory.annotation.Autowired private com.familyrecipes.service.IngredientResolutionService resolution;
     private final Semaphore slots=new Semaphore(2);
-    public ReceiptService(ChatCompletionClient client,AiRoutes routes,ObjectMapper json,KitchenService kitchens,FridgeService fridge,JdbcTemplate db,java.time.Clock clock) {
-        this.client=client;this.routes=routes;this.json=json;this.kitchens=kitchens;this.fridge=fridge;this.db=db;this.clock=clock;
+    public ReceiptService(ChatCompletionClient client,AiRoutes routes,AiProviderStore providers,ObjectMapper json,KitchenService kitchens,FridgeService fridge,JdbcTemplate db,java.time.Clock clock) {
+        this.client=client;this.routes=routes;this.providers=providers;this.json=json;this.kitchens=kitchens;this.fridge=fridge;this.db=db;this.clock=clock;
     }
+    private List<AiModelRoute> chain(String route) {
+        if(providers==null)return List.of(AiModelRoute.from(route,routes.route(route)));
+        return providers.chain(route);
+    }
+    private boolean configured(List<AiModelRoute> chain) { return chain.stream().anyMatch(AiModelRoute::configured); }
     public List<Item> recognize(Long user,Long kitchen,MultipartFile image) {return recognize(user,kitchen,image,"receipt");}
     public List<Item> recognize(Long user,Long kitchen,MultipartFile image,String mode) {
         if(!Set.of("receipt","item").contains(mode))throw new ApiException(400,"Invalid recognition mode");
         kitchens.requireMember(kitchen,user);
-        if(!routes.route(AiRoutes.VISION).configured()) throw new ApiException(503,"小票识别尚未配置 / Receipt recognition is not configured");
+        var chain=chain(AiRoutes.VISION);
+        if(!configured(chain)) throw new ApiException(503,"小票识别尚未配置 / Receipt recognition is not configured");
         if(image.isEmpty() || image.getSize()>8*1024*1024) throw new ApiException(400,"请选择 8MB 以内的图片 / Select an image under 8MB");
         if(!slots.tryAcquire()) throw new ApiException(429,"识别繁忙，请稍后重试 / Please retry shortly");
         try {
@@ -55,8 +62,8 @@ public class ReceiptService {
             }
             String prompt=new ClassPathResource(mode.equals("item")?"prompts/item-inventory.txt":"prompts/receipt-inventory.txt").getContentAsString(StandardCharsets.UTF_8);
             String url="data:image/"+format+";base64,"+Base64.getEncoder().encodeToString(bytes);
-            var recognized=parse(client.complete(AiRoutes.VISION,List.of(Map.of("role","user","content",List.of(
-                Map.of("type","text","text",prompt),Map.of("type","image_url","image_url",Map.of("url",url)))))));
+            var recognized=client.completeChain(chain,List.of(Map.of("role","user","content",List.of(
+                Map.of("type","text","text",prompt),Map.of("type","image_url","image_url",Map.of("url",url))))),this::parse).value();
             return normalize(recognized,user);
         } catch(ApiException e){throw e;} catch(Exception e){throw new ApiException(502,"识别失败，请重试 / Recognition failed; please retry",e);}
         finally {slots.release();}
@@ -66,13 +73,14 @@ public class ReceiptService {
     public List<Item> recognizeText(Long user,Long kitchen,String text,String mode) {
         if(!"receipt".equals(mode))throw new ApiException(400,"文字识别仅支持小票 / Text recognition is only available for receipts");
         kitchens.requireMember(kitchen,user);
-        if(!routes.route(AiRoutes.RECEIPT_TEXT).configured()) throw new ApiException(503,"小票文字识别尚未配置 / Receipt text recognition is not configured");
+        var chain=chain(AiRoutes.RECEIPT_TEXT);
+        if(!configured(chain)) throw new ApiException(503,"小票文字识别尚未配置 / Receipt text recognition is not configured");
         String body=text==null?"":text.trim();
         if(body.isEmpty() || body.length()>20_000) throw new ApiException(400,"小票文字为空或过长 / Receipt text is empty or too long");
         if(!slots.tryAcquire()) throw new ApiException(429,"识别繁忙，请稍后重试 / Please retry shortly");
         try {
             String prompt=new ClassPathResource("prompts/receipt-text.txt").getContentAsString(StandardCharsets.UTF_8);
-            var recognized=parse(client.complete(AiRoutes.RECEIPT_TEXT,List.of(Map.of("role","user","content",prompt+body))));
+            var recognized=client.completeChain(chain,List.of(Map.of("role","user","content",prompt+body)),this::parse).value();
             return normalize(recognized,user);
         } catch(ApiException e){throw e;} catch(Exception e){throw new ApiException(502,"识别失败，请重试 / Recognition failed; please retry",e);}
         finally {slots.release();}

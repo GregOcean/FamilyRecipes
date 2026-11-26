@@ -1,11 +1,29 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家肴 · 管理后台</title><link rel="stylesheet" href="/admin/style.css"><script src="/admin/admin.js" defer></script></head><body>
 <header><strong><span class="brand-mark">家</span> 家肴 <small>Operations</small></strong><div class="header-actions"><span id="refreshState">实时运行看板</span><button id="logout" hidden>退出登录</button></div></header>
 <main><section id="login" class="card narrow"><h1>管理员登录</h1><p>使用 App 中的管理员账号。</p><form id="loginForm"><label>邮箱<input id="email" type="email" autocomplete="username" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><button>登录</button><a href="/reset-password.html">忘记密码？</a></form></section>
-<div id="app" hidden><nav aria-label="后台导航"><span class="nav-label">工作空间</span><button data-tab="monitor">服务监控</button><button data-tab="recipes">菜谱内容</button><button data-tab="jobs">补充任务</button><span class="nav-note">单机 · 实时采样<br>不保存监控历史</span></nav><div class="workspace">
+<div id="app" hidden><nav aria-label="后台导航"><span class="nav-label">工作空间</span><button data-tab="monitor">服务监控</button><button data-tab="recipes">菜谱内容</button><button data-tab="jobs">补充任务</button><button data-tab="ai">AI 模型</button><span class="nav-note">单机 · 实时采样<br>不保存监控历史</span></nav><div class="workspace">
 <section id="recipes" class="card"><h1>补充图片与教程</h1><p>选择最多30道初始化菜谱。搜索只生成候选，确认后才入库。使用搜索 API，不调用 LLM；每批最多120次搜索请求。</p>
 <form id="searchForm" class="row"><input id="query" placeholder="搜索菜名（中英文）" aria-label="搜索菜名"><label class="inline"><input id="missing" type="checkbox">仅缺封面或不足2条链接</label><button>搜索</button></form>
 <div class="row"><button id="selectPage">选择本页</button><button id="clear">清空选择</button><span id="selection">已选0道</span><button id="create">开始补充</button></div><div class="table-scroll"><table><thead><tr><th>选择</th><th>菜谱</th><th>封面</th><th>外链</th></tr></thead><tbody id="recipeRows"></tbody></table></div><div class="row"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></section>
 <section id="jobs" class="card" hidden><div class="row"><h1>补充任务</h1><button id="refreshJobs">刷新</button></div><p>页面每10秒刷新。暂停或重启后可继续，已完成结果和请求缓存保留。每道菜最多尝试3次。</p><div id="jobRows"></div><div id="review"></div></section>
+<section id="ai" hidden>
+<div class="page-heading"><div><span class="eyebrow">MODEL ROUTING</span><h1>AI 模型与 Fallback</h1><p>按顺序尝试；429、5xx、超时、空响应或 JSON 解析失败会自动切到下一条。400 不切换，避免重复计费。</p></div><button id="aiNew">新增供应商</button></div>
+<div id="aiError" role="alert" hidden></div>
+<div class="card"><div class="section-heading"><h2>当前链</h2><span>密钥只在服务端解密，页面只显示尾号</span></div><div class="table-scroll"><table><thead><tr><th>顺序</th><th>名称</th><th>路由</th><th>模型</th><th>状态</th><th>密钥</th><th>操作</th></tr></thead><tbody id="aiRows"></tbody></table></div><p id="aiHint" class="muted"></p></div>
+<div class="card" id="aiFormCard" hidden><h2 id="aiFormTitle">新增供应商</h2><p>地址必须是 HTTPS；本机 mock 可使用 127.0.0.1 的 HTTP。保存后密钥加密入库，不会回显。</p>
+<form id="aiForm"><input id="aiId" type="hidden"><div class="grid">
+<label>路由<select id="aiRoute"><option value="receipt_text">小票文字整理（主）</option><option value="receipt_text_fallback">小票文字整理（兜底）</option><option value="vision">图片识别</option></select></label>
+<label>名称<input id="aiName" maxlength="80" required placeholder="例如 Kimi 兜底"></label>
+<label>模型<input id="aiModel" maxlength="100" required placeholder="例如 glm-4.7-flash"></label>
+<label>API 地址<input id="aiUrl" maxlength="500" required placeholder="https://.../v1/chat/completions"></label>
+<label>API 密钥<input id="aiKey" type="password" maxlength="4000" autocomplete="off" placeholder="编辑时留空表示不修改"></label>
+<label>超时秒数<input id="aiTimeout" type="number" min="1" max="180" value="45"></label>
+<label>最大输出 tokens<input id="aiMaxTokens" type="number" min="1" max="16384" value="4096"></label>
+<label>reasoning_effort<input id="aiReasoning" maxlength="20" placeholder="low / medium / high，可留空"></label>
+<label>thinking<input id="aiThinking" maxlength="20" placeholder="enabled / disabled，可留空"></label>
+<label class="inline"><input id="aiEnabled" type="checkbox" checked>启用</label>
+</div><div class="row"><button type="submit" id="aiSave">保存</button><button type="button" id="aiCancel">取消</button><span id="aiTestResult" class="muted"></span></div></form></div>
+</section>
 <section id="monitor" hidden>
 <div class="page-heading"><div><span class="eyebrow">LIVE OVERVIEW</span><h1>服务监控</h1><p>实时观察应用与服务器状态</p></div><div class="row"><label class="inline"><input type="checkbox" id="autoRefresh" checked>自动刷新</label><select id="refreshInterval" aria-label="刷新间隔"><option value="5000">5 秒</option><option value="10000">10 秒</option><option value="30000">30 秒</option></select><button id="refreshMonitor">立即刷新</button></div></div>
 <div id="monitorError" role="alert" hidden></div><p id="observedAt" class="muted">等待首次采样</p>

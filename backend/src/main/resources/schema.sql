@@ -568,3 +568,23 @@ CREATE TABLE IF NOT EXISTS `recipe_comment` (
     FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
     INDEX idx_comment_recipe (`recipe_id`, `created_at` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜谱评论表';
+
+-- 后台管理的 AI 供应商与 Fallback 链
+CREATE TABLE IF NOT EXISTS ai_provider (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `route` VARCHAR(30) NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `url` VARCHAR(500) NOT NULL,
+    `api_key` TEXT NOT NULL,
+    `model` VARCHAR(100) NOT NULL,
+    `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+    `sort_order` INT NOT NULL DEFAULT 0,
+    `timeout_seconds` INT NOT NULL DEFAULT 45,
+    `max_tokens` INT NOT NULL DEFAULT 4096,
+    `reasoning_effort` VARCHAR(20) NOT NULL DEFAULT '',
+    `thinking_type` VARCHAR(20) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_ai_provider_route_name` (`route`,`name`),
+    INDEX `idx_ai_provider_route` (`route`,`enabled`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 供应商与 Fallback 配置';
