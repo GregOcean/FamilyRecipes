@@ -34,7 +34,7 @@ import java.util.UUID
 class AddIngredientActivity:AppCompatActivity() {
     private data class Draft(var text:String="",var amount:String="",var storage:String="冷藏",var expiry:String="",var image:String?=null,
         var camera:String?=null,var ingredientId:Long?=null,var categoryId:Long?=null,var ownerId:Long?=null,var mutation:String=UUID.randomUUID().toString(),
-        var uploaded:String?=null,var pending:FridgeItem?=null,var expiryManual:Boolean=false)
+        var stapleId:Long?=null,var uploaded:String?=null,var pending:FridgeItem?=null,var expiryManual:Boolean=false)
     private val account=LocalStore.account
     private var kitchen=PreferenceManager.currentKitchenId
     private val key get()="inventory-v2:$kitchen"
@@ -74,6 +74,15 @@ class AddIngredientActivity:AppCompatActivity() {
                 }}.getOrNull()?:Draft()
             draft.storage=when {draft.storage.contains("冷冻")||draft.storage.contains("froz",true)||draft.storage.contains("freez",true)->"冷冻";draft.storage.contains("冷藏")||draft.storage.contains("冰箱")||draft.storage.contains("refrig",true)->"冷藏";draft.storage.contains("常温")||draft.storage.contains("room",true)->"常温";else->""}
             ready=true;persist();render();if(draft.text.isNotBlank()&&draft.pending==null)lookup(false)
+            val stapleId=intent.getLongExtra("staple_id",0).takeIf{it>0}
+            if(state==null&&stapleId!=null&&draft.stapleId!=stapleId){
+                val fill={lifecycleScope.launch{try{
+                    val staple=Ui.data(ApiClient.getAccountService(account).staple(stapleId))
+                    draft=Draft(text=listOf(staple.name,staple.brand).filter{it.isNotBlank()}.joinToString(" ").take(100),ingredientId=staple.ingredientId,stapleId=stapleId,uploaded=staple.images.firstOrNull())
+                    persist();render();estimate()
+                }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}};Unit}
+                if(draft.text.isBlank())fill() else AlertDialog.Builder(this@AddIngredientActivity).setMessage(R.string.inventory_replace_draft).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok){_,_->fill()}.show()
+            }
             val incomingName=intent.getStringExtra("ingredient_name")
             val incomingId=intent.getLongExtra("ingredient_id",0).takeIf{it>0}
             if(state==null&&incomingId!=null&&!incomingName.isNullOrBlank()){
@@ -88,27 +97,43 @@ class AddIngredientActivity:AppCompatActivity() {
     private fun active()=account==LocalStore.account&&PreferenceManager.isLoggedIn()
     override fun onStop(){persist();super.onStop()}
     private fun render(){
-        val root=Ui.box(this);root.addView(Ui.row(this).apply{addView(Ui.back(this@AddIngredientActivity){finish()});addView(Ui.text(this@AddIngredientActivity,getString(R.string.ui_43589f00eb),22f,true))})
+        val root=Ui.box(this)
+        root.addView(Ui.row(this).apply{
+            addView(Ui.back(this@AddIngredientActivity){finish()})
+            addView(Ui.text(this@AddIngredientActivity,getString(R.string.ui_43589f00eb),22f,true),LinearLayout.LayoutParams(0,-2,1f))
+            addView(Ui.button(this@AddIngredientActivity,getString(R.string.receipt_title)){startActivity(Intent(this@AddIngredientActivity,ReceiptActivity::class.java).putExtra("mode","receipt"))},LinearLayout.LayoutParams(-2,-2))
+        })
         content=Ui.box(this,0)
-        val scans=Ui.row(this)
-        scans.addView(Ui.button(this,getString(R.string.receipt_title)){startActivity(Intent(this,ReceiptActivity::class.java).putExtra("mode","receipt"))},LinearLayout.LayoutParams(0,-2,1f))
-        scans.addView(Ui.button(this,getString(R.string.inventory_item_scan)){startActivity(Intent(this,ReceiptActivity::class.java).putExtra("mode","item"))},LinearLayout.LayoutParams(0,-2,1f));content.addView(scans)
         name=Ui.field(this,getString(R.string.receipt_name),draft.text);content.addView(name)
-        matched=Ui.text(this,getString(R.string.inventory_unresolved),14f);content.addView(matched)
+        matched=Ui.text(this,getString(if(draft.ingredientId!=null)R.string.inventory_match_current else R.string.inventory_unresolved),13f).apply{visibility=if(draft.text.isBlank())View.GONE else View.VISIBLE};content.addView(matched)
         amount=Ui.field(this,getString(R.string.receipt_quantity),draft.amount);content.addView(amount)
         val storageValues=listOf("","常温","冷藏","冷冻")
         content.addView(Ui.select(this,listOf(R.string.receipt_unspecified,R.string.receipt_room,R.string.receipt_cold,R.string.receipt_frozen).map{getString(it)},storageValues.indexOf(draft.storage).coerceAtLeast(0)){index->
-            if(draft.storage!=storageValues[index]){draft.storage=storageValues[index];persist();if(!draft.expiryManual)estimate()}
+            if(draft.storage!=storageValues[index]){draft.storage=storageValues[index];draft.expiryManual=false;persist();estimate()}
         })
-        expiry=Ui.field(this,getString(R.string.inventory_date_optional),draft.expiry);content.addView(expiry)
-        content.addView(Ui.text(this,getString(R.string.inventory_estimated),13f))
-        content.addView(Ui.button(this,getString(R.string.inventory_use_estimate)){draft.expiryManual=false;estimate()})
-        content.addView(Ui.button(this,getString(R.string.ui_e19581a0b5)){selectCategory()})
-        content.addView(Ui.button(this,getString(R.string.ui_6cec1849f4)){selectOwner()})
+        expiry=Ui.field(this,getString(R.string.inventory_date_optional),draft.expiry).apply{
+            isFocusable=false
+            setOnClickListener{
+                val d=runCatching{LocalDate.parse(text.toString())}.getOrDefault(LocalDate.now())
+                val picker=android.app.DatePickerDialog(this@AddIngredientActivity,{_,y,m,day->setText(LocalDate.of(y,m+1,day).toString())},d.year,d.monthValue-1,d.dayOfMonth)
+                picker.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,getString(R.string.review_clear_date)){_,_->setText("")};picker.show()
+            }
+        };content.addView(expiry)
+        val extra=Ui.row(this).apply{visibility=View.GONE}
+        extra.addView(Ui.button(this,getString(R.string.ui_e19581a0b5)){selectCategory()},LinearLayout.LayoutParams(0,-2,1f))
+        extra.addView(Ui.button(this,getString(R.string.ui_6cec1849f4)){selectOwner()},LinearLayout.LayoutParams(0,-2,1f))
+        content.addView(Ui.button(this,getString(R.string.inventory_more_options)){extra.visibility=if(extra.visibility==View.GONE)View.VISIBLE else View.GONE})
+        content.addView(extra)
         image=ImageView(this).apply{adjustViewBounds=true;maxHeight=(180*resources.displayMetrics.density).toInt();visibility=View.GONE};content.addView(image)
+        fun clearPhoto(){draft.image?.let{File(it).delete()};draft.image=null;draft.uploaded=null;image.setImageDrawable(null);image.visibility=View.GONE;persist()}
         draft.image?.let{image.setImageURI(Uri.fromFile(File(it)));image.visibility=View.VISIBLE}
-        val photos=Ui.row(this);photos.addView(Ui.button(this,getString(R.string.ui_69f5326297)){AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.scan_camera),getString(R.string.inventory_gallery))){_,which->if(which==0)camera()else gallery.launch("image/*")}.show()},LinearLayout.LayoutParams(0,-2,1f))
-        photos.addView(Ui.button(this,getString(R.string.receipt_remove)){draft.image?.let{File(it).delete()};draft.image=null;draft.uploaded=null;image.visibility=View.GONE;persist()},LinearLayout.LayoutParams(0,-2,1f));content.addView(photos)
+        if(draft.image==null&&draft.uploaded!=null){image.visibility=View.VISIBLE;com.bumptech.glide.Glide.with(this).load(com.familyrecipes.android.util.MediaImages.model(draft.uploaded)).into(image)}
+        image.setOnClickListener{
+            if(image.visibility!=View.VISIBLE)return@setOnClickListener
+            AlertDialog.Builder(this).setTitle(R.string.inventory_photo).setItems(arrayOf(getString(R.string.inventory_remove_photo))){_,_->clearPhoto()}
+                .setNegativeButton(android.R.string.cancel,null).show()
+        }
+        content.addView(Ui.button(this,getString(R.string.inventory_add_photo)){AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.scan_camera),getString(R.string.inventory_choose_photo))){_,which->if(which==0)camera()else gallery.launch("image/*")}.show()},LinearLayout.LayoutParams(-1,-2))
         if(draft.pending!=null)content.addView(Ui.text(this,getString(R.string.inventory_pending_save)))
         root.addView(Ui.scroll(this,content),LinearLayout.LayoutParams(-1,0,1f))
         save=Ui.button(this,getString(if(draft.pending==null)R.string.ui_be5fbbe34c else R.string.inventory_retry_save),true){save()};root.addView(save);setContentView(root)
@@ -169,7 +194,7 @@ class AddIngredientActivity:AppCompatActivity() {
                 draft.pending=FridgeItem(kitchenId=kitchen,id=null,userId=PreferenceManager.userId,ingredientId=requireNotNull(result.ingredient?.id),amount=draft.amount.ifBlank{result.amount},purchaseDate=LocalDate.now().toString(),expiryDate=draft.expiry.ifBlank{null},storageLocation=draft.storage.ifBlank{null},status="normal",notes=draft.text,ingredient=null,ownerUserId=draft.ownerId,imageUrl=draft.uploaded,categoryOverrideId=draft.categoryId,displayName=result.name,clientMutationId=draft.mutation);persist()
             }
             DraftWrites.flush()
-            val response=ApiClient.getAccountService(account).addFridgeItem(draft.pending!!)
+            val response=draft.stapleId?.let{ApiClient.getAccountService(account).stockStaple(it,draft.pending!!)}?:ApiClient.getAccountService(account).addFridgeItem(draft.pending!!)
             if(response.code() in listOf(400,403,404)){draft.pending=null;persist()}
             Ui.data(response);saved=true;DraftWrites.clear(account,key);DraftWrites.clear(account,"inventory:$kitchen");draft.image?.let{File(it).delete()};setResult(Activity.RESULT_OK);finish()
         }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}finally{if(!isFinishing){render();setBusy(false)}}}

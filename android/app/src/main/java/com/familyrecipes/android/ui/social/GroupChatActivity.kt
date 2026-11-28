@@ -368,8 +368,7 @@ class GroupChatActivity : AppCompatActivity() {
     private fun showShare() {
         val (dialog, root)=sheet(s(R.string.chat_share))
         val actions=listOf(
-            Triple(s(R.string.chat_share_order),R.drawable.ic_ui_order,{dialog.dismiss();chooseMeal("order")}),
-            Triple(s(R.string.chat_share_prep),R.drawable.ic_ui_prep,{dialog.dismiss();chooseMeal("prep")}),
+            Triple(s(R.string.menu_title),R.drawable.ic_ui_order,{dialog.dismiss();chooseMeal("order")}),
             Triple(s(R.string.chat_share_recipe),R.drawable.ic_recipe_simple,{dialog.dismiss();recipePicker.launch(Intent(this,RecipePickerActivity::class.java))}),
             Triple(s(R.string.chat_mention),R.drawable.ic_ui_users,{dialog.dismiss();showMembers(true)})
         )
@@ -378,14 +377,14 @@ class GroupChatActivity : AppCompatActivity() {
             row.addView(Ui.tile(this,title,icon,tint,action),LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})};root.addView(row)}
     }
     private fun chooseMeal(kind: String) {
-        val (dialog,root)=sheet(s(if(kind=="order") R.string.chat_share_order else R.string.chat_share_prep))
+        val (dialog,root)=sheet(s(R.string.menu_title))
         val body=Ui.box(this,0);root.addView(body)
         fun load() { lifecycleScope.launch {
             body.removeAllViews();body.addView(Ui.text(this@GroupChatActivity,s(R.string.chat_loading)))
             try {
                 val kitchens=Ui.data(ApiClient.getAccountService(account).getKitchens())
                 val meals=kitchens.flatMap { kitchen -> Ui.data(ApiClient.getAccountService(account).meals(kitchen.id!!)) }
-                    .filter { it.ownerId==userId && it.kind==kind }.distinctBy { it.id }
+                    .filter { it.ownerId==userId }.distinctBy { it.id }
                 if(!dialog.isShowing) return@launch
                 body.removeAllViews()
                 if(meals.isEmpty()) {

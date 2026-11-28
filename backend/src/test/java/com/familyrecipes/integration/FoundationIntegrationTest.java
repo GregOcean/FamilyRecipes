@@ -174,8 +174,9 @@ class FoundationIntegrationTest {
             assertThrows(ApiException.class,()->admin.apply(job,id,List.of(0),null,outsider));
             var png=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",png);
             org.mockito.Mockito.doReturn(png.toByteArray()).when(admin).downloadImage(org.mockito.ArgumentMatchers.any(java.net.URI.class));
+            int initialImages=db.queryForObject("SELECT COUNT(*) FROM recipe_image WHERE recipe_id=?",Integer.class,id);
             admin.apply(job,id,List.of(0),0,owner);admin.apply(job,id,List.of(0),0,owner);
-            assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM recipe_image WHERE recipe_id=?",Integer.class,id));
+            assertEquals(initialImages+1,db.queryForObject("SELECT COUNT(*) FROM recipe_image WHERE recipe_id=?",Integer.class,id));
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM catalog_media_credit WHERE recipe_id=?",Integer.class,id));
             var credit=json.readTree(db.queryForObject("SELECT metadata FROM recipe_provenance WHERE recipe_id=?",String.class,id)).path("images").get(0);
             assertEquals("Test photographer",credit.path("author").asText());
@@ -459,7 +460,7 @@ class FoundationIntegrationTest {
         var legacy=recipe("private");var restricted=recipe("group");
         String sql=new String(new org.springframework.core.io.ClassPathResource("migrations/2026-11-08-public-recipes.sql").getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
         // Avoid DDL's implicit commit in this rollback-isolated test; check the data migration twice.
-        String update=sql.substring(sql.indexOf("UPDATE"),sql.lastIndexOf(';'));
+        String update=sql.substring(sql.indexOf("UPDATE"),sql.indexOf(';',sql.indexOf("UPDATE")));
         db.update(update);db.update(update);
         assertEquals("public",recipeMapper.findById(legacy.getId()).getVisibility());
         assertEquals("group",recipeMapper.findById(restricted.getId()).getVisibility());
@@ -472,7 +473,7 @@ class FoundationIntegrationTest {
         db.update("UPDATE recipe SET visibility='public' WHERE id=?",withStepImage.getId());
         db.update("INSERT INTO cooking_step(recipe_id,step_number,description,image) VALUES(?,1,'step','https://example.com/step.jpg')",withStepImage.getId());
         String sql=new String(new org.springframework.core.io.ClassPathResource("migrations/2026-11-26-public-recipe-image-guard.sql").getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
-        String update=sql.substring(sql.indexOf("UPDATE"),sql.lastIndexOf(';'));
+        String update=sql.substring(sql.indexOf("UPDATE"),sql.indexOf(';',sql.indexOf("UPDATE")));
         db.update(update);db.update(update);
         assertEquals("public",recipeMapper.findById(withImage.getId()).getVisibility());
         assertEquals("private",recipeMapper.findById(noImage.getId()).getVisibility());
@@ -881,7 +882,7 @@ class FoundationIntegrationTest {
         assertTrue(java.nio.file.Files.exists(media.read(copy.getCoverImage().substring(copy.getCoverImage().lastIndexOf('/')+1),outsider)));
     }
     @Test void browseCombinesTasteKnownInventoryAndSearchBeforePagination() {
-        var r=recipe("private");var tag=new RecipeTag();tag.setTagType("taste");tag.setTagValue("酸辣");
+        var r=recipe("public");var tag=new RecipeTag();tag.setTagType("taste");tag.setTagValue("酸辣");
         var ingredient=new RecipeIngredient();ingredient.setIngredientId(fridge.previewIngredient("牛奶").getId());ingredient.setAmount("1瓶");
         r.setCookingTime(15);r.setVisibility("public");recipes.updateRecipe(r,List.of(tag),List.of(ingredient),List.of(),null,null);
         db.update("UPDATE recipe SET visibility='private' WHERE id=?",r.getId());
@@ -1206,6 +1207,7 @@ class FoundationIntegrationTest {
     }
 
     @Test void receiptImagePassesThroughProviderAndReturnsEditableFields() throws Exception {
+        db.update("DELETE FROM ai_provider WHERE route='vision'");
         var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
         var captured=new java.util.concurrent.atomic.AtomicReference<String>();
         server.createContext("/chat",exchange->{

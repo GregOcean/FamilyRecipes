@@ -1,13 +1,14 @@
 <resources>
  <string name="inventory_unknown_expiry">Expiry unknown</string>
  <string name="inventory_optional_expiry">Estimated days (optional)</string>
- <string name="inventory_estimated">An estimate for planning; use the package date when available.</string>
- <string name="inventory_unresolved">Unclassified: original product name kept. You can choose a standard food.</string>
+ <string name="inventory_estimated">Estimate; package date takes priority.</string>
+ <string name="inventory_unresolved">Select food</string>
+ <string name="inventory_match_current">Matched · tap to change</string>
  <string name="inventory_match">Matched food: %1$s</string>
  <string name="inventory_use_estimate">Estimate again for this storage method</string>
  <string name="inventory_select_match">Choose matching food</string>
  <string name="inventory_keep_name">Keep original name without a match</string>
- <string name="inventory_date_optional">Expiry date (YYYY-MM-DD, optional)</string>
+ <string name="inventory_date_optional">Expiry date</string>
  <string name="inventory_item_scan">Recognize food and packaging</string>
  <string name="inventory_item_help">Photograph food or its packaging. Review the name, quantity and date before adding.</string>
  <string name="inventory_camera">Photograph and recognize</string>
@@ -28,4 +29,9 @@
  <string name="inventory_unclassified">Unclassified</string>
  <string name="inventory_loading">Preparing your kitchen…</string>
  <string name="inventory_loading_failed">Kitchen unavailable. Reconnect and try again.</string>
+ <string name="inventory_add_photo">Add ingredient photo</string>
+ <string name="inventory_remove_photo">Remove photo</string>
+ <string name="inventory_choose_photo">Choose from gallery</string>
+<string name="inventory_more_options">More options</string>
+ <string name="inventory_photo">Ingredient photo</string>
 </resources>

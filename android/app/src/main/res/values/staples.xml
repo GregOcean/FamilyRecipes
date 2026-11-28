@@ -1,0 +1,34 @@
+<resources>
+<string name="staples_title">厨房常用品</string>
+<string name="staples_hint">常买的品牌与包装，买对同款</string>
+<string name="staple_new">新增常用品</string>
+<string name="staple_brand">品牌与规格</string>
+<string name="staple_notes">用途与购买备注</string>
+<plurals name="staple_photo_count"><item quantity="one">%1$d 张照片</item><item quantity="other">%1$d 张照片</item></plurals>
+<string name="staple_photos">添加照片</string>
+<string name="staple_remove_photo">移除照片</string>
+<string name="staple_save">保存常用品</string>
+<string name="staple_required">请填写名称并添加照片</string>
+<string name="staple_empty">保存常买的品牌与照片，下次照着买</string>
+<string name="staple_stock">添加到库存</string>
+<string name="staple_share">分享给群组</string>
+<string name="staple_copy">存到当前厨房</string>
+<string name="staple_edit">编辑常用品</string>
+<string name="staple_delete">删除常用品</string>
+<string name="staple_delete_confirm">删除这项常用品？已有库存不会删除。</string>
+<string name="staple_open">查看常用品</string>
+<string name="staple_from_stock">存为常用品</string>
+<string name="staple_saved">已保存</string>
+<string name="staple_no_group">暂无可分享的群组</string>
+<string name="menu_title">安排菜单</string>
+<string name="menu_list">我的菜单</string>
+<string name="menu_new">新建菜单</string>
+<string name="menu_details">时间与餐次</string>
+<string name="menu_shopping">采购清单</string>
+<string name="menu_prepare">据此备菜</string>
+<string name="menu_empty">还没有菜单，写下想吃的菜吧</string>
+<string name="menu_save">保存菜单</string>
+<string name="menu_send">发给厨师</string>
+<string name="menu_quick">这次吃什么</string>
+<string name="menu_input_hint">想吃什么？每行一道菜，可写“菜名：需要购买的食材”</string>
+</resources>

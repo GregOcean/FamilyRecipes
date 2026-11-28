@@ -354,3 +354,6 @@ data class RecipeComment(
     @SerializedName("created_at") val createdAt: String? = null,
     val user: User? = null
 )
+
+
+data class KitchenStaple(val id:Long?=null,@SerializedName("kitchen_id") val kitchenId:Long?,val name:String="",val brand:String="",val notes:String="",@SerializedName("ingredient_id") val ingredientId:Long?=null,val images:List<String> = emptyList(),val editable:Boolean=true)

@@ -1,0 +1,34 @@
+<resources>
+<string name="staples_title">Kitchen staples</string>
+<string name="staples_hint">Brands and packs your family buys</string>
+<string name="staple_new">New staple</string>
+<string name="staple_brand">Brand and size</string>
+<string name="staple_notes">Usage and shopping notes</string>
+<plurals name="staple_photo_count"><item quantity="one">%1$d photo</item><item quantity="other">%1$d photos</item></plurals>
+<string name="staple_photos">Add photo</string>
+<string name="staple_remove_photo">Remove photo</string>
+<string name="staple_save">Save staple</string>
+<string name="staple_required">Enter a name and add a photo</string>
+<string name="staple_empty">Save favorite products and photos for your next shop</string>
+<string name="staple_stock">Add to inventory</string>
+<string name="staple_share">Share to group</string>
+<string name="staple_copy">Save to current kitchen</string>
+<string name="staple_edit">Edit staple</string>
+<string name="staple_delete">Delete staple</string>
+<string name="staple_delete_confirm">Delete this staple? Existing inventory will remain.</string>
+<string name="staple_open">View staple</string>
+<string name="staple_from_stock">Save as staple</string>
+<string name="staple_saved">Saved</string>
+<string name="staple_no_group">No groups available</string>
+<string name="menu_title">Plan a menu</string>
+<string name="menu_list">My menus</string>
+<string name="menu_new">New menu</string>
+<string name="menu_details">Date and meal</string>
+<string name="menu_shopping">Shopping list</string>
+<string name="menu_prepare">Cook from this menu</string>
+<string name="menu_empty">No menus yet. Add something to cook.</string>
+<string name="menu_save">Save menu</string>
+<string name="menu_send">Send to the cook</string>
+<string name="menu_quick">What are we eating?</string>
+<string name="menu_input_hint">One dish per line. Optional: dish: ingredients to buy</string>
+</resources>

@@ -3,7 +3,7 @@ package com.familyrecipes.android.data.model
 /** Stable IDs travel with mentions; names are only display labels. No HTML is interpreted. */
 object ChatContent {
     val mentionPattern = Regex("@\\[([^\\]\\r\\n]{1,80})\\]\\(familyrecipes://user/([1-9][0-9]*)\\)")
-    val linkPattern = Regex("familyrecipes://(meal|recipe)/([1-9][0-9]*)(?![0-9])")
+    val linkPattern = Regex("familyrecipes://(meal|recipe|staple)/([1-9][0-9]*)(?![0-9])")
     fun mention(id: Long, name: String): String =
         "@[${name.replace(Regex("[\\[\\]\\r\\n]"), " ").take(80).ifBlank { id.toString() }}](familyrecipes://user/$id)"
     fun plain(text: String) = mentionPattern.replace(text) { "@${it.groupValues[1]}" }

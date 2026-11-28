@@ -49,6 +49,13 @@ interface ApiService {
     @GET("/api/recipes/{id}/records") suspend fun cookingRecords(@Path("id") id:Long):Response<ApiResponse<List<CookingRecord>>>
     @POST("/api/recipes/{id}/records") suspend fun saveCookingRecord(@Path("id") id:Long,@Body record:CookingRecord):Response<ApiResponse<Unit>>
     @POST("/api/fridge/items/{id}/status") suspend fun changeStockStatus(@Path("id") id:Long,@Body body:Map<String,String>):Response<ApiResponse<Unit>>
+    @GET("/api/staples") suspend fun staples(@Query("kitchenId") kitchen:Long):Response<ApiResponse<List<KitchenStaple>>>
+    @GET("/api/staples/{id}") suspend fun staple(@Path("id") id:Long):Response<ApiResponse<KitchenStaple>>
+    @POST("/api/staples") suspend fun saveStaple(@Body item:KitchenStaple):Response<ApiResponse<KitchenStaple>>
+    @DELETE("/api/staples/{id}") suspend fun deleteStaple(@Path("id") id:Long):Response<ApiResponse<Unit>>
+    @POST("/api/staples/{id}/copy") suspend fun copyStaple(@Path("id") id:Long,@Query("kitchenId") kitchen:Long):Response<ApiResponse<KitchenStaple>>
+    @POST("/api/staples/{id}/share") suspend fun shareStaple(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
+    @POST("/api/staples/{id}/stock") suspend fun stockStaple(@Path("id") id:Long,@Body item:FridgeItem):Response<ApiResponse<FridgeItem>>
     @GET("/api/meals") suspend fun meals(@Query("kitchenId") kitchenId:Long):Response<ApiResponse<List<MealArrangement>>>
     @GET("/api/meals/{id}") suspend fun meal(@Path("id") id:Long, @Header("X-Content-Original") original:Boolean = true):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals") suspend fun saveMeal(@Body meal:MealArrangement):Response<ApiResponse<MealArrangement>>

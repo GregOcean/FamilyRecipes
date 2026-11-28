@@ -33,6 +33,7 @@ class MealEditorActivity : AppCompatActivity() {
     private var busy = false
     private var saved = false
     private var hasDraft=false
+    private var rawDraft=""
     private lateinit var model: MealArrangement
     private val picker =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -94,6 +95,7 @@ class MealEditorActivity : AppCompatActivity() {
                                             intent.getLongExtra("recipe_id", 0).takeIf { it > 0 },
                                             it)))
                 }
+                rawDraft=LocalStore.instance.records().get(account,"draft","text:$key").orEmpty()
                 draw()
             } catch (e: CancellationException) {
                 throw e
@@ -116,10 +118,10 @@ class MealEditorActivity : AppCompatActivity() {
     private fun draw() {
         ready = false
         root.removeAllViews()
-        val isPrep = model.kind == "prep"
+        val isPrep = true
         val heading=Ui.row(this)
         heading.addView(Ui.back(this){finish()})
-        heading.addView(Ui.text(this,if(isPrep)getString(R.string.ui_90e2746c75) else getString(R.string.ui_d85522beda),22f,true))
+        heading.addView(Ui.text(this,getString(R.string.menu_title),22f,true))
         root.addView(heading)
         val editable = model.ownerId == null || model.ownerId == PreferenceManager.userId
 
@@ -127,7 +129,9 @@ class MealEditorActivity : AppCompatActivity() {
         root.addView(title)
 
         // 1. 这一餐：先确认时间，再决定吃什么。
-        root.addView(sectionTitle(getString(R.string.meal_when)))
+        val details=Ui.box(this,0).apply{visibility=android.view.View.GONE}
+        root.addView(Ui.button(this,getString(R.string.menu_details)){details.visibility=if(details.visibility==android.view.View.GONE)android.view.View.VISIBLE else android.view.View.GONE})
+        root.addView(details)
         date = Ui.field(this, getString(R.string.review_date_hint), model.mealDate.orEmpty()).apply {
             isFocusable=false
             setOnClickListener {
@@ -139,7 +143,7 @@ class MealEditorActivity : AppCompatActivity() {
                 picker.show()
             }
         }
-        root.addView(date)
+        details.addView(date)
         meal = model.meal.orEmpty()
         val meals = listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_7dc2d8a222), "早餐", "午餐", "晚餐", "加餐")
         val select =
@@ -148,16 +152,16 @@ class MealEditorActivity : AppCompatActivity() {
                 if(ready)saved=false
                 draft()
             }
-        root.addView(select)
+        details.addView(select)
 
         // 2. 菜单：备菜按“菜 → 所需食材”展示。
-        root.addView(sectionTitle(if(isPrep)getString(R.string.meal_prep_menu) else getString(R.string.meal_dish_list)))
+
         dishList=Ui.box(this,0);root.addView(dishList)
         renderDishes()
 
         // 3. 文字添加：一行一道菜，冒号后接食材。
-        root.addView(sectionTitle(getString(R.string.meal_add_by_text)))
-        textAdd = Ui.field(this, getString(R.string.meal_text_hint), multi = true).apply { minLines = 3 }
+
+        textAdd = Ui.field(this, getString(R.string.menu_input_hint), rawDraft, multi = true).apply { minLines = 2;doAfterTextChanged{rawDraft=it.toString();if(ready)DraftWrites.put(account,"text:$key",rawDraft)} }
         root.addView(textAdd)
         root.addView(Ui.button(this, getString(R.string.meal_parse_add)) { addFromText() })
         val choose =
@@ -165,14 +169,15 @@ class MealEditorActivity : AppCompatActivity() {
                 picker.launch(Intent(this, RecipePickerActivity::class.java))
             }
         root.addView(choose)
-        if (isPrep)
-            root.addView(Ui.button(this, getString(R.string.meal_generate_ingredients)) { generateIngredients() })
 
         // 4. 备菜的采购清单，按食材逐项打勾。
         if (isPrep) {
-            root.addView(sectionTitle(getString(R.string.meal_need_buy)))
+            val shoppingSection=Ui.box(this,0).apply{visibility=if(model.shopping.isEmpty())android.view.View.GONE else android.view.View.VISIBLE}
+            root.addView(Ui.button(this,getString(R.string.menu_shopping)){shoppingSection.visibility=if(shoppingSection.visibility==android.view.View.GONE)android.view.View.VISIBLE else android.view.View.GONE})
+            root.addView(shoppingSection)
+            if(editable)shoppingSection.addView(Ui.button(this,getString(R.string.meal_generate_ingredients)){generateIngredients()})
             shoppingList = Ui.box(this, 0)
-            root.addView(shoppingList)
+            shoppingSection.addView(shoppingList)
             renderShopping()
             val addRow = Ui.row(this)
             val itemAdd = Ui.field(this, getString(R.string.meal_add_shopping_hint)).apply {
@@ -189,7 +194,7 @@ class MealEditorActivity : AppCompatActivity() {
                     draft()
                 }
             })
-            root.addView(addRow)
+            shoppingSection.addView(addRow)
         }
 
         listOf(title, date).forEach {
@@ -200,12 +205,12 @@ class MealEditorActivity : AppCompatActivity() {
         choose.isEnabled = editable
         select.isEnabled = editable
         if (editable) {
-            root.addView(Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c), true) { save(false) })
-            root.addView(Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_72d32d3460)) { save(true) })
+            root.addView(Ui.button(this, getString(R.string.menu_save), true) { save(false) })
+            root.addView(Ui.button(this, getString(R.string.menu_send)) { save(true) })
         }
-        if (model.kind == "order")
+        if (!editable)
             root.addView(
-                Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_954408d0e5)) {
+                Ui.button(this, getString(R.string.menu_prepare)) {
                     val snapshot = value()
                     model =
                         snapshot.copy(
@@ -226,8 +231,8 @@ class MealEditorActivity : AppCompatActivity() {
     private fun renderDishes() {
         dishList.removeAllViews()
         val editable=model.ownerId==null || model.ownerId==PreferenceManager.userId
-        val isPrep = model.kind == "prep"
-        if(model.dishes.isEmpty())dishList.addView(Ui.text(this,getString(R.string.meal_dishes_empty)))
+        val isPrep = true
+
         model.dishes.forEachIndexed { index,dish ->
             val card=Ui.card(this)
             val row=Ui.row(this)
@@ -309,6 +314,7 @@ class MealEditorActivity : AppCompatActivity() {
                 CheckBox(this).apply {
                     text = item.name
                     isChecked = item.done
+                    isEnabled=model.ownerId==null||model.ownerId==PreferenceManager.userId
                     setOnCheckedChangeListener { _, v ->
                         saved = false
                         model = model.copy(shopping = model.shopping.mapIndexed { j, x -> if (j == i) x.copy(done = v) else x })
@@ -316,6 +322,7 @@ class MealEditorActivity : AppCompatActivity() {
                     }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Ui.button(this, getString(R.string.meal_remove_item)) {
+                if(model.ownerId!=null&&model.ownerId!=PreferenceManager.userId)return@button
                 saved = false
                 model = model.copy(shopping = model.shopping.filterIndexed { j, _ -> j != i })
                 renderShopping(); draft()
@@ -341,6 +348,7 @@ class MealEditorActivity : AppCompatActivity() {
 
     /** 一行一道菜：菜名：食材1、食材2；没有冒号时只添加菜名。 */
     private fun addFromText() {
+        if(model.ownerId!=null&&model.ownerId!=PreferenceManager.userId)return
         val raw = textAdd.text.toString().trim()
         if (raw.isBlank()) {
             Toast.makeText(this, getString(R.string.meal_quick_empty), Toast.LENGTH_SHORT).show()
@@ -400,7 +408,7 @@ class MealEditorActivity : AppCompatActivity() {
 
     /** 从关联菜谱和库存生成每道菜要买的食材。 */
     private fun generateIngredients() {
-        if (busy) return
+        if (busy || (model.ownerId!=null&&model.ownerId!=PreferenceManager.userId)) return
         busy = true
         lifecycleScope.launch {
             try {
@@ -447,6 +455,7 @@ class MealEditorActivity : AppCompatActivity() {
 
     private fun save(share: Boolean) {
         if (busy) return
+        if(textAdd.text.isNotBlank())addFromText()
         val v = value()
         if (v.title.isBlank()) {
             title.error = UiStrings.s(com.familyrecipes.android.R.string.ui_856d0df5f2)
@@ -465,6 +474,7 @@ class MealEditorActivity : AppCompatActivity() {
                 model = result
                 saved = true
                 DraftWrites.clear(account, key)
+                DraftWrites.clear(account,"text:$key")
                 hasDraft=false
                 key="meal:${result.id}"
                 setResult(RESULT_OK)

@@ -32,15 +32,15 @@ class MealFragment : Fragment() {
         val swipe = com.familyrecipes.android.ui.design.SwipeTabLayout(requireContext())
         val root = Ui.box(requireContext(),12)
         swipe.addView(root, FrameLayout.LayoutParams(-1, -1))
-        swipe.onSwipeLeft = { switchBySwipe("prep") }
-        swipe.onSwipeRight = { switchBySwipe("order") }
+        swipe.onSwipeLeft = {}
+        swipe.onSwipeRight = {}
         composer = buildOrderComposer()
         root.addView(composer)
         val section=Ui.row(requireContext())
         heading=Ui.text(requireContext(),UiStrings.s(com.familyrecipes.android.R.string.ui_e92d29c51a),17f,true)
         section.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
         addButton=Ui.button(requireContext(),UiStrings.s(com.familyrecipes.android.R.string.ui_f9616f9a11)) {
-            startActivity(Intent(requireContext(),MealEditorActivity::class.java).putExtra("kind",if(tab=="prep")"prep" else "order"))
+            startActivity(Intent(requireContext(),MealEditorActivity::class.java))
         }
         section.addView(addButton,LinearLayout.LayoutParams(-2,-2));root.addView(section)
         list = Ui.box(requireContext(), 0)
@@ -63,7 +63,7 @@ class MealFragment : Fragment() {
     private fun buildOrderComposer(): LinearLayout {
         val ctx = requireContext()
         return Ui.card(ctx).apply {
-            addView(Ui.text(ctx, getString(com.familyrecipes.android.R.string.meal_quick_order_title), 20f, true))
+            addView(Ui.text(ctx, getString(com.familyrecipes.android.R.string.menu_quick), 20f, true))
             quickInput = Ui.field(ctx, getString(com.familyrecipes.android.R.string.meal_quick_order_hint), multi = true).apply {
                 minLines = 2
                 maxLines = 4
@@ -71,11 +71,14 @@ class MealFragment : Fragment() {
             }
             addView(quickInput)
             quickSend = Ui.button(ctx, getString(com.familyrecipes.android.R.string.meal_quick_send), true) { sendQuickOrder() }
-            addView(quickSend, LinearLayout.LayoutParams(-1, -2))
+            val actions=Ui.row(ctx)
+            actions.addView(Ui.button(ctx,getString(com.familyrecipes.android.R.string.menu_save)){sendQuickOrder(false)},LinearLayout.LayoutParams(0,-2,1f))
+            actions.addView(quickSend,LinearLayout.LayoutParams(0,-2,1f))
+            addView(actions)
         }
     }
 
-    private fun sendQuickOrder() {
+    private fun sendQuickOrder(share:Boolean=true) {
         if (quickBusy) return
         val text = quickInput.text.toString().trim()
         if (text.isBlank()) {
@@ -96,6 +99,7 @@ class MealFragment : Fragment() {
                 val saved = Ui.data(
                     ApiClient.getService().saveMeal(
                         MealArrangement(kitchenId = kitchen, kind = "order", title = title, dishes = dishes)))
+                if(!share){quickInput.setText("");load();return@launch}
                 val groups = Ui.data(ApiClient.getService().getGroupsList())
                 when {
                     groups.isEmpty() -> Toast.makeText(
@@ -195,11 +199,9 @@ class MealFragment : Fragment() {
 
     private fun load() {
         if (!::list.isInitialized) return
-        composer.visibility = if (tab == "order") View.VISIBLE else View.GONE
-        heading.text=if(tab=="prep")getString(com.familyrecipes.android.R.string.meal_my_prep)
-            else getString(com.familyrecipes.android.R.string.meal_my_order)
-        addButton.text=if(tab=="prep")getString(com.familyrecipes.android.R.string.meal_prep_new)
-            else getString(com.familyrecipes.android.R.string.meal_quick_more)
+        composer.visibility = View.VISIBLE
+        heading.text=getString(com.familyrecipes.android.R.string.menu_list)
+        addButton.text=getString(com.familyrecipes.android.R.string.menu_new)
         job?.cancel()
         val kind=tab
         val account=LocalStore.account
@@ -213,7 +215,7 @@ class MealFragment : Fragment() {
                     list.addView(Ui.text(requireContext(), UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)))
                     run {
                         val rows =
-                            Ui.data(ApiClient.getService().meals(kitchen ?: error(UiStrings.s(com.familyrecipes.android.R.string.ui_eb006cd6f1)))).filter { it.kind == kind }
+                            Ui.data(ApiClient.getService().meals(kitchen ?: error(UiStrings.s(com.familyrecipes.android.R.string.ui_eb006cd6f1))))
                         if(account!=LocalStore.account || kitchen!=PreferenceManager.currentKitchenId)return@launch
                         list.removeAllViews()
                         rows.forEach { m ->
@@ -228,7 +230,7 @@ class MealFragment : Fragment() {
                                     14f))
                             card.addView(
                                 Ui.text(requireContext(), m.dishes.joinToString("、") { it.name }))
-                            if (kind == "prep") {
+                            if (m.shopping.isNotEmpty()) {
                                 val items = m.dishes.flatMap { it.ingredients.orEmpty() }.filter { it.isNotBlank() }.distinct()
                                 if (items.isNotEmpty())
                                     card.addView(Ui.text(requireContext(), getString(com.familyrecipes.android.R.string.meal_prep_ingredients, items.joinToString("、")), 14f).apply { setTextColor(Ui.muted) })
@@ -258,7 +260,7 @@ class MealFragment : Fragment() {
                             list.addView(
                                 Ui.text(
                                     requireContext(),
-                                    UiStrings.s(if(tab=="prep")com.familyrecipes.android.R.string.empty_prep else com.familyrecipes.android.R.string.empty_order)))
+                                    getString(com.familyrecipes.android.R.string.menu_empty)))
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -275,7 +277,7 @@ class MealFragment : Fragment() {
             val records=LocalStore.instance.records().list(account,"draft").filter { d ->
                 d.key.startsWith("meal:") && runCatching {
                     val meal=Gson().fromJson(d.json,MealArrangement::class.java)
-                    MealDraftScope.matches(meal.kind,meal.kitchenId,kind,kitchen)
+                    (meal.kitchenId==null || meal.kitchenId==kitchen)
                 }.getOrDefault(false)
             }
             if(account!=LocalStore.account || kitchen!=PreferenceManager.currentKitchenId)return

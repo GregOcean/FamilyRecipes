@@ -84,6 +84,8 @@ class FridgeFragment : Fragment(), SearchableFragment {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.cardStaples.setOnClickListener { startActivity(Intent(requireContext(),StaplesActivity::class.java)) }
+
         
         // 检查登录状态
         if (!com.familyrecipes.android.util.AuthUtil.isLoggedIn()) {
@@ -498,8 +500,8 @@ class FridgeFragment : Fragment(), SearchableFragment {
     private fun showItemActions(item:FridgeItem) {
         val consumed=item.status==FridgeItem.STATUS_CONSUMED
         val labels=arrayOf(if(consumed)UiStrings.s(com.familyrecipes.android.R.string.ui_9dea8b88dd) else UiStrings.s(com.familyrecipes.android.R.string.ui_4665781935),UiStrings.s(com.familyrecipes.android.R.string.ui_ff62d758ff),UiStrings.s(com.familyrecipes.android.R.string.ui_b2e3b9fa47),UiStrings.s(com.familyrecipes.android.R.string.ui_a87bc7d464))
-        androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(item.ingredient?.name).setItems(labels){_,index->
-            when(index){0->changeStatus(item.id!!,if(consumed)"normal" else "consumed");1->navigateToRecipesByIngredient(item);2->changeStatus(item.id!!,"discarded");3->changeStatus(item.id!!,"deleted")}
+        androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(item.ingredient?.name).setItems(labels + getString(com.familyrecipes.android.R.string.staple_from_stock)){_,index->
+            when(index){0->changeStatus(item.id!!,if(consumed)"normal" else "consumed");1->navigateToRecipesByIngredient(item);2->changeStatus(item.id!!,"discarded");3->changeStatus(item.id!!,"deleted");4->startActivity(Intent(requireContext(),StaplesActivity::class.java).putExtra("new",true).putExtra("name",item.displayName?:item.ingredient?.name).putExtra("ingredient_id",item.ingredientId?:0L).putExtra("image",item.imageUrl))}
         }.show()
     }
     private fun markAsConsumed(itemId:Long)=changeStatus(itemId,"consumed")

@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS kitchen_staple (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, kitchen_id BIGINT NOT NULL, name VARCHAR(100) NOT NULL,
+ brand VARCHAR(200) NOT NULL DEFAULT '', notes VARCHAR(1000) NOT NULL DEFAULT '', ingredient_id BIGINT NULL,
+ images JSON NOT NULL, created_by BIGINT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_staple_kitchen(kitchen_id,deleted)
+);
+CREATE TABLE IF NOT EXISTS kitchen_staple_share (
+ staple_id BIGINT NOT NULL, group_id BIGINT NOT NULL, images JSON NOT NULL, PRIMARY KEY(staple_id,group_id)
+);

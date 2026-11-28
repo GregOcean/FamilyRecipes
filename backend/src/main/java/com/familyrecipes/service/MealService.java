@@ -169,8 +169,7 @@ public class MealService {
     return messages.sendMessage(
         group,
         user,
-        (m.getKind().equals("order") ? "点菜" : "备菜")
-            + "："
+        "安排菜单："
             + m.getTitle()
             + "\n"
             + (m.getMealDate() == null ? "" : m.getMealDate() + " ")

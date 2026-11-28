@@ -98,8 +98,7 @@ class RecipeDetailActivity : AppCompatActivity() {
                   catch(e:Exception) { ui.toast(this@RecipeDetailActivity,e) }
             }
         }
-        listOf(Triple("order",R.string.ui_b26b310008,R.drawable.ic_ui_order),
-            Triple("prep",R.string.ui_7a73e91a1d,R.drawable.ic_ui_prep)).forEach { (kind,label,icon) ->
+        listOf(Triple("order",R.string.menu_title,R.drawable.ic_calendar)).forEach { (kind,label,icon) ->
             action(getString(label),icon) {
                 startActivity(android.content.Intent(this,com.familyrecipes.android.ui.meal.MealEditorActivity::class.java)
                     .putExtra("kind",kind).putExtra("recipe_id",recipe.id).putExtra("recipe_name",recipe.name))

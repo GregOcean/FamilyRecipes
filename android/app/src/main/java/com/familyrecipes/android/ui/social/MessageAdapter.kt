@@ -69,7 +69,7 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             Glide.with(image).load(MediaImages.model(message.content)).signature(ObjectKey(currentUserId)).fitCenter().into(image)
         }else if(link!=null){
             val prep=message.content.trimStart().startsWith("备菜")
-            val kind=if(link.kind=="recipe")R.string.chat_recipe else if(prep)R.string.chat_prep else R.string.chat_order
+            val kind=if(link.kind=="staple")R.string.staples_title else if(link.kind=="meal")R.string.menu_title else if(link.kind=="recipe")R.string.chat_recipe else if(prep)R.string.chat_prep else R.string.chat_order
             val icon=if(link.kind=="recipe")R.drawable.ic_book_outline else if(prep)R.drawable.ic_ui_prep else R.drawable.ic_ui_order
             val accent=if(link.kind=="recipe")Ui.blue else c.getColor(if(prep)R.color.message_group_icon else R.color.message_reminder_icon)
             val tint=if(link.kind=="recipe")Ui.pale else c.getColor(if(prep)R.color.message_group_bg else R.color.message_reminder_bg)
@@ -82,8 +82,14 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             header.addView(Ui.text(c,c.getString(kind),12f,true).apply{setTextColor(accent);setPadding(0,0,0,0)},LinearLayout.LayoutParams(-2,-2))
             bubble.addView(header,LinearLayout.LayoutParams(-2,-2))
             val lines=message.content.replace(ChatContent.linkPattern,"").trim().lines().filter{it.isNotBlank()}
-            val title=lines.firstOrNull().orEmpty().removePrefix("菜谱：").removePrefix("点菜：").removePrefix("备菜：").ifBlank{c.getString(kind)}
+            val title=lines.firstOrNull().orEmpty().removePrefix("菜谱：").removePrefix("点菜：").removePrefix("备菜：").removePrefix("安排菜单：").ifBlank{c.getString(kind)}
             bubble.addView(Ui.text(c,title,17f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,dp(8),0,dp(6))},LinearLayout.LayoutParams(-1,-2))
+            if(link.kind=="staple"){
+                val url=lines.firstOrNull{it.startsWith("https://")||it.startsWith("http://")}
+                val image=ImageView(c).apply{contentDescription=title;scaleType=ImageView.ScaleType.FIT_CENTER}
+                bubble.addView(image,LinearLayout.LayoutParams(-1,dp(144)))
+                Glide.with(image).load(MediaImages.model(url)).signature(ObjectKey(currentUserId)).into(image)
+            }
             if(link.kind=="meal" && lines.size>1){
                 if(lines.size>2)bubble.addView(Ui.text(c,lines[1],12f).apply{setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,0,0,dp(6))},LinearLayout.LayoutParams(-1,-2))
                 val dishes=lines.last().split('、').filter{it.isNotBlank()}
@@ -98,12 +104,13 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             val divider=View(c).apply{setBackgroundColor(Ui.outline);alpha=0.5f}
             bubble.addView(divider,LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(8);bottomMargin=dp(6)})
             val footer=Ui.row(c)
-            footer.addView(Ui.text(c,c.getString(if(link.kind=="meal")R.string.social_open_meal else R.string.social_open_recipe),13f,true).apply{setTextColor(accent);setPadding(0,0,dp(4),0)},LinearLayout.LayoutParams(0,-2,1f))
+            footer.addView(Ui.text(c,c.getString(if(link.kind=="staple")R.string.staple_open else if(link.kind=="meal")R.string.social_open_meal else R.string.social_open_recipe),13f,true).apply{setTextColor(accent);setPadding(0,0,dp(4),0)},LinearLayout.LayoutParams(0,-2,1f))
             footer.addView(Ui.text(c,"›",20f).apply{setTextColor(accent);setPadding(0,0,0,0)})
             bubble.addView(footer,LinearLayout.LayoutParams(-1,-2))
             bubble.isFocusable=true
             bubble.setOnClickListener{
                 if(message.id==null)pendingAction(message)
+                else if(link.kind=="staple")c.startActivity(Intent(c,com.familyrecipes.android.ui.fridge.StaplesActivity::class.java).putExtra("staple_id",link.id))
                 else if(link.kind=="meal")c.startActivity(Intent(c,MealEditorActivity::class.java).putExtra("meal_id",link.id))
                 else c.startActivity(Intent(c,RecipeDetailActivity::class.java).putExtra("recipe_id",link.id))
             }
