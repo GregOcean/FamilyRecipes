@@ -95,6 +95,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private val picked = linkedMapOf<Long, MealDish>()
     private val picking
         get() = arguments?.getBoolean("picker") == true
+    private val pickSingle
+        get() = arguments?.getBoolean("pick_one") == true
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -260,7 +262,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                         Intent().putExtra("dishes", Gson().toJson(picked.values)))
                 requireActivity().finish()
             }
-        confirm.visibility = if (picking) View.VISIBLE else View.GONE
+        confirm.visibility = if (picking && !pickSingle) View.VISIBLE else View.GONE
         root.addView(confirm)
         search.doAfterTextChanged {
             keyword = it.toString()
@@ -437,10 +439,17 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             .joinToString(" · "),
                         14f).apply { setPadding(c.dp(10),c.dp(2),c.dp(10),c.dp(8));setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END })
                 card.setOnClickListener {
-                    detail.launch(
-                        Intent(c, RecipeDetailActivity::class.java).putExtra("recipe_id", r.id))
+                    if (pickSingle) {
+                        requireActivity().setResult(
+                            Activity.RESULT_OK,
+                            Intent().putExtra("recipe_id", r.id ?: 0L).putExtra("recipe_name", r.name))
+                        requireActivity().finish()
+                    } else {
+                        detail.launch(
+                            Intent(c, RecipeDetailActivity::class.java).putExtra("recipe_id", r.id))
+                    }
                 }
-                if (picking)
+                if (picking && !pickSingle)
                     card.addView(
                         CheckBox(c).apply {
                             text = UiStrings.s(com.familyrecipes.android.R.string.ui_153fa67a7f)

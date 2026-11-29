@@ -58,9 +58,27 @@
 <string name="recipe_comment_delete">删除</string>
 <string name="meal_quick_order_title">想吃什么？</string>
 <string name="meal_quick_order_hint">直接输入想吃的菜，例如：红烧肉、清炒时蔬</string>
-<string name="meal_quick_send">一键发到群里</string>
+<string name="meal_quick_prep_title">这次备什么？</string>
+<string name="meal_quick_prep_hint">直接输入要备的菜，例如：红烧肉、清炒时蔬</string>
+<string name="meal_quick_send">应用内转发</string>
+<string name="menu_detail_edit">详细编辑 ▾</string>
+<string name="meal_auto_link">自动关联菜谱</string>
+<string name="meal_auto_linked">已关联 %1$d 道菜</string>
+<string name="meal_auto_link_empty">没有找到完全匹配的菜谱</string>
+<string name="meal_link_choose">为“%1$s”选择菜谱</string>
+<string name="meal_link_recipe">关联菜谱</string>
+<string name="meal_change_recipe">更换关联菜谱</string>
+<string name="meal_my_recipe">我的菜谱</string>
+<string name="meal_turned_to_prep">已收到，已自动转为你的备菜</string>
+<string name="nav_section_family">家庭协作</string>
+<string name="nav_section_mine">我的</string>
+<string name="nav_section_learn">新手与进阶</string>
+<string name="nav_friend_invites">好友邀请</string>
+<string name="nav_my_orders">我的点菜</string>
+<string name="nav_my_prep">我的备菜</string>
+<string name="staple_share_external">分享</string>
 <string name="meal_quick_more">选菜谱 / 详细编辑</string>
-<string name="meal_share_family">分享给家人（免登录）</string>
+<string name="meal_share_family">分享</string>
 <string name="meal_share_family_message">%1$s\n家肴:直接打开勾选采购清单\n%2$s</string>
 <string name="meal_share_family_hint">把菜单和采购清单发给家人，对方不用注册就能查看和勾选。</string>
 <string name="meal_quick_empty">先写点想吃的再发送吧</string>
@@ -87,4 +105,6 @@
 <string name="meal_when">这一餐</string>
 <string name="meal_remove_item">删除</string>
 <string name="meal_shopping_empty">还没有要买的食材，可从菜谱生成或手动添加</string>
+    <string name="nav_kitchen">厨房管理</string>
+    <string name="nav_groups">群组管理</string>
 </resources>

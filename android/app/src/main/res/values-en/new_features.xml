@@ -58,9 +58,27 @@
 <string name="recipe_comment_delete">Delete</string>
 <string name="meal_quick_order_title">What would you like?</string>
 <string name="meal_quick_order_hint">Type what you want, e.g. braised pork, stir-fried greens</string>
-<string name="meal_quick_send">Send to group</string>
+<string name="meal_quick_prep_title">What are we prepping?</string>
+<string name="meal_quick_prep_hint">Type what to prep, e.g. braised pork, stir-fried greens</string>
+<string name="meal_quick_send">Forward in app</string>
+<string name="menu_detail_edit">Edit details ▾</string>
+<string name="meal_auto_link">Auto-link recipes</string>
+<string name="meal_auto_linked">Linked %1$d dishes</string>
+<string name="meal_auto_link_empty">No exact recipe matches</string>
+<string name="meal_link_choose">Choose a recipe for “%1$s”</string>
+<string name="meal_link_recipe">Link recipe</string>
+<string name="meal_change_recipe">Change linked recipe</string>
+<string name="meal_my_recipe">My recipe</string>
+<string name="meal_turned_to_prep">Received and turned into your prep plan</string>
+<string name="nav_section_family">Family</string>
+<string name="nav_section_mine">Mine</string>
+<string name="nav_section_learn">Learn &amp; grow</string>
+<string name="nav_friend_invites">Friend invites</string>
+<string name="nav_my_orders">My requests</string>
+<string name="nav_my_prep">My prep</string>
+<string name="staple_share_external">Share</string>
 <string name="meal_quick_more">Pick recipes / Edit</string>
-<string name="meal_share_family">Share with family (no sign-in)</string>
+<string name="meal_share_family">Share</string>
 <string name="meal_share_family_message">%1$s\nFamily Recipes: open the link to check off the shopping list\n%2$s</string>
 <string name="meal_share_family_hint">Send the menu and shopping list to family. They can view and check items without creating an account.</string>
 <string name="meal_quick_empty">Write what you want first</string>
@@ -87,4 +105,6 @@ Steamed fish: sea bass, scallion, ginger</string>
 <string name="meal_when">This meal</string>
 <string name="meal_remove_item">Remove</string>
 <string name="meal_shopping_empty">Nothing to buy yet. Build from recipes or add manually</string>
+    <string name="nav_kitchen">Kitchen</string>
+    <string name="nav_groups">Groups</string>
 </resources>

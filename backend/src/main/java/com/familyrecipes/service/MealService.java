@@ -91,6 +91,18 @@ public class MealService {
         || m.getShopping() == null
         || m.getShopping().size() > 200) throw new ApiException(400, "菜单项目过多");
     if (m.getSourceId() != null) get(m.getSourceId(), user);
+    // A received order is turned into one stable prep copy per cook; reopening it must not duplicate.
+    if (m.getId() == null && m.getSourceId() != null && "prep".equals(m.getKind())) {
+      var existing =
+          db.query(
+              "SELECT m.* FROM meal_arrangement m WHERE m.owner_id=? AND m.source_id=?"
+                  + " AND m.kind='prep' AND m.kitchen_id=? ORDER BY m.id LIMIT 1",
+              this::row,
+              user,
+              m.getSourceId(),
+              m.getKitchenId());
+      if (!existing.isEmpty()) return existing.get(0);
+    }
     for (var d : m.getDishes()) {
       if (d.getName() == null || d.getName().isBlank() || d.getName().length() > 100)
         throw new ApiException(400, "菜名须为1至100字");

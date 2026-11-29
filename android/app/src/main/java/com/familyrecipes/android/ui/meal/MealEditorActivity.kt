@@ -34,7 +34,24 @@ class MealEditorActivity : AppCompatActivity() {
     private var saved = false
     private var hasDraft=false
     private var rawDraft=""
+    private var linkingDish = -1
     private lateinit var model: MealArrangement
+    private val linkPicker =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            if (r.resultCode == Activity.RESULT_OK && linkingDish >= 0) {
+                val id = r.data?.getLongExtra("recipe_id", 0) ?: 0L
+                val index = linkingDish
+                linkingDish = -1
+                if (id > 0 && index in model.dishes.indices) {
+                    saved = false
+                    model = model.copy(dishes = model.dishes.mapIndexed { i, dish ->
+                        if (i == index) dish.copy(recipeId = id) else dish
+                    })
+                    renderDishes()
+                    draft()
+                }
+            }
+        }
     private val picker =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             if (r.resultCode == Activity.RESULT_OK) {
@@ -66,7 +83,7 @@ class MealEditorActivity : AppCompatActivity() {
             MealArrangement(
                 id = id,
                 kitchenId = intent.getLongExtra("kitchen_id",0).takeIf { it>0 } ?: PreferenceManager.currentKitchenId,
-                kind = intent.getStringExtra("kind") ?: "order")
+                kind = intent.getStringExtra("kind") ?: "prep")
         root = Ui.box(this)
         setContentView(Ui.scroll(this, root))
         root.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)))
@@ -77,13 +94,28 @@ class MealEditorActivity : AppCompatActivity() {
                 hasDraft=stored!=null
                 model =
                     if (stored != null) Gson().fromJson(stored, MealArrangement::class.java)
-                    else if (id != null) Ui.data(ApiClient.getService().meal(id)) else model
+                    else if (id != null) Ui.data(ApiClient.getService().meal(id, original = false)) else model
                 if(stored==null && id==null) {
                     val next=MealDefaults.next(java.time.LocalDateTime.now())
                     model=model.copy(title="${next.date} - ${UiStrings.domain(next.meal)}",mealDate=next.date.toString(),meal=next.meal)
                 }
-                if (id != null && model.ownerId != PreferenceManager.userId && stored == null) {
-                    model = Ui.data(ApiClient.getService().meal(id, original = false))
+                var turnedToPrep = false
+                if (stored == null && id != null && model.ownerId != PreferenceManager.userId && model.kind == "order") {
+                    val kitchen = PreferenceManager.currentKitchenId ?: model.kitchenId
+                    if (kitchen != null) {
+                        val copy = model.copy(
+                            id = null,
+                            ownerId = null,
+                            revision = null,
+                            kind = "prep",
+                            sourceId = model.id,
+                            kitchenId = kitchen)
+                        model = Ui.data(ApiClient.getService().saveMeal(copy))
+                        key = "meal:${model.id}"
+                        saved = true
+                        hasDraft = false
+                        turnedToPrep = true
+                    }
                 }
                 intent.getStringExtra("recipe_name")?.let {
                     if (model.dishes.isEmpty())
@@ -95,8 +127,16 @@ class MealEditorActivity : AppCompatActivity() {
                                             intent.getLongExtra("recipe_id", 0).takeIf { it > 0 },
                                             it)))
                 }
-                rawDraft=LocalStore.instance.records().get(account,"draft","text:$key").orEmpty()
+                rawDraft =
+                    if (stored == null) intent.getStringExtra("prefill_text").orEmpty()
+                    else LocalStore.instance.records().get(account, "draft", "text:$key").orEmpty()
                 draw()
+                if (turnedToPrep)
+                    Toast.makeText(this@MealEditorActivity, getString(R.string.meal_turned_to_prep), Toast.LENGTH_SHORT).show()
+                if (stored == null && rawDraft.isNotBlank()) {
+                    textAdd.setText(rawDraft)
+                    addFromText()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -118,7 +158,7 @@ class MealEditorActivity : AppCompatActivity() {
     private fun draw() {
         ready = false
         root.removeAllViews()
-        val isPrep = true
+        val isPrep = model.kind == "prep"
         val heading=Ui.row(this)
         heading.addView(Ui.back(this){finish()})
         heading.addView(Ui.text(this,getString(R.string.menu_title),22f,true))
@@ -156,6 +196,21 @@ class MealEditorActivity : AppCompatActivity() {
 
         // 2. 菜单：备菜按“菜 → 所需食材”展示。
 
+        val dishHead = Ui.row(this)
+        dishHead.addView(sectionTitle(getString(R.string.meal_dish_list)).apply { setPadding(0, dp(12), 0, dp(2)) }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (isPrep && editable) {
+            dishHead.addView(
+                Ui.button(this, getString(R.string.meal_auto_link), false) { autoLinkDishes() }.apply {
+                    textSize = 12f
+                    minHeight = dp(34)
+                    minimumHeight = dp(34)
+                    insetTop = 0
+                    insetBottom = 0
+                    setPadding(dp(8), 0, dp(8), 0)
+                },
+                LinearLayout.LayoutParams(-2, dp(38)))
+        }
+        root.addView(dishHead)
         dishList=Ui.box(this,0);root.addView(dishList)
         renderDishes()
 
@@ -163,12 +218,13 @@ class MealEditorActivity : AppCompatActivity() {
 
         textAdd = Ui.field(this, getString(R.string.menu_input_hint), rawDraft, multi = true).apply { minLines = 2;doAfterTextChanged{rawDraft=it.toString();if(ready)DraftWrites.put(account,"text:$key",rawDraft)} }
         root.addView(textAdd)
-        root.addView(Ui.button(this, getString(R.string.meal_parse_add)) { addFromText() })
+        root.addView(Ui.button(this, getString(R.string.meal_parse_add)) { addFromText() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         val choose =
             Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_805cb9cde8)) {
                 picker.launch(Intent(this, RecipePickerActivity::class.java))
             }
-        root.addView(choose)
+        root.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         // 4. 备菜的采购清单，按食材逐项打勾。
         if (isPrep) {
@@ -205,8 +261,10 @@ class MealEditorActivity : AppCompatActivity() {
         choose.isEnabled = editable
         select.isEnabled = editable
         if (editable) {
-            root.addView(Ui.button(this, getString(R.string.menu_save), true) { save(false) })
-            root.addView(Ui.button(this, getString(R.string.menu_send)) { save(true) })
+            root.addView(Ui.button(this, getString(R.string.menu_save), true) { save(false) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            root.addView(Ui.button(this, getString(R.string.menu_send)) { save(true) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         if (!editable)
             root.addView(
@@ -224,21 +282,32 @@ class MealEditorActivity : AppCompatActivity() {
                     saved = false
                     draw()
                     draft()
-                })
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         ready = true
     }
 
     private fun renderDishes() {
         dishList.removeAllViews()
         val editable=model.ownerId==null || model.ownerId==PreferenceManager.userId
-        val isPrep = true
+        val isPrep = model.kind == "prep"
 
         model.dishes.forEachIndexed { index,dish ->
-            val card=Ui.card(this)
+            val card=Ui.card(this).apply { setPadding(dp(12), dp(8), dp(12), dp(8)) }
             val row=Ui.row(this)
             val info=Ui.box(this,0).apply{setBackgroundColor(android.graphics.Color.TRANSPARENT)}
-            info.addView(Ui.text(this,"${index+1}. ${dish.name}",18f,true))
-            info.addView(Ui.text(this,getString(if(dish.recipeId!=null)R.string.meal_recipe_linked else R.string.meal_manual_dish),14f).apply{setTextColor(Ui.muted)})
+            info.addView(Ui.text(this,"${index+1}. ${dish.name}",18f,true).apply{setPadding(0,0,0,2)})
+            val summary = buildList {
+                add(getString(if(dish.recipeId!=null)R.string.meal_recipe_linked else R.string.meal_manual_dish))
+                dish.ingredients.orEmpty().takeIf { it.isNotEmpty() }?.let { add(it.joinToString("、")) }
+                if (isPrep && dish.ingredients.isNullOrEmpty()) add(getString(R.string.meal_no_ingredients))
+            }.joinToString(" · ")
+            info.addView(Ui.text(this, summary, 13f).apply {
+                setTextColor(Ui.muted)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, 0, 0, 0)
+            })
             row.addView(info,LinearLayout.LayoutParams(0,-2,1f))
             fun openRecipe(){startActivity(Intent(this,com.familyrecipes.android.ui.recipe.RecipeDetailActivity::class.java).putExtra("recipe_id",dish.recipeId))}
             fun rename(){
@@ -275,12 +344,14 @@ class MealEditorActivity : AppCompatActivity() {
                         if(dish.recipeId!=null)menu.add(0,0,0,R.string.meal_open_recipe)
                         menu.add(0,1,1,R.string.meal_rename_dish)
                         if(isPrep)menu.add(0,2,2,R.string.meal_dish_ingredients)
+                        if(isPrep)menu.add(0,4,4,if(dish.recipeId!=null)R.string.meal_change_recipe else R.string.meal_link_recipe)
                         menu.add(0,3,3,R.string.meal_remove_dish)
                         setOnMenuItemClickListener {item->when(item.itemId){
                             0->openRecipe()
                             1->rename()
                             2->editIngredients()
                             3->{model=model.copy(dishes=model.dishes.filterIndexed { i,_->i!=index });saved=false;renderDishes();if(::shoppingList.isInitialized)renderShopping();draft()}
+                            4->{linkingDish=index;linkPicker.launch(Intent(this@MealEditorActivity,RecipePickerActivity::class.java).putExtra("pick_one",true).putExtra("query",dish.name))}
                             else->{}
                         };true};show()
                     }}
@@ -288,17 +359,104 @@ class MealEditorActivity : AppCompatActivity() {
                 row.addView(more,LinearLayout.LayoutParams(dp(48),dp(48)))
             } else if(dish.recipeId!=null)row.addView(Ui.text(this,"›",24f))
             card.addView(row)
-            if (!dish.ingredients.isNullOrEmpty()) {
-                card.addView(Ui.text(this, getString(R.string.meal_prep_ingredients, dish.ingredients.orEmpty().joinToString("、")), 14f).apply {
-                    setTextColor(Ui.muted); setPadding(0, 0, 0, dp(2))
-                })
-            } else if (isPrep) {
-                card.addView(Ui.text(this, getString(R.string.meal_no_ingredients), 13f).apply {
-                    setTextColor(Ui.muted); setPadding(0, 0, 0, dp(2))
-                })
-            }
             dishList.addView(card)
         }
+    }
+
+    private fun recipeChoiceLabel(recipe: Recipe): String {
+        val mine = recipe.creatorId == PreferenceManager.userId
+        val who = recipe.creator?.username?.takeIf { it.isNotBlank() }
+        return when {
+            mine && who != null -> "${getString(R.string.meal_my_recipe)} · $who"
+            mine -> "${getString(R.string.meal_my_recipe)} · #${recipe.id}"
+            who != null -> who
+            else -> "#${recipe.id}"
+        }
+    }
+
+    /** 只认完全同名菜谱；唯一结果直接关联，多个结果交给备菜人选择。 */
+    private fun autoLinkDishes() {
+        if (busy || !ready) return
+        val targets = model.dishes.mapIndexedNotNull { index, dish ->
+            if (dish.recipeId == null && dish.name.isNotBlank()) index to dish.name else null
+        }
+        if (targets.isEmpty()) {
+            Toast.makeText(this, getString(R.string.meal_auto_link_empty), Toast.LENGTH_SHORT).show()
+            return
+        }
+        busy = true
+        enableEditing(false)
+        lifecycleScope.launch {
+            try {
+                var linked = 0
+                val ambiguous = mutableListOf<Pair<Int, List<Recipe>>>()
+                targets.forEach { (index, name) ->
+                    val matches = Ui.data(
+                        ApiClient.getService().searchRecipes(
+                            kitchenId = model.kitchenId,
+                            keyword = name,
+                            pageSize = 50))
+                        .list
+                        .filter { it.id != null && it.name.trim().equals(name.trim(), ignoreCase = true) }
+                        .sortedByDescending { it.creatorId == PreferenceManager.userId }
+                    when {
+                        matches.size == 1 -> {
+                            model = model.copy(dishes = model.dishes.mapIndexed { i, dish ->
+                                if (i == index) dish.copy(recipeId = matches.first().id) else dish
+                            })
+                            linked++
+                        }
+                        matches.size > 1 -> ambiguous.add(index to matches)
+                    }
+                }
+                if (ambiguous.isEmpty()) completeAutoLink(linked)
+                else askRecipeChoice(ambiguous, 0, linked)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                busy = false
+                enableEditing(true)
+                Ui.toast(this@MealEditorActivity, e)
+            }
+        }
+    }
+
+    private fun askRecipeChoice(choices: List<Pair<Int, List<Recipe>>>, position: Int, linked: Int) {
+        if (position >= choices.size) {
+            completeAutoLink(linked)
+            return
+        }
+        val (index, matches) = choices[position]
+        val dishName = model.dishes.getOrNull(index)?.name.orEmpty()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.meal_link_choose, dishName))
+            .setItems(matches.map { recipeChoiceLabel(it) }.toTypedArray()) { _, which ->
+                val recipe = matches[which]
+                model = model.copy(dishes = model.dishes.mapIndexed { i, dish ->
+                    if (i == index) dish.copy(recipeId = recipe.id) else dish
+                })
+                askRecipeChoice(choices, position + 1, linked + 1)
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
+                askRecipeChoice(choices, position + 1, linked)
+            }
+            .setOnCancelListener {
+                askRecipeChoice(choices, position + 1, linked)
+            }
+            .show()
+    }
+
+    private fun completeAutoLink(linked: Int) {
+        busy = false
+        enableEditing(true)
+        saved = false
+        renderDishes()
+        draft()
+        Toast.makeText(
+            this,
+            if (linked > 0) getString(R.string.meal_auto_linked, linked)
+            else getString(R.string.meal_auto_link_empty),
+            Toast.LENGTH_SHORT).show()
     }
 
     private fun renderShopping() {

@@ -11,7 +11,7 @@
 <string name="staple_required">Enter a name and add a photo</string>
 <string name="staple_empty">Save favorite products and photos for your next shop</string>
 <string name="staple_stock">Add to inventory</string>
-<string name="staple_share">Share to group</string>
+<string name="staple_share">Share in group</string>
 <string name="staple_copy">Save to current kitchen</string>
 <string name="staple_edit">Edit staple</string>
 <string name="staple_delete">Delete staple</string>
@@ -28,7 +28,7 @@
 <string name="menu_prepare">Cook from this menu</string>
 <string name="menu_empty">No menus yet. Add something to cook.</string>
 <string name="menu_save">Save menu</string>
-<string name="menu_send">Send to the cook</string>
+<string name="menu_send">Forward in app</string>
 <string name="menu_quick">What are we eating?</string>
 <string name="menu_input_hint">One dish per line. Optional: dish: ingredients to buy</string>
 </resources>

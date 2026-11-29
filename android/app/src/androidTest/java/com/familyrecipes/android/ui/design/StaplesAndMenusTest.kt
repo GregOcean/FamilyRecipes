@@ -11,6 +11,7 @@ import com.familyrecipes.android.data.local.PreferenceManager
 import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.ui.fridge.*
 import com.familyrecipes.android.ui.meal.MealEditorActivity
+import com.familyrecipes.android.ui.settings.SettingsActivity
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +48,16 @@ class StaplesAndMenusTest {
    waitFor(s){texts(it.findViewById(android.R.id.content)).any{v->v.text.toString()==it.getString(R.string.menu_save)}}
    s.onActivity{a->val all=texts(a.findViewById(android.R.id.content));assertTrue(all.any{it.text.toString()==a.getString(R.string.menu_title)});assertTrue(all.any{it.text.toString()==a.getString(R.string.menu_shopping)});assertFalse(all.any{it.text.toString()==a.getString(R.string.ui_954408d0e5)});capture(a,"qa-menu.png")}
   }
+ }
+ @Test fun guestSettingsHasNoReminderLogin(){
+  setup()
+  ins.runOnMainSync{PreferenceManager.clearUserData()}
+  try{
+   ActivityScenario.launch<SettingsActivity>(Intent(ins.targetContext,SettingsActivity::class.java)).use{s->
+    waitFor(s){texts(it.findViewById(android.R.id.content)).any{v->v.text.toString()==it.getString(R.string.ui_e366ccf155)}}
+    Thread.sleep(500)
+    s.onActivity{a->val all=texts(a.findViewById(android.R.id.content));assertFalse(all.any{it.visibility==View.VISIBLE&&(it.text.contains("Sign in to")||it.text.contains("登录后"))});capture(a,"qa-settings-guest.png")}
+   }
+  }finally{setup()}
  }
 }

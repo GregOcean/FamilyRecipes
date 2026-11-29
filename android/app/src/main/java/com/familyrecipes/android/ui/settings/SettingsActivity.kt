@@ -79,7 +79,7 @@ class SettingsActivity: AppCompatActivity(){
         root.addView(Ui.button(this,getString(com.familyrecipes.android.R.string.about_title)) {
             startActivity(Intent(this, AboutActivity::class.java))
         })
-        val form=Ui.card(this);root.addView(form)
+        val form=Ui.card(this)
         fun load(){form.removeAllViews();form.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)));lifecycleScope.launch{try{
             val setting=Ui.data(ApiClient.getService().getReminderSetting())
             form.removeAllViews()
@@ -105,10 +105,10 @@ class SettingsActivity: AppCompatActivity(){
                 }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@SettingsActivity,e)}finally{save.isEnabled=true}}
             };form.addView(save)
         }catch(e:CancellationException){throw e}catch(e:Exception){form.removeAllViews();form.addView(Ui.button(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_729a79fdf0)){load()})}}}
-        if(com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn())load()
-        else form.addView(Ui.button(this,getString(com.familyrecipes.android.R.string.login_for_reminders)) {
-            com.familyrecipes.android.util.AuthUtil.navigateToProfile(this)
-        })
+        if(com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
+            root.addView(form)
+            load()
+        }
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
             root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (24 * resources.displayMetrics.density).toInt()) })
             root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.switch_account), "", com.familyrecipes.android.R.drawable.ic_person_filled) {

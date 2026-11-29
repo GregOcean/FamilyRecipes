@@ -11,7 +11,7 @@
 <string name="staple_required">请填写名称并添加照片</string>
 <string name="staple_empty">保存常买的品牌与照片，下次照着买</string>
 <string name="staple_stock">添加到库存</string>
-<string name="staple_share">分享给群组</string>
+<string name="staple_share">群内分享</string>
 <string name="staple_copy">存到当前厨房</string>
 <string name="staple_edit">编辑常用品</string>
 <string name="staple_delete">删除常用品</string>
@@ -28,7 +28,7 @@
 <string name="menu_prepare">据此备菜</string>
 <string name="menu_empty">还没有菜单，写下想吃的菜吧</string>
 <string name="menu_save">保存菜单</string>
-<string name="menu_send">发给厨师</string>
+<string name="menu_send">应用内转发</string>
 <string name="menu_quick">这次吃什么</string>
 <string name="menu_input_hint">想吃什么？每行一道菜，可写“菜名：需要购买的食材”</string>
 </resources>

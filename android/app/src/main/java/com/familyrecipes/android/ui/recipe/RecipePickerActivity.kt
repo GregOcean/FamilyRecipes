@@ -24,6 +24,8 @@ class RecipePickerActivity : AppCompatActivity() {
                         arguments =
                             Bundle().apply {
                                 putBoolean("picker", true)
+                                putBoolean("pick_one", this@RecipePickerActivity.intent.getBooleanExtra("pick_one", false))
+                                putString("query", this@RecipePickerActivity.intent.getStringExtra("query").orEmpty())
                                 putString("scope", "discovery")
                             }
                     })
