@@ -13,17 +13,17 @@ import com.familyrecipes.android.ui.design.Ui.dp
 
 /** Separate the filter category from its current selection, with an explicit menu affordance. */
 class FilterButton @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
-    private val label = TextView(context).apply { textSize=12f; setTextColor(context.getColor(R.color.text_secondary)) }
-    private val value = TextView(context).apply { textSize=14f; setTypeface(null,Typeface.BOLD); setTextColor(context.getColor(R.color.primary)) }
+    private val label = TextView(context).apply { textSize=11f; typeface=Typeface.create("sans-serif-rounded",Typeface.NORMAL); setTextColor(context.getColor(R.color.text_secondary)) }
+    private val value = TextView(context).apply { textSize=14f; typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD); setTextColor(context.getColor(R.color.text_primary)) }
     init {
         orientation=VERTICAL
-        minimumHeight=context.dp(52)
-        setPadding(context.dp(6),context.dp(5),context.dp(6),context.dp(5))
+        minimumHeight=context.dp(58)
+        setPadding(context.dp(12),context.dp(7),context.dp(10),context.dp(7))
         val header=LinearLayout(context)
         header.addView(label,LayoutParams(0,-2,1f))
-        header.addView(TextView(context).apply { text="⌄";textSize=14f;setTextColor(context.getColor(R.color.primary));importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO })
+        header.addView(TextView(context).apply { text="⌄";textSize=14f;setTextColor(context.getColor(R.color.text_secondary));importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO })
         addView(header,LayoutParams(-1,-2));addView(value,LayoutParams(-1,-2))
-        val shape=GradientDrawable().apply {setColor(context.getColor(R.color.surface));cornerRadius=context.dp(10).toFloat();setStroke(context.dp(1),context.getColor(R.color.outline))}
+        val shape=GradientDrawable().apply {setColor(context.getColor(R.color.surface));cornerRadius=context.dp(18).toFloat();setStroke(context.dp(1),context.getColor(R.color.outline))}
         background=RippleDrawable(ColorStateList.valueOf(context.getColor(R.color.primary_light)),shape,null)
         isClickable=true;isFocusable=true
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES

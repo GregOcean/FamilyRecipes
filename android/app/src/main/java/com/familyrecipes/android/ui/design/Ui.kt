@@ -31,13 +31,38 @@ object Ui {
     val bg get() = color(com.familyrecipes.android.R.color.background)
     val pale get() = color(com.familyrecipes.android.R.color.primary_light)
     val surface get() = color(com.familyrecipes.android.R.color.surface)
+    val surfaceAlt get() = color(com.familyrecipes.android.R.color.surface_alt)
     val outline get() = color(com.familyrecipes.android.R.color.outline)
+    val outlineSoft get() = color(com.familyrecipes.android.R.color.outline_soft)
     val onBlue get() = color(com.familyrecipes.android.R.color.on_primary)
     val warm get() = color(com.familyrecipes.android.R.color.warm_surface)
     val green get() = color(com.familyrecipes.android.R.color.green_surface)
     val purple get() = color(com.familyrecipes.android.R.color.purple_surface)
+    val mustard get() = color(com.familyrecipes.android.R.color.accent)
+    val mustardSoft get() = color(com.familyrecipes.android.R.color.accent_light)
+    val primaryDark get() = color(com.familyrecipes.android.R.color.primary_dark)
+    val selectedSurface get() = color(com.familyrecipes.android.R.color.selected_surface)
+
+    private fun rounded(fill: Int, radius: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(fill)
+            cornerRadius = radius.toFloat()
+            stroke?.let { setStroke(1, it) }
+        }
 
     fun Context.dp(n: Int) = (resources.displayMetrics.density * n).toInt()
+
+    fun Context.paperCard(fill: Int, radius: Int = 20, stroke: Int? = outline): GradientDrawable =
+        rounded(fill, dp(radius), stroke)
+
+    fun Context.paperPill(fill: Int, stroke: Int? = outline): GradientDrawable =
+        rounded(fill, dp(28), stroke)
+
+    fun Context.paperIcon() = rounded(pale, dp(14), outlineSoft)
+
+    private fun Context.roundedTypeface(bold: Boolean = false) =
+        Typeface.create("sans-serif-rounded", if (bold) Typeface.BOLD else Typeface.NORMAL)
 
     fun box(c: Context, padding: Int = 16) =
         LinearLayout(c).apply {
@@ -57,7 +82,8 @@ object Ui {
             text = value
             textSize = size
             setTextColor(ink)
-            if (bold) setTypeface(null, Typeface.BOLD)
+            typeface = c.roundedTypeface(bold)
+            includeFontPadding = false
             setPadding(0, c.dp(6), 0, c.dp(6))
         }
 
@@ -66,19 +92,22 @@ object Ui {
             text = label
             textSize = 15f
             isAllCaps = false
+            typeface = c.roundedTypeface(true)
             minHeight = c.dp(48)
             minimumHeight = c.dp(48)
             minWidth = 0
             minimumWidth = 0
-            // A 36dp visual button inside a 48dp touch target; large text can grow vertically.
             insetTop = c.dp(6)
             insetBottom = c.dp(6)
-            cornerRadius = c.dp(10)
-            setPadding(c.dp(10), c.dp(2), c.dp(10), c.dp(2))
+            cornerRadius = c.dp(24)
+            setPadding(c.dp(14), c.dp(2), c.dp(14), c.dp(2))
             if (!primary) layoutParams = LinearLayout.LayoutParams(-2, -2)
-            setTextColor(if (primary) onBlue else blue)
+            setTextColor(if (primary) onBlue else primaryDark)
             backgroundTintList =
                 android.content.res.ColorStateList.valueOf(if (primary) blue else pale)
+            strokeWidth = c.dp(1)
+            strokeColor = android.content.res.ColorStateList.valueOf(
+                if (primary) primaryDark else blue)
             setOnClickListener { action() }
         }
 
@@ -86,7 +115,7 @@ object Ui {
     fun back(c: Context, action: () -> Unit) =
         androidx.appcompat.widget.AppCompatImageButton(c).apply {
             setImageResource(com.familyrecipes.android.R.drawable.ic_arrow_back)
-            imageTintList = android.content.res.ColorStateList.valueOf(blue)
+            imageTintList = android.content.res.ColorStateList.valueOf(ink)
             contentDescription = UiStrings.s(com.familyrecipes.android.R.string.ui_5f411223ca)
             setPadding(c.dp(12), c.dp(12), c.dp(12), c.dp(12))
             val value = android.util.TypedValue()
@@ -102,11 +131,11 @@ object Ui {
         EditText(c).apply {
             hint = label
             setText(value)
-            textSize = 17f
-            minHeight = c.dp(48)
+            textSize = 16f
+            minHeight = c.dp(52)
             setTextColor(ink)
             setHintTextColor(muted)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = c.roundedTypeface()
             inputType =
                 if (multi)
                     android.text.InputType.TYPE_CLASS_TEXT or
@@ -117,19 +146,17 @@ object Ui {
                 minLines = 3
                 gravity = android.view.Gravity.TOP
             }
-            setPadding(c.dp(12), c.dp(12), c.dp(12), c.dp(12))
-            background =
-                GradientDrawable().apply {
-                    setColor(surface)
-                    cornerRadius = c.dp(12).toFloat()
-                    setStroke(c.dp(1), outline)
-                }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(8) }
+            setPadding(c.dp(14), c.dp(13), c.dp(14), c.dp(13))
+            background = rounded(surface, c.dp(18), outline)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(10) }
         }
 
     fun select(c: Context, items: List<String>, selected: Int = 0, change: (Int) -> Unit) =
         Spinner(c).apply {
-            minimumHeight = c.dp(48)
+            minimumHeight = c.dp(52)
+            background = androidx.core.content.ContextCompat.getDrawable(
+                c, com.familyrecipes.android.R.drawable.bg_paper_select)
+            setPadding(c.dp(14), 0, c.dp(40), 0)
             adapter =
                 object :
                     ArrayAdapter<String>(c, android.R.layout.simple_spinner_dropdown_item, items) {
@@ -139,7 +166,8 @@ object Ui {
                         parent: android.view.ViewGroup
                     ): View {
                         return (super.getView(position, convert, parent) as TextView).apply {
-                            textSize = 14f
+                            textSize = 15f
+                            typeface = c.roundedTypeface()
                             setTextColor(ink)
                             setPadding(c.dp(4), 0, 0, 0)
                             maxLines = 2
@@ -159,13 +187,9 @@ object Ui {
         }
 
     fun card(c: Context) =
-        box(c,12).apply {
-            background =
-                GradientDrawable().apply {
-                    setColor(surface)
-                    cornerRadius = c.dp(16).toFloat()
-                }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(8) }
+        box(c,14).apply {
+            background = rounded(surface, c.dp(20), outline)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(10) }
         }
 
     fun scroll(c: Context, box: View) =
@@ -178,27 +202,38 @@ object Ui {
         card(c).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=android.view.Gravity.CENTER_VERTICAL
-            setPadding(c.dp(12), c.dp(10), c.dp(12), c.dp(10))
-            background = GradientDrawable().apply { setColor(tint); cornerRadius=c.dp(12).toFloat() }
-            minimumHeight=c.dp(56)
-            val art=ImageView(c).apply { setImageResource(icon); importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-            addView(art, LinearLayout.LayoutParams(c.dp(24),c.dp(24)).apply{marginEnd=c.dp(8)})
+            setPadding(c.dp(14), c.dp(12), c.dp(12), c.dp(12))
+            background = rounded(tint, c.dp(18), outline)
+            minimumHeight=c.dp(64)
+            val art=ImageView(c).apply {
+                setImageResource(icon)
+                imageTintList=android.content.res.ColorStateList.valueOf(ink)
+                setPadding(c.dp(7),c.dp(7),c.dp(7),c.dp(7))
+                background=rounded(surface, c.dp(12), outlineSoft)
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(art, LinearLayout.LayoutParams(c.dp(36),c.dp(36)).apply{marginEnd=c.dp(9)})
             addView(text(c,label,15f,true).apply{setPadding(0,0,0,0)},LinearLayout.LayoutParams(0,-2,1f))
             isFocusable=true; contentDescription=label
             setOnClickListener { action() }
         }
 
-    fun entry(c: Context, title: String, subtitle: String, icon: Int, iconTint: Int = blue, iconBackground: Int = pale, action: () -> Unit): LinearLayout =
+    fun entry(c: Context, title: String, subtitle: String, icon: Int, iconTint: Int = ink, iconBackground: Int = pale, action: () -> Unit): LinearLayout =
         row(c).apply {
-            setPadding(c.dp(10),c.dp(6),c.dp(10),c.dp(6)); minimumHeight=c.dp(56)
-            background=GradientDrawable().apply{setColor(surface);cornerRadius=c.dp(18).toFloat()}
-            val art=ImageView(c).apply {setImageResource(icon);imageTintList=android.content.res.ColorStateList.valueOf(iconTint);setPadding(c.dp(10),c.dp(10),c.dp(10),c.dp(10));background=GradientDrawable().apply{setColor(iconBackground);cornerRadius=c.dp(14).toFloat()}}
-            addView(art,LinearLayout.LayoutParams(c.dp(36),c.dp(36)))
+            setPadding(c.dp(9),c.dp(7),c.dp(10),c.dp(7)); minimumHeight=c.dp(60)
+            background=rounded(surface,c.dp(18),outline)
+            val art=ImageView(c).apply {
+                setImageResource(icon)
+                imageTintList=android.content.res.ColorStateList.valueOf(iconTint)
+                setPadding(c.dp(9),c.dp(9),c.dp(9),c.dp(9))
+                background=rounded(iconBackground,c.dp(14),outlineSoft)
+            }
+            addView(art,LinearLayout.LayoutParams(c.dp(38),c.dp(38)))
             val words=box(c,0).apply {setBackgroundColor(Color.TRANSPARENT);setPadding(c.dp(12),0,c.dp(8),0)}
             words.addView(text(c,title,16f,true).apply{setPadding(0,0,0,if(subtitle.isBlank())0 else c.dp(3))})
             if(subtitle.isNotBlank()) words.addView(text(c,subtitle,14f).apply{setTextColor(muted);setPadding(0,0,0,0);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END})
-            addView(words,LinearLayout.LayoutParams(0,-2,1f));addView(text(c,"›",24f))
-            layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=c.dp(6)}
+            addView(words,LinearLayout.LayoutParams(0,-2,1f));addView(text(c,"›",24f,true).apply{setTextColor(primaryDark)})
+            layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=c.dp(7)}
             isFocusable=true;setOnClickListener{action()}
         }
 

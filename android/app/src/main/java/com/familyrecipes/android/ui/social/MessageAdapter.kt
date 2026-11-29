@@ -59,7 +59,7 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         if(!sameSender && !sent)column.addView(Ui.text(c,name,13f).apply{setTextColor(Ui.muted);setPadding(dp(2),0,0,dp(4));maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
         val bubble=ChatBubbleLayout(c).apply{
             setPadding(dp(12),dp(10),dp(12),dp(10))
-            background=GradientDrawable().apply{setColor(if(sent)Ui.blue else Ui.surface);cornerRadius=dp(16).toFloat()}
+            background=GradientDrawable().apply{setColor(if(sent)Ui.blue else Ui.surface);cornerRadius=dp(20).toFloat();if(!sent)setStroke(dp(1),c.getColor(R.color.outline))}
         }
         val foreground=if(sent)Ui.onBlue else Ui.ink
         val link=ChatContent.link(message.content)
@@ -73,7 +73,7 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             val icon=if(link.kind=="recipe")R.drawable.ic_book_outline else if(prep)R.drawable.ic_ui_prep else R.drawable.ic_ui_order
             val accent=if(link.kind=="recipe")Ui.blue else c.getColor(if(prep)R.color.message_group_icon else R.color.message_reminder_icon)
             val tint=if(link.kind=="recipe")Ui.pale else c.getColor(if(prep)R.color.message_group_bg else R.color.message_reminder_bg)
-            bubble.background=GradientDrawable().apply{setColor(Ui.surface);cornerRadius=dp(16).toFloat();setStroke(dp(1),c.getColor(R.color.chat_card_outline))}
+            bubble.background=GradientDrawable().apply{setColor(Ui.surface);cornerRadius=dp(20).toFloat();setStroke(dp(1),c.getColor(R.color.outline))}
             val header=Ui.row(c).apply{
                 setPadding(dp(8),dp(4),dp(8),dp(4))
                 background=GradientDrawable().apply{setColor(tint);cornerRadius=dp(8).toFloat()}
@@ -85,10 +85,20 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             val title=lines.firstOrNull().orEmpty().removePrefix("菜谱：").removePrefix("点菜：").removePrefix("备菜：").removePrefix("安排菜单：").ifBlank{c.getString(kind)}
             bubble.addView(Ui.text(c,title,17f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,dp(8),0,dp(6))},LinearLayout.LayoutParams(-1,-2))
             if(link.kind=="staple"){
-                val url=lines.firstOrNull{it.startsWith("https://")||it.startsWith("http://")}
-                val image=ImageView(c).apply{contentDescription=title;scaleType=ImageView.ScaleType.FIT_CENTER}
-                bubble.addView(image,LinearLayout.LayoutParams(-1,dp(144)))
-                Glide.with(image).load(MediaImages.model(url)).signature(ObjectKey(currentUserId)).into(image)
+                val url=lines.firstOrNull{line->
+                    (line.startsWith("https://")||line.startsWith("http://")) &&
+                        (line.contains("/api/upload/") || line.matches(Regex("(?i).*\\.(png|jpg|jpeg|webp|gif)(\\?.*)?$")))
+                }
+                if(!url.isNullOrBlank()){
+                    val image=ImageView(c).apply{
+                        contentDescription=title
+                        scaleType=ImageView.ScaleType.FIT_CENTER
+                        adjustViewBounds=true
+                        maxHeight=dp(160)
+                    }
+                    bubble.addView(image,LinearLayout.LayoutParams(-1,-2))
+                    Glide.with(image).load(MediaImages.model(url)).signature(ObjectKey(currentUserId)).into(image)
+                }
             }
             if(link.kind=="meal" && lines.size>1){
                 if(lines.size>2)bubble.addView(Ui.text(c,lines[1],12f).apply{setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,0,0,dp(6))},LinearLayout.LayoutParams(-1,-2))

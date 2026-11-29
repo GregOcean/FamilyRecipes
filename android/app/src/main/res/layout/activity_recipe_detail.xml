@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:minHeight="48dp"
         android:background="@color/toolbar_background"
-        app:navigationIcon="@drawable/ic_back"
+        app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/ui_fbb7e7ea47"
         app:titleTextColor="@color/on_toolbar">
         
@@ -87,10 +87,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginVertical="8dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardBackgroundColor="@color/surface"
-                app:strokeWidth="0dp"
-                app:cardElevation="0dp">
+                app:strokeWidth="1dp"
+                app:cardElevation="0dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -162,10 +162,10 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="8dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardBackgroundColor="@color/surface"
-                app:strokeWidth="0dp"
-                app:cardElevation="0dp">
+                app:strokeWidth="1dp"
+                app:cardElevation="0dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -211,10 +211,10 @@
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="8dp"
                 android:visibility="gone"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardBackgroundColor="@color/surface"
-                app:strokeWidth="0dp"
-                app:cardElevation="0dp">
+                app:strokeWidth="1dp"
+                app:cardElevation="0dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -265,10 +265,10 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardBackgroundColor="@color/surface"
-                app:strokeWidth="0dp"
-                app:cardElevation="0dp">
+                app:strokeWidth="1dp"
+                app:cardElevation="0dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"

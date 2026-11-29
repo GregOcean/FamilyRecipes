@@ -46,11 +46,18 @@ class FridgeAdapter(
                 FridgeItem.STATUS_NORMAL -> com.familyrecipes.android.R.color.expiry_fresh
                 else -> com.familyrecipes.android.R.color.text_secondary
             }
+            val expiryBackground = when (item.status) {
+                FridgeItem.STATUS_EXPIRED -> com.familyrecipes.android.R.drawable.bg_paper_tag_expired
+                FridgeItem.STATUS_EXPIRING -> com.familyrecipes.android.R.drawable.bg_paper_tag_soon
+                FridgeItem.STATUS_NORMAL -> com.familyrecipes.android.R.drawable.bg_paper_tag_fresh
+                else -> com.familyrecipes.android.R.drawable.bg_paper_tag_fresh
+            }
             binding.tvExpiryDate.setTextColor(binding.root.context.getColor(expiryColor))
+            binding.tvExpiryDate.setBackgroundResource(expiryBackground)
             binding.tvExpiryDate.setTypeface(
-                null,
-                if (item.status == FridgeItem.STATUS_EXPIRED || item.status == FridgeItem.STATUS_EXPIRING)
-                    android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+                android.graphics.Typeface.create("sans-serif-rounded",
+                    if (item.status == FridgeItem.STATUS_EXPIRED || item.status == FridgeItem.STATUS_EXPIRING)
+                        android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             )
 
             binding.btnMore.setOnClickListener { onManage(item) }

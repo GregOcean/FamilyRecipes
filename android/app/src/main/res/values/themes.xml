@@ -4,28 +4,66 @@
     <style name="Base.Theme.FamilyRecipes" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_light</item>
+        <item name="colorOnPrimaryContainer">@color/primary_dark</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorOnSecondary">@color/text_primary</item>
+        <item name="colorSecondaryContainer">@color/green_surface</item>
+        <item name="colorOnSecondaryContainer">@color/secondary_dark</item>
+        <item name="colorTertiary">@color/accent</item>
+        <item name="colorOnTertiary">@color/on_accent</item>
+        <item name="colorTertiaryContainer">@color/accent_light</item>
+        <item name="colorOnTertiaryContainer">@color/accent_dark</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_alt</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorSurfaceContainer">@color/background_light</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_alt</item>
+        <item name="colorSurfaceContainerLowest">@color/surface</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_sunken</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline_soft</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_primary</item>
+
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorOnBackground">@color/text_primary</item>
-        <item name="colorOnPrimary">@color/on_primary</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:textColorHint">@color/text_hint</item>
+        <item name="android:fontFamily">sans-serif-rounded</item>
+        <item name="fontFamily">sans-serif-rounded</item>
         <item name="editTextStyle">@style/ReadableEditText</item>
-        <item name="materialButtonStyle">@style/CompactButton</item>
         <item name="android:editTextStyle">@style/ReadableEditText</item>
+
+        <item name="materialButtonStyle">@style/CompactButton</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.FamilyRecipes.Button.Outlined</item>
+        <item name="materialCardViewStyle">@style/Widget.FamilyRecipes.Card</item>
+        <item name="textInputStyle">@style/Widget.FamilyRecipes.TextInput</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.FamilyRecipes.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.FamilyRecipes.AlertDialog</item>
+        <item name="android:alertDialogTheme">@style/ThemeOverlay.FamilyRecipes.AlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.FamilyRecipes.BottomSheet</item>
+
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.FamilyRecipes.Pill</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.FamilyRecipes.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.FamilyRecipes.Dialog</item>
+
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="android:statusBarColor">@color/toolbar_background</item>
+        <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
 
     <style name="Theme.FamilyRecipes" parent="Base.Theme.FamilyRecipes" />
-    
+
     <!-- Splash Screen Theme -->
     <style name="Theme.FamilyRecipes.Splash" parent="Theme.FamilyRecipes">
         <item name="android:windowBackground">@drawable/splash_gradient_background</item>
