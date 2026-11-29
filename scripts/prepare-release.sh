@@ -19,8 +19,18 @@ fr_bundle="$fr_root/familyrecipes-release/$fr_version"
 export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/private/tmp/fr-gradle-cache}"
-docker run --rm -v familyrecipes-test-maven:/root/.m2 -v "$fr_root/backend:/workspace" -w /workspace \
-    maven:3.9.9-eclipse-temurin-17 mvn -B -ntp -DskipTests package
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    docker run --rm -v familyrecipes-test-maven:/root/.m2 -v "$fr_root/backend:/workspace" -w /workspace \
+        maven:3.9.9-eclipse-temurin-17 mvn -B -ntp -DskipTests package
+else
+    fr_mvn="${MAVEN_BIN:-$(command -v mvn || true)}"
+    if [[ -z "$fr_mvn" && -x /tmp/apache-maven-3.9.16/bin/mvn ]]; then
+        fr_mvn=/tmp/apache-maven-3.9.16/bin/mvn
+    fi
+    [[ -n "$fr_mvn" && -x "$fr_mvn" ]] || { echo "缺少 Maven：请安装 mvn、设置 MAVEN_BIN，或启动 Docker。" >&2; exit 1; }
+    echo "==> Docker 不可用，使用本地 Maven：$fr_mvn"
+    (cd "$fr_root/backend" && "$fr_mvn" -B -ntp -DskipTests package)
+fi
 bash android/gradlew -p android :app:assembleRelease --console=plain
 mkdir -p "$fr_bundle"
 cp backend/target/backend-1.0.0.jar "$fr_bundle/"
