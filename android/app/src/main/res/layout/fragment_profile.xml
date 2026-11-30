@@ -37,7 +37,7 @@
                 app:boxStrokeColor="@color/primary">
 
                 <com.google.android.material.textfield.TextInputEditText
-        android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_email"
+        android:fontFamily="sans-serif-rounded"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_email"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/ui_3bc5e602b2"
@@ -57,7 +57,7 @@
                     android:layout_weight="1"
                     android:layout_height="wrap_content">
                     <com.google.android.material.textfield.TextInputEditText
-        android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                        android:id="@+id/et_verification_code"
+        android:fontFamily="sans-serif-rounded"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                        android:id="@+id/et_verification_code"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/ui_268b1e2ba8"
@@ -81,7 +81,7 @@
                 app:boxStrokeColor="@color/primary">
 
                 <com.google.android.material.textfield.TextInputEditText
-        android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_username"
+        android:fontFamily="sans-serif-rounded"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_username"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/ui_ae2246a838"
@@ -96,7 +96,7 @@
                 app:endIconMode="password_toggle">
 
                 <com.google.android.material.textfield.TextInputEditText
-        android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_password"
+        android:fontFamily="sans-serif-rounded"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_password"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/ui_08b94b8c0f"
@@ -110,7 +110,7 @@
                 android:minHeight="48dp"
                 android:text="@string/ui_402d19e50f"
                 android:textSize="16sp"
-                app:cornerRadius="8dp" />
+                app:cornerRadius="24dp" />
 
             <TextView android:id="@+id/tv_forgot_password" android:layout_width="wrap_content" android:layout_height="48dp" android:gravity="center" android:text="@string/reset_title" android:textColor="@color/primary" android:textSize="16sp" />
             <TextView
@@ -162,7 +162,7 @@
                     android:contentDescription="@string/ui_402b79ad66"
                     android:padding="10dp"
                     android:src="@drawable/ic_scan_square"
-                    android:tint="@color/white" />
+                    android:tint="@color/text_primary" />
 
                 <!-- 编辑资料图标 -->
                 <ImageView
@@ -173,7 +173,7 @@
                     android:contentDescription="@string/ui_17cd044e7c"
                     android:padding="10dp"
                     android:src="@drawable/ic_edit"
-                    android:tint="@color/white"
+                    android:tint="@color/text_primary"
                     android:layout_marginStart="4dp" />
 
                 <!-- 设置图标 -->
@@ -185,7 +185,7 @@
                     android:contentDescription="@string/ui_e366ccf155"
                     android:padding="10dp"
                     android:src="@drawable/ic_settings"
-                    android:tint="@color/white"
+                    android:tint="@color/text_primary"
                     android:layout_marginStart="4dp" />
 
                 <!-- 分享图标 -->
@@ -197,7 +197,7 @@
                     android:contentDescription="@string/ui_c31f48f84e"
                     android:padding="10dp"
                     android:src="@drawable/ic_share"
-                    android:tint="@color/white"
+                    android:tint="@color/text_primary"
                     android:layout_marginStart="4dp" />
 
             </LinearLayout>
@@ -209,8 +209,8 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -244,7 +244,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/ui_2878420820"
-                                android:textColor="@color/black"
+                                android:textColor="@color/text_primary"
                                 android:textSize="20sp"
                                 android:textStyle="bold" />
 
@@ -254,7 +254,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="user@example.com"
-                                android:textColor="@color/gray"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="14sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -280,7 +280,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="0"
-                                android:textColor="@color/black"
+                                android:textColor="@color/text_primary"
                                 android:textSize="24sp"
                                 android:textStyle="bold" />
 
@@ -289,7 +289,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="@string/ui_ae336cd047"
-                                android:textColor="@color/gray"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="14sp" />
                         </LinearLayout>
 
@@ -313,7 +313,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="0"
-                                android:textColor="@color/black"
+                                android:textColor="@color/text_primary"
                                 android:textSize="24sp"
                                 android:textStyle="bold" />
 
@@ -322,7 +322,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="@string/ui_69724359e2"
-                                android:textColor="@color/gray"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="14sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -337,8 +337,8 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="@color/outline">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -367,7 +367,7 @@
                             android:layout_marginStart="16dp"
                             android:layout_weight="1"
                             android:text="@string/ui_4183a88537"
-                            android:textColor="@color/black"
+                            android:textColor="@color/text_primary"
                             android:textSize="16sp" />
 
                         <ImageView
@@ -404,7 +404,7 @@
                             android:layout_marginStart="16dp"
                             android:layout_weight="1"
                             android:text="@string/ui_6555ef98b5"
-                            android:textColor="@color/black"
+                            android:textColor="@color/text_primary"
                             android:textSize="16sp" />
 
                         <ImageView
@@ -441,7 +441,7 @@
                             android:layout_marginStart="16dp"
                             android:layout_weight="1"
                             android:text="@string/ui_47c75f2e6b"
-                            android:textColor="@color/black"
+                            android:textColor="@color/text_primary"
                             android:textSize="16sp" />
 
                         <ImageView
@@ -478,7 +478,7 @@
                             android:layout_marginStart="16dp"
                             android:layout_weight="1"
                             android:text="@string/ui_059d992c84"
-                            android:textColor="@color/black"
+                            android:textColor="@color/text_primary"
                             android:textSize="16sp" />
 
                         <ImageView
@@ -502,7 +502,7 @@
                 android:text="@string/ui_44efd179aa"
                 android:textColor="@color/on_primary"
                 app:backgroundTint="#F44336"
-                app:cornerRadius="8dp" />
+                app:cornerRadius="24dp" />
 
         </LinearLayout>
     </ScrollView>

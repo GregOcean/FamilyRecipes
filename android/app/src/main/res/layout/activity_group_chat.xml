@@ -2,8 +2,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/background">
     <androidx.appcompat.widget.Toolbar android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
-        android:background="@color/surface" app:navigationIcon="@drawable/ic_arrow_back">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        android:background="@color/toolbar_background" app:navigationIcon="@drawable/ic_arrow_back" app:contentInsetEnd="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingEnd="2dp">
             <TextView android:id="@+id/tv_group_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btn_members" style="@style/Widget.Material3.Button.TextButton"
@@ -33,7 +33,7 @@
             android:src="@drawable/ic_add_white" app:tint="@color/primary" android:background="?attr/selectableItemBackgroundBorderless"
             android:padding="12dp" android:contentDescription="@string/social_message_tools" />
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_send" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:minWidth="48dp" android:paddingHorizontal="10dp" android:text="@string/chat_send" android:textSize="15sp" app:cornerRadius="10dp"
+            android:minWidth="48dp" android:paddingHorizontal="10dp" android:text="@string/chat_send" android:textSize="15sp" app:cornerRadius="24dp"
             android:insetTop="6dp" android:insetBottom="6dp" />
     </LinearLayout>
     <ScrollView android:id="@+id/emoji_panel" android:layout_width="match_parent"

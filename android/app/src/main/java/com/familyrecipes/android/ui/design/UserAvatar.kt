@@ -39,7 +39,7 @@ object UserAvatar {
         fun dp(n:Int)=(c.resources.displayMetrics.density*n).toInt()
         val colors=intArrayOf(Ui.pale,Ui.green,Ui.warm,Ui.purple)
         val frame=FrameLayout(c).apply {
-            background=GradientDrawable().apply {setColor(colors[(name.hashCode() and Int.MAX_VALUE)%colors.size]);cornerRadius=dp(16).toFloat()}
+            background=GradientDrawable().apply {setColor(colors[(name.hashCode() and Int.MAX_VALUE)%colors.size]);cornerRadius=dp(20).toFloat();setStroke(dp(1),Ui.outline)}
             clipToOutline=true
             contentDescription=name
         }
@@ -52,7 +52,7 @@ object UserAvatar {
             }, FrameLayout.LayoutParams(-1, -1))
         } else {
             frame.addView(androidx.appcompat.widget.AppCompatTextView(c).apply {
-                text=name.take(1).uppercase();textSize=20f;setTextColor(Ui.ink);gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)
+                text=name.take(1).uppercase();textSize=20f;setTextColor(Ui.ink);gravity=Gravity.CENTER;typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD)
                 // Avatar initials are decoration; keep them inside the fixed avatar at large font sizes.
                 setAutoSizeTextTypeUniformWithConfiguration(10,20,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             },FrameLayout.LayoutParams(-1,-1))

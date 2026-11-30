@@ -61,18 +61,24 @@ class MainActivity : AppCompatActivity() {
         val shell = Ui.box(this, 0)
         val top =
             Ui.row(this).apply {
-                setPadding(8.dp(), 2.dp(), 8.dp(), 2.dp())
-                setBackgroundColor(Ui.surface)
+                setPadding(12.dp(), 7.dp(), 12.dp(), 5.dp())
+                setBackgroundColor(Ui.bg)
+                elevation = 0f
+            }
+        val menuButton =
+            androidx.appcompat.widget.AppCompatImageButton(this).apply {
+                setImageResource(R.drawable.ic_menu_paper)
+                background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_paper_pill)
+                setPadding(12.dp(), 12.dp(), 12.dp(), 12.dp())
+                contentDescription = UiStrings.s(com.familyrecipes.android.R.string.ui_a9e2bd537b)
+                setOnClickListener { drawer.openDrawer(GravityCompat.START) }
             }
         top.addView(
-            Ui.button(this, "☰") { drawer.openDrawer(GravityCompat.START) }
-                .apply {
-                    contentDescription = UiStrings.s(com.familyrecipes.android.R.string.ui_a9e2bd537b)
-                    backgroundTintList =
-                        android.content.res.ColorStateList.valueOf(
-                            android.graphics.Color.TRANSPARENT)
-                },
-            LinearLayout.LayoutParams(48.dp(), 48.dp()))
+            menuButton,
+            LinearLayout.LayoutParams(42.dp(), 42.dp()).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                marginEnd = 2.dp()
+            })
         kitchenLabel =
             Ui.button(this, PreferenceManager.currentKitchenName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_056b3fdd26)) {
                     showSwitchKitchenDialog()
@@ -82,23 +88,40 @@ class MainActivity : AppCompatActivity() {
                         android.content.res.ColorStateList.valueOf(
                             android.graphics.Color.TRANSPARENT)
                 }
-        kitchenLabel.apply {maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;textSize=14f}
+        kitchenLabel.apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = 13f
+            typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
+            setTextColor(Ui.primaryDark)
+            minHeight = 0
+            minimumHeight = 0
+            background = null
+            stateListAnimator = null
+            elevation = 0f
+        }
         top.addView(kitchenLabel, LinearLayout.LayoutParams(96.dp(), -2))
         recipeSearch=Ui.button(this,getString(R.string.recipe_search_short)){openRecipeSearch()}.apply {
             maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;textSize=14f
-            setIconResource(R.drawable.ic_search);iconSize=18.dp();iconPadding=4.dp()
-            iconTint=android.content.res.ColorStateList.valueOf(Ui.blue)
-            setPadding(6.dp(),0,6.dp(),0)
+            setIconResource(R.drawable.ic_search);iconSize=18.dp();iconPadding=5.dp()
+            iconTint=android.content.res.ColorStateList.valueOf(Ui.ink)
+            setTextColor(Ui.muted)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Ui.surface)
+            strokeColor = android.content.res.ColorStateList.valueOf(Ui.outline)
+            strokeWidth = 1.dp()
+            setPadding(12.dp(),0,12.dp(),0)
             gravity=Gravity.START or Gravity.CENTER_VERTICAL
         }
-        top.addView(recipeSearch,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=4.dp()})
+        top.addView(recipeSearch,LinearLayout.LayoutParams(0,40.dp(),1f).apply{marginEnd=4.dp()})
         inventorySearch = EditText(this).apply {
             hint = getString(R.string.ui_93e4998872)
             textSize = 14f
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setTextColor(Ui.ink)
+            setHintTextColor(Ui.muted)
             background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.search_background)
-            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -107,7 +130,7 @@ class MainActivity : AppCompatActivity() {
             setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
             compoundDrawablePadding = 8.dp()
             androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
-                this, android.content.res.ColorStateList.valueOf(Ui.blue))
+                this, android.content.res.ColorStateList.valueOf(Ui.ink))
         }
         inventorySearch.setOnEditorActionListener { _, action, _ ->
             if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
@@ -115,7 +138,7 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
-        top.addView(inventorySearch, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4.dp() })
+        top.addView(inventorySearch, LinearLayout.LayoutParams(0, 40.dp(), 1f).apply { marginEnd = 4.dp() })
         inventorySearch.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -130,8 +153,10 @@ class MainActivity : AppCompatActivity() {
             textSize = 14f
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setTextColor(Ui.ink)
+            setHintTextColor(Ui.muted)
             background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.search_background)
-            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -141,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
             compoundDrawablePadding = 8.dp()
             androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
-                this, android.content.res.ColorStateList.valueOf(Ui.blue))
+                this, android.content.res.ColorStateList.valueOf(Ui.ink))
         }
         messageSearch.setOnEditorActionListener { _, action, _ ->
             if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
@@ -157,36 +182,45 @@ class MainActivity : AppCompatActivity() {
                 fragment?.setSearchQuery(s?.toString().orEmpty())
             }
         })
-        top.addView(messageSearch, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4.dp() })
+        top.addView(messageSearch, LinearLayout.LayoutParams(0, 40.dp(), 1f).apply { marginEnd = 4.dp() })
         headerSpacer = android.view.View(this)
         top.addView(headerSpacer, LinearLayout.LayoutParams(0, 1, 1f))
         mealOrderTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_d85522beda)) { switchMealTab("order") }.apply {
             isAllCaps=false;textSize=13f;minWidth=0;minimumWidth=0;minHeight=0;minimumHeight=0
-            setPadding(10.dp(),0,10.dp(),0)
+            cornerRadius=24.dp()
+            setPadding(12.dp(),0,12.dp(),0)
             visibility=android.view.View.GONE
         }
         mealPrepTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_90e2746c75)) { switchMealTab("prep") }.apply {
             isAllCaps=false;textSize=13f;minWidth=0;minimumWidth=0;minHeight=0;minimumHeight=0
-            setPadding(10.dp(),0,10.dp(),0)
+            cornerRadius=24.dp()
+            setPadding(12.dp(),0,12.dp(),0)
             visibility=android.view.View.GONE
         }
-        top.addView(mealPrepTab, LinearLayout.LayoutParams(0, 36.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=2.dp() })
-        top.addView(mealOrderTab, LinearLayout.LayoutParams(0, 36.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=8.dp() })
+        top.addView(mealPrepTab, LinearLayout.LayoutParams(0, 38.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=3.dp() })
+        top.addView(mealOrderTab, LinearLayout.LayoutParams(0, 38.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=8.dp() })
         avatar=FrameLayout(this).apply {
             contentDescription=getString(R.string.ui_c32eedbf88)
             isFocusable=true
+            setBackgroundResource(R.drawable.bg_paper_avatar)
             setOnClickListener {showPage("profile")}
         }
         refreshAvatar()
-        top.addView(avatar,LinearLayout.LayoutParams(42.dp(),42.dp()).apply {gravity=Gravity.CENTER_VERTICAL;marginEnd=8.dp()})
+        top.addView(avatar,LinearLayout.LayoutParams(40.dp(),40.dp()).apply {gravity=Gravity.CENTER_VERTICAL;marginStart=4.dp();marginEnd=6.dp()})
         shell.addView(top, LinearLayout.LayoutParams(-1, -2))
         container = FrameLayout(this).apply { id = R.id.fragment_container }
         shell.addView(container, LinearLayout.LayoutParams(-1, 0, 1f))
-        bottom = Ui.row(this).apply { setBackgroundColor(Ui.surface) }
-        shell.addView(bottom)
+        bottom = Ui.row(this).apply {
+            setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_paper_nav)
+            elevation = 0f
+        }
+        shell.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(10.dp(), 4.dp(), 10.dp(), 9.dp())
+        })
         drawer.addView(shell, DrawerLayout.LayoutParams(-1, -1))
         val panel = Ui.box(this,12)
-        panel.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_3e90c5117d), 21f, true))
+        panel.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_3e90c5117d), 24f, true).apply { setTextColor(Ui.ink); setPadding(8.dp(), 2.dp(), 8.dp(), 8.dp()) })
         fun section(label: String) {
             panel.addView(Ui.text(this, label, 13f, true).apply {
                 setTextColor(Ui.muted)
@@ -194,7 +228,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         fun entry(title: String, icon: Int, action: () -> Unit) {
-            panel.addView(Ui.entry(this, title, "", icon, Ui.blue, Ui.pale) {
+            panel.addView(Ui.entry(this, title, "", icon, Ui.ink, Ui.pale) {
                 drawer.closeDrawers()
                 action()
             })
@@ -235,8 +269,9 @@ class MainActivity : AppCompatActivity() {
                 setPadding(8.dp(), 10.dp(), 8.dp(), 10.dp())
                 minimumHeight = 68.dp()
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Ui.pale)
-                    cornerRadius = 12.dp().toFloat()
+                    setColor(Ui.surface)
+                    cornerRadius = 18.dp().toFloat()
+                    setStroke(1.dp(), Ui.outline)
                 }
                 isFocusable = true
                 contentDescription = label
@@ -247,8 +282,9 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(ImageView(this).apply {
                 setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(Ui.ink)
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(22.dp(), 22.dp()))
+            }, LinearLayout.LayoutParams(24.dp(), 24.dp()))
             card.addView(Ui.text(this, label, 13f, true).apply {
                 setPadding(0, 4.dp(), 0, 0)
                 gravity = Gravity.CENTER
@@ -258,7 +294,7 @@ class MainActivity : AppCompatActivity() {
             return card
         }
         val bottomRow = Ui.row(this).apply {
-            setPadding(12.dp(), 8.dp(), 12.dp(), 12.dp())
+            setPadding(12.dp(), 8.dp(), 12.dp(), 10.dp())
             setBackgroundColor(Ui.bg)
         }
         bottomRow.addView(
@@ -280,7 +316,7 @@ class MainActivity : AppCompatActivity() {
         drawer.addView(
             panelRoot,
             DrawerLayout.LayoutParams(
-                minOf(248.dp(), (resources.displayMetrics.widthPixels * 0.72f).toInt()), -1, Gravity.START))
+                minOf(272.dp(), (resources.displayMetrics.widthPixels * 0.78f).toInt()), -1, Gravity.START))
         setContentView(drawer)
         selected =
             state?.getString("page")
@@ -463,11 +499,12 @@ class MainActivity : AppCompatActivity() {
         if (!::mealOrderTab.isInitialized) return
         listOf(mealOrderTab to "order", mealPrepTab to "prep").forEach { (button, key) ->
             val active = key == mealTab
-            button.setTextColor(if (active) Ui.blue else Ui.muted)
-            button.backgroundTintList = android.content.res.ColorStateList.valueOf(if (active) Ui.pale else android.graphics.Color.TRANSPARENT)
+            button.setTextColor(if (active) Ui.onBlue else Ui.ink)
+            button.typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
+            button.backgroundTintList = android.content.res.ColorStateList.valueOf(if (active) Ui.blue else Ui.surface)
             button.strokeWidth = 1.dp()
             button.strokeColor = android.content.res.ColorStateList.valueOf(
-                if (active) Ui.blue else android.graphics.Color.argb(48, 0, 0, 0))
+                if (active) Ui.primaryDark else Ui.outline)
         }
     }
 
@@ -506,43 +543,68 @@ class MainActivity : AppCompatActivity() {
                 Triple("meals", UiStrings.s(com.familyrecipes.android.R.string.ui_769ef5ab61), R.drawable.ic_calendar),
                 Triple("messages", UiStrings.s(com.familyrecipes.android.R.string.ui_ff692f04ac), R.drawable.ic_message))
             .forEach { (page, label, icon) ->
+                val selectedItem = page == selected
+                val add = page == "add"
                 val b =
                     androidx.appcompat.widget.AppCompatButton(this).apply {
-                        text = if(page=="messages" && invitationCount>0) "$label · ${if(invitationCount>99) "99+" else invitationCount}" else label
+                        text = when {
+                            add -> "＋"
+                            page == "messages" && invitationCount > 0 ->
+                                "$label · ${if (invitationCount > 99) "99+" else invitationCount}"
+                            else -> label
+                        }
                         isAllCaps = false
-                        textSize = if (page == "add") 28f else 14f
+                        textSize = if (add) 27f else 11f
+                        typeface = android.graphics.Typeface.create(
+                            "sans-serif-rounded",
+                            if (add || selectedItem) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                         minimumWidth = 0
                         minWidth = 0
-                        minimumHeight = 52.dp()
-                        minHeight = 52.dp()
+                        minimumHeight = 54.dp()
+                        minHeight = 54.dp()
                         includeFontPadding = false
+                        gravity = Gravity.CENTER
+                        stateListAnimator = null
                         setTextColor(
-                            if (page == "add") Ui.onBlue
-                            else if (page == selected) Ui.blue else Ui.muted)
+                            when {
+                                add -> Ui.onBlue
+                                selectedItem -> Ui.primaryDark
+                                else -> Ui.muted
+                            })
                         background =
                             android.graphics.drawable.GradientDrawable().apply {
-                                cornerRadius = 16.dp().toFloat()
+                                cornerRadius = if (add) 30.dp().toFloat() else 16.dp().toFloat()
                                 setColor(
-                                    if (page == "add") Ui.blue
-                                    else if (page == selected) Ui.pale
-                                    else android.graphics.Color.TRANSPARENT)
+                                    when {
+                                        add -> Ui.blue
+                                        selectedItem -> Ui.selectedSurface
+                                        else -> android.graphics.Color.TRANSPARENT
+                                    })
+                                if (add) setStroke(1.dp(), Ui.primaryDark)
+                                else if (selectedItem) setStroke(1.dp(), Ui.blue)
                             }
-                        if (page != "add") {
+                        if (!add) {
                             val d =
                                 androidx.core.content.ContextCompat.getDrawable(
                                         this@MainActivity, icon)!!
                                     .mutate()
-                            d.setTint(if (page == selected) Ui.blue else Ui.muted)
+                            d.setTint(if (selectedItem) Ui.primaryDark else Ui.muted)
                             d.setBounds(0, 0, 24.dp(), 24.dp())
                             setCompoundDrawables(null, d, null, null)
+                            compoundDrawablePadding = 2.dp()
                         }
-                        setPadding(0, 2.dp(), 0, 2.dp())
-                        setOnClickListener { if (page == "add") showAddMenu() else showPage(page) }
+                        setPadding(0, if (add) 0 else 4.dp(), 0, if (add) 6.dp() else 3.dp())
+                        contentDescription = if (add) getString(R.string.ui_b58c7549c0) else label
+                        setOnClickListener { if (add) showAddMenu() else showPage(page) }
                     }
                 bottom.addView(
                     b,
-                    LinearLayout.LayoutParams(0, -2, 1f)
-                        .apply { setMargins(4.dp(), 2.dp(), 4.dp(), 2.dp()) })
+                    if (add)
+                        LinearLayout.LayoutParams(60.dp(), 60.dp())
+                            .apply { setMargins(5.dp(), 0, 5.dp(), 0) }
+                    else
+                        LinearLayout.LayoutParams(0, 60.dp(), 1f)
+                            .apply { setMargins(2.dp(), 1.dp(), 2.dp(), 1.dp()) })
             }
     }
 
