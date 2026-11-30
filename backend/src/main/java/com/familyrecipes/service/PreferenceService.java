@@ -1,8 +1,14 @@
 package com.familyrecipes.service;
 
 import com.familyrecipes.common.ApiException;
+import com.familyrecipes.entity.Recipe;
+import com.familyrecipes.mapper.RecipeMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -16,6 +22,25 @@ public class PreferenceService {
 
   @Autowired JdbcTemplate db;
   @Autowired RecipeAccessService access;
+  @Autowired RecipeMapper recipes;
+  @Autowired ObjectMapper json;
+
+  public record SharedUser(Long id, String username, String avatar) {}
+
+  public record SharedProfile(SharedUser user, List<Preference> preferences, List<String> sharedGroups) {}
+
+  public record SharedPreference(
+      Long id,
+      Long userId,
+      String username,
+      String avatar,
+      String kind,
+      Long ingredientId,
+      String ingredientName,
+      String note,
+      Long recipeId,
+      String recipeName,
+      LocalDateTime createdAt) {}
 
   public record Preference(
       Long id,
@@ -53,6 +78,117 @@ public class PreferenceService {
         "SELECT * FROM user_preference WHERE user_id=? ORDER BY kind, updated_at DESC, id DESC",
         this::row,
         userId);
+  }
+
+  /** 另一个用户的主页：仅共同群成员可看，菜谱相关偏好还必须在共同群与菜谱群有交集。 */
+  public SharedProfile sharedProfile(Long targetUserId, Long viewerId) {
+    requireUser(viewerId);
+    if (targetUserId == null) throw new ApiException(404, "用户不存在");
+    Set<Long> groups = commonGroups(viewerId, targetUserId);
+    if (groups.isEmpty()) throw new ApiException(404, "只有共同群成员可以查看偏好");
+    var users =
+        db.query(
+            "SELECT id,username,avatar FROM user WHERE id=?",
+            (r, n) -> new SharedUser(r.getLong("id"), r.getString("username"), r.getString("avatar")),
+            targetUserId);
+    if (users.isEmpty()) throw new ApiException(404, "用户不存在");
+    List<Preference> visible = new ArrayList<>();
+    for (Preference preference : list(targetUserId)) {
+      if (preference.recipeId() == null || intersects(relatedRecipeGroups(preference.recipeId()), groups)) {
+        visible.add(preference);
+      }
+    }
+    return new SharedProfile(users.get(0), visible, groupNames(groups));
+  }
+
+  /** 菜谱详情底部：只返回查看者与菜谱所属群共同群里的成员偏好。 */
+  public List<SharedPreference> forRecipe(Long recipeId, Long viewerId) {
+    requireUser(viewerId);
+    access.requireRead(recipeId, viewerId);
+    Set<Long> groups = relatedRecipeGroups(recipeId);
+    groups.retainAll(viewerGroups(viewerId));
+    if (groups.isEmpty()) return List.of();
+    String placeholders = String.join(",", java.util.Collections.nCopies(groups.size(), "?"));
+    List<Object> args = new ArrayList<>(groups);
+    args.add(recipeId);
+    return db.query(
+        "SELECT p.id,p.user_id,u.username,u.avatar,p.kind,p.ingredient_id,p.ingredient_name,p.note,"
+            + "p.recipe_id,p.recipe_name,p.created_at "
+            + "FROM user_preference p JOIN user u ON u.id=p.user_id "
+            + "WHERE p.user_id IN (SELECT DISTINCT gm.user_id FROM group_member gm WHERE gm.group_id IN ("
+            + placeholders
+            + ")) AND (p.recipe_id IS NULL OR p.recipe_id=?) "
+            + "ORDER BY (p.recipe_id IS NULL),p.kind,p.updated_at DESC,p.id DESC",
+        this::sharedRow,
+        args.toArray());
+  }
+
+  private SharedPreference sharedRow(java.sql.ResultSet r, int n) throws java.sql.SQLException {
+    return new SharedPreference(
+        r.getLong("id"),
+        r.getLong("user_id"),
+        r.getString("username"),
+        r.getString("avatar"),
+        r.getString("kind"),
+        (Long) r.getObject("ingredient_id"),
+        r.getString("ingredient_name"),
+        r.getString("note"),
+        (Long) r.getObject("recipe_id"),
+        r.getString("recipe_name"),
+        r.getTimestamp("created_at") == null
+            ? null
+            : r.getTimestamp("created_at").toLocalDateTime());
+  }
+
+  private Set<Long> commonGroups(Long first, Long second) {
+    return new LinkedHashSet<>(
+        db.queryForList(
+            "SELECT DISTINCT a.group_id FROM group_member a JOIN group_member b ON b.group_id=a.group_id "
+                + "WHERE a.user_id=? AND b.user_id=?",
+            Long.class,
+            first,
+            second));
+  }
+
+  private Set<Long> viewerGroups(Long viewerId) {
+    return new LinkedHashSet<>(
+        db.queryForList("SELECT DISTINCT group_id FROM group_member WHERE user_id=?", Long.class, viewerId));
+  }
+
+  private Set<Long> relatedRecipeGroups(Long recipeId) {
+    Set<Long> ids = new LinkedHashSet<>();
+    Recipe recipe = recipes.findById(recipeId);
+    if (recipe == null) return ids;
+    if (recipe.getOwnerGroupId() != null) ids.add(recipe.getOwnerGroupId());
+    if (recipe.getKitchenId() != null) {
+      ids.addAll(
+          db.queryForList(
+              "SELECT group_id FROM kitchen WHERE id=?", Long.class, recipe.getKitchenId()));
+    }
+    String shared = recipe.getSharedGroupIds();
+    if (shared != null && !shared.isBlank()) {
+      try {
+        for (Long id : json.readValue(shared, Long[].class)) {
+          if (id != null) ids.add(id);
+        }
+      } catch (Exception ignored) {
+        // Malformed legacy sharing data must not widen visibility.
+      }
+    }
+    return ids;
+  }
+
+  private List<String> groupNames(Set<Long> groups) {
+    if (groups.isEmpty()) return List.of();
+    String placeholders = String.join(",", java.util.Collections.nCopies(groups.size(), "?"));
+    return db.queryForList(
+        "SELECT name FROM group_chat WHERE id IN (" + placeholders + ") ORDER BY name",
+        String.class,
+        groups.toArray());
+  }
+
+  private boolean intersects(Set<Long> first, Set<Long> second) {
+    return first.stream().anyMatch(second::contains);
   }
 
   @Transactional

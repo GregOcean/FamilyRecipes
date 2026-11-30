@@ -140,4 +140,13 @@
     <string name="staple_share_public_message">%1$s
 家肴：打开查看品牌、说明和照片
 %2$s</string>
+    <string name="preferences_visibility_hint">默认对相关家庭群的成员可见；关联菜谱的备注只对该菜谱所在群可见，其他家庭看不到。</string>
+    <string name="shared_profile_title">TA 的主页</string>
+    <string name="shared_profile_subtitle">只展示共同家庭群里的口味偏好。</string>
+    <string name="shared_profile_preferences">口味偏好</string>
+    <string name="shared_profile_no_access">只有共同家庭群的成员可以查看这些偏好。</string>
+    <string name="shared_profile_load_failed">加载失败，点击重试</string>
+    <string name="recipe_family_preferences_title">家人的口味备注</string>
+    <string name="recipe_family_preferences_subtitle">仅本菜谱相关家庭的成员可见</string>
+    <string name="recipe_preference_you">你</string>
 </resources>

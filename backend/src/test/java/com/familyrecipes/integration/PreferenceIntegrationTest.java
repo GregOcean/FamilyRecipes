@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PreferenceIntegrationTest {
   @Autowired JdbcTemplate db;
   @Autowired PreferenceService preferences;
-  long owner, outsider, recipe;
+  long owner, outsider, family, recipe, homeGroup, otherGroup;
 
   long user() {
     db.update(
@@ -29,13 +29,32 @@ class PreferenceIntegrationTest {
     return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
   }
 
+  long group(long creator, long... members) {
+    db.update(
+        "INSERT INTO group_chat(name,creator_id,manager_id,member_count) VALUES(?,?,?,?)",
+        "测试家庭" + UUID.randomUUID().toString().substring(0, 4),
+        creator,
+        creator,
+        members.length + 1);
+    long id = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    db.update("INSERT INTO group_member(group_id,user_id,role) VALUES(?,?,'manager')", id, creator);
+    for (long member : members) {
+      db.update("INSERT INTO group_member(group_id,user_id,role) VALUES(?,?,'member')", id, member);
+    }
+    return id;
+  }
+
   @BeforeEach
   void setup() {
     owner = user();
     outsider = user();
+    family = user();
+    homeGroup = group(owner, family);
+    otherGroup = group(owner, outsider);
     db.update(
-        "INSERT INTO recipe(name,description,creator_id,visibility) VALUES('测试菜','',?,'public')",
-        owner);
+        "INSERT INTO recipe(name,description,creator_id,visibility,owner_group_id) VALUES('测试菜','',?,'group',?)",
+        owner,
+        homeGroup);
     recipe = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
   }
 
@@ -98,5 +117,33 @@ class PreferenceIntegrationTest {
 
     db.update("UPDATE recipe SET visibility='private' WHERE id=?", recipe);
     assertThrows(ApiException.class, () -> preferences.save(request("LIKE"), null, outsider));
+  }
+
+  @Test
+  void sharesOnlyInsideCommonAndRecipeRelatedGroups() {
+    var linked = preferences.save(request("LIKE"), null, owner);
+    var general = new PreferenceService.Request();
+    general.kind = "AVOID";
+    general.note = "不吃太甜";
+    var generalNote = preferences.save(general, null, owner);
+
+    var familyView = preferences.sharedProfile(owner, family);
+    assertEquals(2, familyView.preferences().size());
+    assertTrue(familyView.sharedGroups().size() >= 1);
+    assertThrows(ApiException.class, () -> preferences.sharedProfile(owner, user()));
+
+    var otherFamilyView = preferences.sharedProfile(owner, outsider);
+    assertEquals(1, otherFamilyView.preferences().size());
+    assertEquals(generalNote.id(), otherFamilyView.preferences().get(0).id());
+    assertFalse(
+        otherFamilyView.preferences().stream().anyMatch(p -> p.recipeId() != null && p.recipeId().equals(recipe)));
+
+    var recipeView = preferences.forRecipe(recipe, family);
+    assertEquals(2, recipeView.size());
+    assertTrue(recipeView.stream().anyMatch(p -> p.id().equals(linked.id())));
+    assertThrows(ApiException.class, () -> preferences.forRecipe(recipe, outsider));
+
+    db.update("UPDATE recipe SET visibility='public' WHERE id=?", recipe);
+    assertTrue(preferences.forRecipe(recipe, outsider).isEmpty());
   }
 }

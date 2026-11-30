@@ -30,6 +30,7 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var loadedAccount=""
     private var recordsJob:Job?=null
     private var commentsJob:Job?=null
+    private var familyPreferencesJob:Job?=null
     private var pendingAction:(()->Unit)?=null
     private var reactionBusy=false
     private fun Int.dp()=(this*resources.displayMetrics.density).toInt()
@@ -329,6 +330,7 @@ class RecipeDetailActivity : AppCompatActivity() {
             } else false
         }
         loadComments()
+        loadFamilyPreferences()
 
         // 设置收藏按钮
         updateFavoriteButton(recipe.isFavorite == true)
@@ -361,6 +363,83 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadFamilyPreferences() {
+        familyPreferencesJob?.cancel()
+        binding.cardFamilyPreferences.visibility = View.GONE
+        binding.familyPreferencesList.removeAllViews()
+        if (!PreferenceManager.isLoggedIn()) return
+        familyPreferencesJob = lifecycleScope.launch {
+            try {
+                val rows = Ui.data(ApiClient.getService().recipePreferences(recipeId))
+                if (!::binding.isInitialized || rows.isEmpty()) return@launch
+                renderFamilyPreferences(rows)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 无共同家庭群或接口失败时不展示，菜谱正文不受影响。
+                if (::binding.isInitialized) binding.cardFamilyPreferences.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun renderFamilyPreferences(rows: List<com.familyrecipes.android.data.model.SharedRecipePreference>) {
+        binding.familyPreferencesList.removeAllViews()
+        rows.groupBy { it.userId }.forEach { (memberId, preferences) ->
+            val block = Ui.box(this, 0).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setPadding(0, 6.dp(), 0, 8.dp())
+            }
+            val header = Ui.row(this)
+            val name = preferences.firstOrNull()?.username.orEmpty()
+            header.addView(
+                com.familyrecipes.android.ui.design.UserAvatar.create(this, name, preferences.firstOrNull()?.avatar),
+                android.widget.LinearLayout.LayoutParams(32.dp(), 32.dp()).apply { marginEnd = 8.dp() })
+            header.addView(
+                Ui.text(this, if (memberId == PreferenceManager.userId) "$name · ${getString(R.string.recipe_preference_you)}" else name, 15f, true).apply {
+                    setPadding(0, 0, 0, 0)
+                },
+                android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+            block.addView(header)
+            preferences.forEach { preference ->
+                val line = Ui.row(this).apply {
+                    setPadding(40.dp(), 3.dp(), 0, 3.dp())
+                    gravity = android.view.Gravity.TOP
+                }
+                line.addView(kindChip(preference.kind))
+                val words = Ui.box(this, 0).apply {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setPadding(8.dp(), 0, 0, 0)
+                }
+                val title = preference.ingredientName.ifBlank { getString(R.string.preference_custom) }
+                words.addView(Ui.text(this, title, 14f, true).apply { setPadding(0, 0, 0, 0) })
+                if (preference.note.isNotBlank()) {
+                    words.addView(Ui.text(this, preference.note, 13f).apply {
+                        setTextColor(Ui.muted)
+                        setPadding(0, 2.dp(), 0, 0)
+                        setLineSpacing(2.dp().toFloat(), 1.05f)
+                    })
+                }
+                line.addView(words, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+                block.addView(line)
+            }
+            binding.familyPreferencesList.addView(block)
+        }
+        binding.cardFamilyPreferences.visibility = View.VISIBLE
+    }
+
+    private fun kindChip(kind: String): android.widget.TextView {
+        val like = kind == "LIKE"
+        return android.widget.TextView(this).apply {
+            text = getString(if (like) R.string.preference_like else R.string.preference_avoid)
+            textSize = 11f
+            setTextColor(if (like) Ui.primaryDark else getColor(R.color.error))
+            gravity = android.view.Gravity.CENTER
+            setPadding(7.dp(), 3.dp(), 7.dp(), 3.dp())
+            background = with(Ui) { this@RecipeDetailActivity.paperPill(if (like) Ui.pale else Ui.warm) }
+            minWidth = 42.dp()
+        }
+    }
+
     private fun renderComments(comments: List<com.familyrecipes.android.data.model.RecipeComment>) {
         binding.commentsList.removeAllViews()
         binding.tvCommentsEmpty.visibility = if (comments.isEmpty()) View.VISIBLE else View.GONE
@@ -375,8 +454,17 @@ class RecipeDetailActivity : AppCompatActivity() {
             names.addView(Ui.text(this, comment.user?.username ?: UiStrings.s(R.string.ui_1622dc9b6b), 15f, true).apply { setPadding(0, 0, 0, 0) })
             names.addView(Ui.text(this, formatCommentTime(comment.createdAt), 12f).apply { setTextColor(Ui.muted); setPadding(0, 0, 0, 0) })
             header.addView(names, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-            if (comment.user?.id != null && comment.user.id == PreferenceManager.userId) {
+            val author = comment.user
+            if (author?.id != null && author.id == PreferenceManager.userId) {
                 header.addView(Ui.button(this, getString(R.string.recipe_comment_delete)) { deleteComment(comment) }.apply { textSize = 13f; minHeight = (36 * resources.displayMetrics.density).toInt() })
+            } else if (author?.id != null) {
+                header.isFocusable = true
+                header.setOnClickListener {
+                    startActivity(android.content.Intent(this, com.familyrecipes.android.ui.profile.UserProfileActivity::class.java)
+                        .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USER_ID, author.id)
+                        .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USERNAME, author.username)
+                        .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_AVATAR, author.avatar))
+                }
             }
             card.addView(header)
             card.addView(Ui.text(this, comment.content, 15f).apply { setPadding(0, 6.dp(), 0, 4.dp()); setLineSpacing(2.dp().toFloat(), 1.05f) })

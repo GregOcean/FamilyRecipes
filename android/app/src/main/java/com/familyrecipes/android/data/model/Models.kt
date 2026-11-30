@@ -346,6 +346,25 @@ data class PreferenceRequest(
     val note:String="",
     @SerializedName("recipe_id") val recipeId:Long?=null
 )
+data class SharedPreferenceUser(val id:Long,val username:String,val avatar:String?=null)
+data class SharedPreferenceProfile(
+    val user:SharedPreferenceUser,
+    val preferences:List<UserPreference> = emptyList(),
+    @SerializedName("shared_groups") val sharedGroups:List<String> = emptyList()
+)
+data class SharedRecipePreference(
+    val id:Long,
+    @SerializedName("user_id") val userId:Long,
+    val username:String="",
+    val avatar:String?=null,
+    val kind:String="LIKE",
+    @SerializedName("ingredient_id") val ingredientId:Long?=null,
+    @SerializedName("ingredient_name") val ingredientName:String="",
+    val note:String="",
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    @SerializedName("recipe_name") val recipeName:String="",
+    @SerializedName("created_at") val createdAt:String?=null
+)
 data class CookingRecord(val id:Long?=null,@SerializedName("cooked_at") val cookedAt:String,val notes:String,val images:String="[]")
 
 

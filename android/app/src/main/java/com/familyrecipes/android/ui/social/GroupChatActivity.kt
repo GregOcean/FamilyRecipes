@@ -313,7 +313,18 @@ class GroupChatActivity : AppCompatActivity() {
                 val id = member.userId ?: return@forEach
                 val name = member.nickname?.takeIf { it.isNotBlank() } ?: member.user?.username ?: getString(R.string.chat_member_fallback,id)
                 val row = Ui.row(this@GroupChatActivity)
-                row.addView(com.familyrecipes.android.ui.design.UserAvatar.create(this@GroupChatActivity, member.user?.username ?: name, member.user?.avatar), LinearLayout.LayoutParams(dp(44),dp(44)))
+                val avatar=com.familyrecipes.android.ui.design.UserAvatar.create(this@GroupChatActivity, member.user?.username ?: name, member.user?.avatar)
+                if(id != userId){
+                    avatar.isFocusable=true
+                    avatar.setOnClickListener{
+                        dialog.dismiss()
+                        startActivity(Intent(this@GroupChatActivity,com.familyrecipes.android.ui.profile.UserProfileActivity::class.java)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USER_ID,id)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USERNAME,name)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_AVATAR,member.user?.avatar))
+                    }
+                }
+                row.addView(avatar, LinearLayout.LayoutParams(dp(44),dp(44)))
                 row.addView(Ui.button(this@GroupChatActivity, if(id == userId) "$name · ${s(R.string.chat_you)}" else "@$name") {
                     if(id != userId) {
                         val input = binding.etMessage

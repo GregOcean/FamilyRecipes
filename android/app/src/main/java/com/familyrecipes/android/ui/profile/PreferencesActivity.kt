@@ -58,8 +58,16 @@ class PreferencesActivity : AppCompatActivity() {
         root.addView(
             Ui.text(this, getString(R.string.preferences_subtitle), 14f).apply {
                 setTextColor(Ui.muted)
-                setPadding(0, 0, 0, dp(8))
+                setPadding(0, 0, 0, dp(6))
             })
+        root.addView(
+            Ui.text(this, getString(R.string.preferences_visibility_hint), 13f).apply {
+                setTextColor(Ui.primaryDark)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = with(Ui) { this@PreferencesActivity.paperCard(Ui.pale, 14) }
+                setLineSpacing(dp(2).toFloat(), 1.05f)
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Ui.bg)

@@ -140,6 +140,15 @@ class GroupSettingsActivity:AppCompatActivity(){
                 val row=Ui.row(this@GroupSettingsActivity).apply{minimumHeight=dp(64);setPadding(0,dp(6),0,dp(6))}
                 row.addView(com.familyrecipes.android.ui.design.UserAvatar.create(this@GroupSettingsActivity,label,m.user?.avatar),LinearLayout.LayoutParams(dp(44),dp(44)))
                 row.addView(Ui.text(this@GroupSettingsActivity,label+(if(user==group.managerId)" · ${s(com.familyrecipes.android.R.string.social_manager)}" else ""),17f).apply{setPadding(dp(12),0,0,0)},LinearLayout.LayoutParams(0,-2,1f))
+                if(user!=PreferenceManager.userId){
+                    row.isFocusable=true
+                    row.setOnClickListener{
+                        startActivity(Intent(this@GroupSettingsActivity,com.familyrecipes.android.ui.profile.UserProfileActivity::class.java)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USER_ID,user)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USERNAME,label)
+                            .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_AVATAR,m.user?.avatar))
+                    }
+                }
                 if(manager && user!=PreferenceManager.userId)row.addView(Ui.button(this@GroupSettingsActivity,"⋮"){
                     androidx.appcompat.app.AlertDialog.Builder(this@GroupSettingsActivity).setTitle(label)
                         .setItems(arrayOf(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_remove_member))){_,which->

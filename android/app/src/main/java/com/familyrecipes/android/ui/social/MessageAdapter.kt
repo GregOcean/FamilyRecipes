@@ -55,6 +55,17 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             (if(sent)PreferenceManager.userName else null)?:c.getString(R.string.chat_member_fallback,message.senderId?:0)
         val row=Ui.row(c).apply{gravity=Gravity.TOP;layoutParams=LinearLayout.LayoutParams(-1,-2)}
         val avatar=if(sameSender)Space(c) else UserAvatar.create(c,name,message.sender?.avatar?:member?.user?.avatar)
+        val senderId=message.senderId
+        if(!sameSender && !sent && senderId!=null){
+            avatar.isFocusable=true
+            avatar.contentDescription=c.getString(R.string.shared_profile_title)
+            avatar.setOnClickListener{
+                c.startActivity(Intent(c,com.familyrecipes.android.ui.profile.UserProfileActivity::class.java)
+                    .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USER_ID,senderId)
+                    .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_USERNAME,name)
+                    .putExtra(com.familyrecipes.android.ui.profile.UserProfileActivity.EXTRA_AVATAR,message.sender?.avatar?:member?.user?.avatar))
+            }
+        }
         val column=Ui.box(c,0).apply{setBackgroundColor(Color.TRANSPARENT);gravity=if(sent)Gravity.END else Gravity.START}
         if(!sameSender && !sent)column.addView(Ui.text(c,name,13f).apply{setTextColor(Ui.muted);setPadding(dp(2),0,0,dp(4));maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
         val bubble=ChatBubbleLayout(c).apply{

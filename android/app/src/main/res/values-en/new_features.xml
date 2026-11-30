@@ -140,4 +140,13 @@ Steamed fish: sea bass, scallion, ginger</string>
     <string name="staple_share_public_message">%1$s
 Family Recipes: open to see the brand, notes and photos
 %2$s</string>
+    <string name="preferences_visibility_hint">Visible to members of your related family groups by default; recipe-linked notes stay inside that recipe’s group, so other families cannot see them.</string>
+    <string name="shared_profile_title">Their profile</string>
+    <string name="shared_profile_subtitle">Only preferences from shared family groups are shown.</string>
+    <string name="shared_profile_preferences">Taste preferences</string>
+    <string name="shared_profile_no_access">Only members of a shared family group can see these preferences.</string>
+    <string name="shared_profile_load_failed">Couldn’t load. Tap to retry.</string>
+    <string name="recipe_family_preferences_title">Family taste notes</string>
+    <string name="recipe_family_preferences_subtitle">Visible only to members of this recipe’s family groups</string>
+    <string name="recipe_preference_you">You</string>
 </resources>

@@ -20,6 +20,16 @@ public class PreferenceController {
     return Result.success(service.list(user(request)));
   }
 
+  @GetMapping("/shared/{userId}")
+  public Result<?> shared(@PathVariable Long userId, HttpServletRequest request) {
+    return Result.success(service.sharedProfile(userId, user(request)));
+  }
+
+  @GetMapping("/recipe/{recipeId}")
+  public Result<?> recipe(@PathVariable Long recipeId, HttpServletRequest request) {
+    return Result.success(service.forRecipe(recipeId, user(request)));
+  }
+
   @PostMapping
   public Result<?> create(
       @RequestBody PreferenceService.Request body, HttpServletRequest request) {
