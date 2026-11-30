@@ -107,4 +107,37 @@
 <string name="meal_shopping_empty">还没有要买的食材，可从菜谱生成或手动添加</string>
     <string name="nav_kitchen">厨房管理</string>
     <string name="nav_groups">群组管理</string>
+    <string name="preferences_title">我的偏好</string>
+    <string name="preferences_subtitle">记下喜欢与忌口，也可以只针对某道菜。</string>
+    <string name="preference_like">喜欢</string>
+    <string name="preference_avoid">忌口</string>
+    <string name="preference_add_ingredient">添加食材</string>
+    <string name="preference_add_note">写一条</string>
+    <string name="preference_empty_like">还没有喜欢的食材或说明</string>
+    <string name="preference_empty_avoid">还没有忌口记录</string>
+    <string name="preference_note_title">补充说明</string>
+    <string name="preference_note_hint">例如：红烧肉要偏甜；香菜只接受少量</string>
+    <string name="preference_link_recipe">关联菜谱（可选）</string>
+    <string name="preference_recipe">关联菜谱</string>
+    <string name="preference_clear_recipe">不关联菜谱</string>
+    <string name="preference_delete">删除</string>
+    <string name="preference_delete_confirm">删除这条偏好？</string>
+    <string name="preference_edit">编辑偏好</string>
+    <string name="preference_add_like_title">添加喜欢</string>
+    <string name="preference_add_avoid_title">添加忌口</string>
+    <string name="preference_search_ingredient">搜索食材</string>
+    <string name="preference_search_hint">输入食材名</string>
+    <string name="preference_no_ingredient">没有找到这个食材，可以改用“写一条”</string>
+    <string name="preference_ingredient_required">先选食材或填写说明</string>
+    <string name="preference_saved">偏好已保存</string>
+    <string name="preference_custom">自定义说明</string>
+    <string name="preference_related">关联：%1$s</string>
+    <string name="preference_from_ingredient">添加为偏好</string>
+    <string name="preference_add_like_ingredient">喜欢</string>
+    <string name="preference_add_avoid_ingredient">忌口</string>
+    <string name="preference_added_like">已加入喜欢</string>
+    <string name="preference_added_avoid">已加入忌口</string>
+    <string name="staple_share_public_message">%1$s
+家肴：打开查看品牌、说明和照片
+%2$s</string>
 </resources>

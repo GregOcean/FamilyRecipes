@@ -97,26 +97,22 @@ class StaplesActivity:AppCompatActivity(){
   }.show()
  }}
  private fun shareExternal(s:KitchenStaple){runTask{
-  val text=buildList{add(s.name);if(s.brand.isNotBlank())add(s.brand);if(s.notes.isNotBlank())add(s.notes)}.joinToString("\n")
-  val image=s.images.firstOrNull()
-  var file:File?=null
-  if(image!=null)withContext(Dispatchers.IO){
-   file=runCatching{
-    val target=File(cacheDir,"staple-${s.id}.jpg")
-    if(!target.exists()||target.length()==0L){
-     val downloaded=Glide.with(this@StaplesActivity).asFile().load(MediaImages.model(image)).submit().get()
-     if(downloaded.absolutePath!=target.absolutePath)downloaded.copyTo(target,overwrite=true)
-    }
-    target
-   }.getOrNull()
+  val share=Ui.data(api.publicShareStaple(requireNotNull(s.id)))
+  val url=publicWebUrl()+share.path
+  val send=Intent(Intent.ACTION_SEND).apply{
+   type="text/plain"
+   putExtra(Intent.EXTRA_SUBJECT,s.name)
+   putExtra(Intent.EXTRA_TEXT,getString(R.string.staple_share_public_message,s.name,url))
   }
-  val uri=file?.takeIf{it.exists()&&it.length()>0}?.let{FileProvider.getUriForFile(this@StaplesActivity,"$packageName.fileprovider",it)}
-  val send=if(uri!=null)Intent(Intent.ACTION_SEND).apply{
-   type="image/*";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,text);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-   clipData=android.content.ClipData.newRawUri("staple",uri)
-  }else Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)}
   startActivity(Intent.createChooser(send,getString(R.string.staple_share_external)))
  }}
+ /** 生产环境 API 是 api.familyrecipes.live，分享页在 familyrecipes.live。 */
+ private fun publicWebUrl():String{
+  var base=PreferenceManager.baseUrl.trimEnd('/')
+  if(base.endsWith("/api"))base=base.dropLast(4)
+  return base.replace("://api.","://")
+ }
+
  private fun editor(){editing=true;header(R.string.staple_edit);val s=model!!
   fun field(label:Int,value:String,multi:Boolean=false,change:(String)->Unit){val f=Ui.field(this,getString(label),value,multi);root.addView(f);f.doAfterTextChanged{change(it.toString());persist()}}
   field(R.string.receipt_name,s.name){model=model!!.copy(name=it)};field(R.string.staple_brand,s.brand){model=model!!.copy(brand=it)};field(R.string.staple_notes,s.notes,true){model=model!!.copy(notes=it)}

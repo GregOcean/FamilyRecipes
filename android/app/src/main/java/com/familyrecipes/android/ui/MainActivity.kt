@@ -211,12 +211,12 @@ class MainActivity : AppCompatActivity() {
         container = FrameLayout(this).apply { id = R.id.fragment_container }
         shell.addView(container, LinearLayout.LayoutParams(-1, 0, 1f))
         bottom = Ui.row(this).apply {
-            setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
+            setPadding(4.dp(), 2.dp(), 4.dp(), 2.dp())
             background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_paper_nav)
             elevation = 0f
         }
         shell.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply {
-            setMargins(10.dp(), 4.dp(), 10.dp(), 9.dp())
+            setMargins(10.dp(), 2.dp(), 10.dp(), 4.dp())
         })
         drawer.addView(shell, DrawerLayout.LayoutParams(-1, -1))
         val panel = Ui.box(this,12)
@@ -246,6 +246,9 @@ class MainActivity : AppCompatActivity() {
         section(getString(R.string.nav_section_mine))
         entry(R.string.my_recipes.let { getString(it) }, R.drawable.ic_book_outline) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.MyCreatedRecipesActivity::class.java))
+        }
+        entry(getString(R.string.preferences_title), R.drawable.ic_favorite_border) {
+            openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
         }
         entry(getString(R.string.nav_my_orders), R.drawable.ic_ui_order) {
             mealTab = "order"
@@ -554,14 +557,14 @@ class MainActivity : AppCompatActivity() {
                             else -> label
                         }
                         isAllCaps = false
-                        textSize = if (add) 27f else 11f
+                        textSize = if (add) 22f else 10f
                         typeface = android.graphics.Typeface.create(
                             "sans-serif-rounded",
                             if (add || selectedItem) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                         minimumWidth = 0
                         minWidth = 0
-                        minimumHeight = 54.dp()
-                        minHeight = 54.dp()
+                        minimumHeight = 44.dp()
+                        minHeight = 44.dp()
                         includeFontPadding = false
                         gravity = Gravity.CENTER
                         stateListAnimator = null
@@ -573,7 +576,7 @@ class MainActivity : AppCompatActivity() {
                             })
                         background =
                             android.graphics.drawable.GradientDrawable().apply {
-                                cornerRadius = if (add) 30.dp().toFloat() else 16.dp().toFloat()
+                                cornerRadius = if (add) 21.dp().toFloat() else 16.dp().toFloat()
                                 setColor(
                                     when {
                                         add -> Ui.blue
@@ -589,22 +592,22 @@ class MainActivity : AppCompatActivity() {
                                         this@MainActivity, icon)!!
                                     .mutate()
                             d.setTint(if (selectedItem) Ui.primaryDark else Ui.muted)
-                            d.setBounds(0, 0, 24.dp(), 24.dp())
+                            d.setBounds(0, 0, 19.dp(), 19.dp())
                             setCompoundDrawables(null, d, null, null)
-                            compoundDrawablePadding = 2.dp()
+                            compoundDrawablePadding = 1.dp()
                         }
-                        setPadding(0, if (add) 0 else 4.dp(), 0, if (add) 6.dp() else 3.dp())
+                        setPadding(0, if (add) 0 else 1.dp(), 0, if (add) 0 else 1.dp())
                         contentDescription = if (add) getString(R.string.ui_b58c7549c0) else label
                         setOnClickListener { if (add) showAddMenu() else showPage(page) }
                     }
                 bottom.addView(
                     b,
                     if (add)
-                        LinearLayout.LayoutParams(60.dp(), 60.dp())
-                            .apply { setMargins(5.dp(), 0, 5.dp(), 0) }
+                        LinearLayout.LayoutParams(42.dp(), 42.dp())
+                            .apply { setMargins(6.dp(), 0, 6.dp(), 0) }
                     else
-                        LinearLayout.LayoutParams(0, 60.dp(), 1f)
-                            .apply { setMargins(2.dp(), 1.dp(), 2.dp(), 1.dp()) })
+                        LinearLayout.LayoutParams(0, 46.dp(), 1f)
+                            .apply { setMargins(1.dp(), 0, 1.dp(), 0) })
             }
     }
 

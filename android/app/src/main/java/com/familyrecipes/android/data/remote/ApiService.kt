@@ -56,11 +56,16 @@ interface ApiService {
     @POST("/api/staples/{id}/copy") suspend fun copyStaple(@Path("id") id:Long,@Query("kitchenId") kitchen:Long):Response<ApiResponse<KitchenStaple>>
     @POST("/api/staples/{id}/share") suspend fun shareStaple(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
     @POST("/api/staples/{id}/stock") suspend fun stockStaple(@Path("id") id:Long,@Body item:FridgeItem):Response<ApiResponse<FridgeItem>>
+    @POST("/api/staples/{id}/public-share") suspend fun publicShareStaple(@Path("id") id:Long):Response<ApiResponse<PublicStapleShare>>
     @GET("/api/meals") suspend fun meals(@Query("kitchenId") kitchenId:Long):Response<ApiResponse<List<MealArrangement>>>
     @GET("/api/meals/{id}") suspend fun meal(@Path("id") id:Long, @Header("X-Content-Original") original:Boolean = true):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals") suspend fun saveMeal(@Body meal:MealArrangement):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals/{id}/share") suspend fun shareMeal(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
     @POST("/api/meals/{id}/public-share") suspend fun publicShareMeal(@Path("id") id:Long):Response<ApiResponse<PublicMealShare>>
+    @GET("/api/preferences") suspend fun preferences():Response<ApiResponse<List<UserPreference>>>
+    @POST("/api/preferences") suspend fun savePreference(@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>
+    @PUT("/api/preferences/{id}") suspend fun updatePreference(@Path("id") id:Long,@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>
+    @DELETE("/api/preferences/{id}") suspend fun deletePreference(@Path("id") id:Long):Response<ApiResponse<Unit>>
 
 
     @POST("/api/auth/registration-code")

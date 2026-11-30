@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#B56A45">
+<meta name="description" content="家里的厨房常用品，不用注册也能查看品牌、说明和照片。">
+<title>厨房常用品 · Family Recipes</title>
+<link rel="icon" href="/app-logo.png" type="image/png">
+<style>
+:root{color-scheme:light;--ink:#382E25;--muted:#69584C;--accent:#B56A45;--accent-dark:#87492E;--line:#D9C6B6;--paper:#F7F0E1;--card:#FFFDF4;--pale:#F2D7C4}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 ui-rounded,system-ui,-apple-system,"PingFang SC",sans-serif}
+.wrap{max-width:720px;margin:auto;padding:22px 18px 44px}
+header{display:flex;align-items:center;gap:11px;padding:2px 4px 16px}
+.logo{width:42px;height:42px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}.logo img{width:100%;height:100%;display:block}
+.brand{font-weight:800;font-size:18px}.sub{color:var(--muted);font-size:13px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;margin-bottom:16px}
+.eyebrow{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.08em}
+h1{font-size:clamp(29px,8vw,42px);line-height:1.16;letter-spacing:-.8px;margin:8px 0 8px}
+.brandline{color:var(--muted);font-size:14px}
+.photo{margin:18px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--pale)}
+.photo img{width:100%;display:block;max-height:520px;object-fit:cover}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.gallery .photo{margin:0;border-radius:14px}.gallery .photo img{height:160px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin:14px 0}
+.card h2{font-size:16px;margin:0 0 8px;color:var(--accent-dark)}
+.notes{white-space:pre-wrap;font-size:17px}.empty{color:var(--muted)}
+.hint{background:var(--pale);border:1px solid var(--line);border-radius:16px;padding:13px 15px;color:#7A4B32;font-size:13px;margin-top:14px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
+.error{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}.error h1{font-size:27px}
+.retry{display:inline-block;margin-top:10px;background:var(--accent);color:#fff;text-decoration:none;padding:11px 17px;border-radius:12px;font-weight:700}
+@media(max-width:420px){.wrap{padding:18px 14px 34px}.hero{padding:18px}.gallery .photo img{height:132px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo"><img src="/app-logo.png" alt=""></span>
+    <div><div class="brand">Family Recipes</div><div class="sub">家里的厨房常用品</div></div>
+  </header>
+  <main id="content"><div class="hero"><div class="empty">正在打开这件常用品…</div></div></main>
+  <footer>来自 Family Recipes · 不用注册也能查看</footer>
+</div>
+<script>
+const token=(location.pathname.match(/\/s\/([0-9a-f]{32})/)||[])[1];
+const content=document.getElementById('content');
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function image(url){
+  const box=el('div','photo');const img=el('img');img.alt='';img.loading='lazy';
+  img.src=url;img.addEventListener('error',()=>box.remove());box.appendChild(img);return box;
+}
+function render(data){
+  content.textContent='';
+  const hero=el('section','hero');
+  hero.appendChild(el('div','eyebrow','厨房常用品'));
+  hero.appendChild(el('h1',null,data.name||'这件常用品'));
+  const meta=[data.brand,data.kitchenName||data.kitchen_name].filter(Boolean).join(' · ');
+  if(meta)hero.appendChild(el('div','brandline',meta));
+  const images=(data.images||[]).filter(Boolean);
+  if(images.length){
+    hero.appendChild(image(images[0]));
+    if(images.length>1){
+      const grid=el('div','gallery');
+      images.slice(1,6).forEach(url=>grid.appendChild(image(url)));
+      hero.appendChild(grid);
+    }
+  }
+  content.appendChild(hero);
+
+  const notes=(data.notes||'').trim();
+  if(notes){
+    const card=el('section','card');
+    card.appendChild(el('h2',null,'关于这件常备品'));
+    card.appendChild(el('div','notes',notes));
+    content.appendChild(card);
+  }
+
+  content.appendChild(el('div','hint','这是家里常备的食材或调料。点开图片可以长按保存，需要补货时再问家里人。'));
+  document.title=(data.name||'厨房常用品')+' · Family Recipes';
+}
+function showError(message){
+  content.textContent='';
+  const box=el('div','error');
+  box.appendChild(el('h1',null,'这件常用品打不开'));
+  box.appendChild(el('div',null,message));
+  const retry=el('a','retry','重新加载');retry.href='javascript:location.reload()';
+  box.appendChild(retry);content.appendChild(box);
+}
+async function load(){
+  if(!token){showError('这个分享链接不完整，请让家里人重新发一次。');return}
+  try{
+    const r=await fetch('/api/public/staples/'+token,{cache:'no-store'});
+    const body=await r.json();
+    if(!r.ok||body.code!==200)throw new Error(body.message||'常用品不存在');
+    render(body.data);
+  }catch(e){showError(e.message||'常用品暂时打不开')}
+}
+load();
+</script>
+</body></html>

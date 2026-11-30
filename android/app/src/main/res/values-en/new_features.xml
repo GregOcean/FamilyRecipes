@@ -107,4 +107,37 @@ Steamed fish: sea bass, scallion, ginger</string>
 <string name="meal_shopping_empty">Nothing to buy yet. Build from recipes or add manually</string>
     <string name="nav_kitchen">Kitchen</string>
     <string name="nav_groups">Groups</string>
+    <string name="preferences_title">My preferences</string>
+    <string name="preferences_subtitle">Keep likes and avoidances, optionally tied to a specific recipe.</string>
+    <string name="preference_like">Likes</string>
+    <string name="preference_avoid">Avoid</string>
+    <string name="preference_add_ingredient">Add ingredient</string>
+    <string name="preference_add_note">Add a note</string>
+    <string name="preference_empty_like">No liked ingredients or notes yet</string>
+    <string name="preference_empty_avoid">Nothing to avoid yet</string>
+    <string name="preference_note_title">Details</string>
+    <string name="preference_note_hint">e.g. braised pork should be sweeter; only a little coriander</string>
+    <string name="preference_link_recipe">Link a recipe (optional)</string>
+    <string name="preference_recipe">Recipe</string>
+    <string name="preference_clear_recipe">No recipe</string>
+    <string name="preference_delete">Delete</string>
+    <string name="preference_delete_confirm">Delete this preference?</string>
+    <string name="preference_edit">Edit preference</string>
+    <string name="preference_add_like_title">Add to likes</string>
+    <string name="preference_add_avoid_title">Add to avoid</string>
+    <string name="preference_search_ingredient">Search ingredients</string>
+    <string name="preference_search_hint">Ingredient name</string>
+    <string name="preference_no_ingredient">No match. Use “Add a note” instead.</string>
+    <string name="preference_ingredient_required">Choose an ingredient or write a note</string>
+    <string name="preference_saved">Preference saved</string>
+    <string name="preference_custom">Custom note</string>
+    <string name="preference_related">Linked: %1$s</string>
+    <string name="preference_from_ingredient">Save as preference</string>
+    <string name="preference_add_like_ingredient">Like</string>
+    <string name="preference_add_avoid_ingredient">Avoid</string>
+    <string name="preference_added_like">Added to likes</string>
+    <string name="preference_added_avoid">Added to avoid</string>
+    <string name="staple_share_public_message">%1$s
+Family Recipes: open to see the brand, notes and photos
+%2$s</string>
 </resources>

@@ -190,6 +190,22 @@ CREATE TABLE user_dislike (
     FOREIGN KEY (recipe_id) REFERENCES recipe(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS user_preference (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ user_id BIGINT NOT NULL,
+ kind VARCHAR(16) NOT NULL,
+ ingredient_id BIGINT NULL,
+ ingredient_name VARCHAR(100) NOT NULL DEFAULT '',
+ note VARCHAR(500) NOT NULL DEFAULT '',
+ recipe_id BIGINT NULL,
+ recipe_name VARCHAR(200) NOT NULL DEFAULT '',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_preference_user(user_id,kind,created_at),
+ INDEX idx_preference_recipe(user_id,recipe_id),
+ CONSTRAINT fk_preference_user FOREIGN KEY(user_id) REFERENCES user(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ==================== 社交功能相关表 ====================
 
@@ -593,8 +609,10 @@ CREATE TABLE IF NOT EXISTS kitchen_staple (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, kitchen_id BIGINT NOT NULL, name VARCHAR(100) NOT NULL,
  brand VARCHAR(200) NOT NULL DEFAULT '', notes VARCHAR(1000) NOT NULL DEFAULT '', ingredient_id BIGINT NULL,
  images JSON NOT NULL, created_by BIGINT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ public_token VARCHAR(64) NULL,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
- INDEX idx_staple_kitchen(kitchen_id,deleted)
+ INDEX idx_staple_kitchen(kitchen_id,deleted),
+ UNIQUE KEY idx_staple_public_token(public_token)
 );
 CREATE TABLE IF NOT EXISTS kitchen_staple_share (
  staple_id BIGINT NOT NULL, group_id BIGINT NOT NULL, images JSON NOT NULL, PRIMARY KEY(staple_id,group_id)

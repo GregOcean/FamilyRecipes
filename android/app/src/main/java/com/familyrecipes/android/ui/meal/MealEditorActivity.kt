@@ -171,7 +171,7 @@ class MealEditorActivity : AppCompatActivity() {
         // 1. 这一餐：先确认时间，再决定吃什么。
         val details=Ui.box(this,0).apply{visibility=android.view.View.GONE}
         root.addView(Ui.button(this,getString(R.string.menu_details)){details.visibility=if(details.visibility==android.view.View.GONE)android.view.View.VISIBLE else android.view.View.GONE})
-        root.addView(details)
+        root.addView(details, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         date = Ui.field(this, getString(R.string.review_date_hint), model.mealDate.orEmpty()).apply {
             isFocusable=false
             setOnClickListener {

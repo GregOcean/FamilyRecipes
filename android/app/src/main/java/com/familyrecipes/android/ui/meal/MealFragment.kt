@@ -32,8 +32,8 @@ class MealFragment : Fragment() {
         val swipe = com.familyrecipes.android.ui.design.SwipeTabLayout(requireContext())
         val root = Ui.box(requireContext(),12)
         swipe.addView(root, FrameLayout.LayoutParams(-1, -1))
-        swipe.onSwipeLeft = {}
-        swipe.onSwipeRight = {}
+        swipe.onSwipeLeft = { if (tab == "prep") switchBySwipe("order") }
+        swipe.onSwipeRight = { if (tab == "order") switchBySwipe("prep") }
         composer = buildOrderComposer()
         root.addView(composer)
         val section=Ui.row(requireContext())
@@ -81,7 +81,7 @@ class MealFragment : Fragment() {
                 maxLines = 4
                 setPadding(ctx.dp(12), ctx.dp(10), ctx.dp(12), ctx.dp(10))
             }
-            addView(quickInput)
+            addView(quickInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(8) })
             quickSend = Ui.button(ctx, getString(com.familyrecipes.android.R.string.meal_quick_send), true) { sendQuickOrder() }
             val actions=Ui.row(ctx)
             actions.addView(

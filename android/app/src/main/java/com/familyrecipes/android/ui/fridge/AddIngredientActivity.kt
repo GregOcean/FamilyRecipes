@@ -20,6 +20,7 @@ import com.familyrecipes.android.data.local.*
 import com.familyrecipes.android.data.model.*
 import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.ui.design.Ui
+import com.familyrecipes.android.ui.design.Ui.dp
 import com.familyrecipes.android.util.InventoryImages
 import com.google.gson.Gson
 import kotlinx.coroutines.*
@@ -40,7 +41,7 @@ class AddIngredientActivity:AppCompatActivity() {
     private val key get()="inventory-v2:$kitchen"
     private data class LegacyDraft(val text:String?,val image:String?,val reservedFor:Long?,val parsed:com.familyrecipes.android.util.IngredientParser.ParseResult?)
     private var draft=Draft()
-    private var ready=false;private var busy=false;private var binding=false;private var saved=false
+    private var ready=false;private var busy=false;private var binding=false;private var saved=false;private var prefBusy=false
     private var lookupJob:Job?=null
     private var lookupRevision=0
     private lateinit var name:EditText;private lateinit var amount:EditText;private lateinit var expiry:EditText
@@ -106,6 +107,16 @@ class AddIngredientActivity:AppCompatActivity() {
         content=Ui.box(this,0)
         name=Ui.field(this,getString(R.string.receipt_name),draft.text);content.addView(name)
         matched=Ui.text(this,getString(if(draft.ingredientId!=null)R.string.inventory_match_current else R.string.inventory_unresolved),13f).apply{visibility=if(draft.text.isBlank())View.GONE else View.VISIBLE};content.addView(matched)
+        content.addView(Ui.text(this,getString(R.string.preference_from_ingredient),12f).apply{setTextColor(Ui.muted);setPadding(0,dp(6),0,0)})
+        val prefRow=Ui.row(this)
+        fun prefButton(label:Int,kind:String){
+            prefRow.addView(Ui.button(this,getString(label),false){savePreference(kind)}.apply{
+                textSize=12f;minHeight=dp(36);minimumHeight=dp(36);insetTop=0;insetBottom=0;setPadding(dp(10),0,dp(10),0)
+            },LinearLayout.LayoutParams(0,-2,1f).apply{if(kind=="AVOID")marginStart=dp(6)})
+        }
+        prefButton(R.string.preference_add_like_ingredient,"LIKE")
+        prefButton(R.string.preference_add_avoid_ingredient,"AVOID")
+        content.addView(prefRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
         amount=Ui.field(this,getString(R.string.receipt_quantity),draft.amount);content.addView(amount)
         val storageValues=listOf("","常温","冷藏","冷冻")
         content.addView(Ui.select(this,listOf(R.string.receipt_unspecified,R.string.receipt_room,R.string.receipt_cold,R.string.receipt_frozen).map{getString(it)},storageValues.indexOf(draft.storage).coerceAtLeast(0)){index->
@@ -184,6 +195,16 @@ class AddIngredientActivity:AppCompatActivity() {
         catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}finally{if(uri.scheme=="file"&&uri.path?.let{File(it).parentFile==cacheDir}==true)File(uri.path!!).delete();setBusy(false)}}}
     private fun selectCategory(){lifecycleScope.launch{try{val choices=Ui.data(ApiClient.getAccountService(account).getAllCategories());AlertDialog.Builder(this@AddIngredientActivity).setTitle(R.string.ui_e19581a0b5).setItems((listOf(getString(R.string.inventory_keep_name))+choices.map{"${it.icon.orEmpty()} ${it.name}"}).toTypedArray()){_,i->draft.categoryId=choices.getOrNull(i-1)?.id;persist()}.show()}catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
     private fun selectOwner(){lifecycleScope.launch{try{val chosen=Ui.data(ApiClient.getAccountService(account).getKitchens()).first{it.id==this@AddIngredientActivity.kitchen};val members=Ui.data(ApiClient.getAccountService(account).getGroupDetail(requireNotNull(chosen.groupId))).members.orEmpty();AlertDialog.Builder(this@AddIngredientActivity).setTitle(R.string.ui_6cec1849f4).setItems((listOf(getString(R.string.ui_e0d982c2fd))+members.map{it.user?.username?:it.userId.toString()}).toTypedArray()){_,i->draft.ownerId=members.getOrNull(i-1)?.userId;persist()}.show()}catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
+    private fun savePreference(kind:String){
+        if(prefBusy||!active())return
+        val name=draft.text.trim()
+        if(name.isBlank()){Toast.makeText(this,R.string.preference_ingredient_required,Toast.LENGTH_SHORT).show();return}
+        prefBusy=true
+        lifecycleScope.launch{try{
+            Ui.data(ApiClient.getAccountService(account).savePreference(PreferenceRequest(kind=kind,ingredientId=draft.ingredientId,ingredientName=name)))
+            Toast.makeText(this@AddIngredientActivity,getString(if(kind=="LIKE")R.string.preference_added_like else R.string.preference_added_avoid),Toast.LENGTH_SHORT).show()
+        }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}finally{prefBusy=false}}
+    }
     private fun save(){if(busy||!active())return
         if(draft.pending==null&&(draft.text.isBlank()||draft.expiry.isNotBlank()&&runCatching{LocalDate.parse(draft.expiry)}.isFailure)){expiry.error=getString(R.string.inventory_date_optional);return}
         lookupJob?.cancel();lookupRevision++;setBusy(true)

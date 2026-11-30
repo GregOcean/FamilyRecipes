@@ -326,6 +326,26 @@ data class MealArrangement(val id:Long?=null,@SerializedName("owner_id") val own
  @SerializedName("source_id") val sourceId:Long?=null,val revision:Int?=null)
 
 data class PublicMealShare(val token:String,val path:String)
+data class PublicStapleShare(val token:String,val path:String)
+
+/** 个人口味偏好；ingredientName 为空时是纯文字备注。 */
+data class UserPreference(
+    val id:Long?=null,
+    val kind:String="LIKE",
+    @SerializedName("ingredient_id") val ingredientId:Long?=null,
+    @SerializedName("ingredient_name") val ingredientName:String="",
+    val note:String="",
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    @SerializedName("recipe_name") val recipeName:String="",
+    @SerializedName("created_at") val createdAt:String?=null
+)
+data class PreferenceRequest(
+    val kind:String,
+    @SerializedName("ingredient_id") val ingredientId:Long?=null,
+    @SerializedName("ingredient_name") val ingredientName:String="",
+    val note:String="",
+    @SerializedName("recipe_id") val recipeId:Long?=null
+)
 data class CookingRecord(val id:Long?=null,@SerializedName("cooked_at") val cookedAt:String,val notes:String,val images:String="[]")
 
 
