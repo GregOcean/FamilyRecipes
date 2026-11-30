@@ -27,7 +27,31 @@ public class PreferenceService {
 
   public record SharedUser(Long id, String username, String avatar) {}
 
-  public record SharedProfile(SharedUser user, List<Preference> preferences, List<String> sharedGroups) {}
+  public record SharedGroup(Long id, String name) {}
+
+  public record SharedTag(
+      Long id,
+      Long groupId,
+      String groupName,
+      Long targetUserId,
+      Long authorId,
+      String authorName,
+      String text,
+      LocalDateTime createdAt,
+      boolean canDelete) {}
+
+  public record SharedRecipe(Long id, String name, String coverImage, String reaction) {}
+
+  public record SharedReactions(List<SharedRecipe> favorites, List<SharedRecipe> disliked) {}
+
+  public record SharedProfile(
+      SharedUser user,
+      List<Preference> preferences,
+      List<SharedGroup> sharedGroups,
+      SharedReactions reactions,
+      List<SharedTag> tags) {}
+
+  public record ProfileExtras(SharedReactions reactions, List<SharedTag> tags) {}
 
   public record SharedPreference(
       Long id,
@@ -98,7 +122,68 @@ public class PreferenceService {
         visible.add(preference);
       }
     }
-    return new SharedProfile(users.get(0), visible, groupNames(groups));
+    return new SharedProfile(
+        users.get(0),
+        visible,
+        groupSummaries(groups),
+        reactions(targetUserId, viewerId),
+        tagsFor(targetUserId, groups, viewerId));
+  }
+
+  /** 自有主页的额外内容：收藏/踩过的菜，以及别人给自己贴的标签。 */
+  public ProfileExtras profileExtras(Long userId) {
+    requireUser(userId);
+    return new ProfileExtras(reactions(userId, userId), tagsFor(userId, viewerGroups(userId), userId));
+  }
+
+  public SharedTag addTag(Long targetUserId, Long groupId, String value, Long authorId) {
+    requireUser(authorId);
+    if (targetUserId == null || groupId == null) throw new ApiException(400, "标签信息不完整");
+    if (targetUserId.equals(authorId)) throw new ApiException(400, "不能给自己贴标签");
+    String text = tagText(value);
+    int authorMember =
+        db.queryForObject(
+            "SELECT COUNT(*) FROM group_member WHERE group_id=? AND user_id=?",
+            Integer.class,
+            groupId,
+            authorId);
+    int targetMember =
+        db.queryForObject(
+            "SELECT COUNT(*) FROM group_member WHERE group_id=? AND user_id=?",
+            Integer.class,
+            groupId,
+            targetUserId);
+    if (authorMember == 0 || targetMember == 0) throw new ApiException(404, "只有共同群成员可以贴标签");
+    var existing =
+        db.queryForList(
+            "SELECT id FROM user_tag WHERE group_id=? AND target_user_id=? AND author_id=? AND text=? LIMIT 1",
+            Long.class,
+            groupId,
+            targetUserId,
+            authorId,
+            text);
+    if (!existing.isEmpty()) return tag(existing.get(0), authorId);
+    db.update(
+        "INSERT INTO user_tag(group_id,target_user_id,author_id,text) VALUES(?,?,?,?)",
+        groupId,
+        targetUserId,
+        authorId,
+        text);
+    return tag(db.queryForObject("SELECT LAST_INSERT_ID()", Long.class), authorId);
+  }
+
+  @Transactional
+  public void deleteTag(Long id, Long userId) {
+    requireUser(userId);
+    var rows =
+        db.queryForList(
+            "SELECT author_id,target_user_id FROM user_tag WHERE id=?", id);
+    if (rows.isEmpty()) throw new ApiException(404, "标签不存在");
+    Number author = (Number) rows.get(0).get("author_id");
+    Number target = (Number) rows.get(0).get("target_user_id");
+    if (author.longValue() != userId && target.longValue() != userId)
+      throw new ApiException(404, "标签不存在");
+    db.update("DELETE FROM user_tag WHERE id=?", id);
   }
 
   /** 菜谱详情底部：只返回查看者与菜谱所属群共同群里的成员偏好。 */
@@ -178,13 +263,78 @@ public class PreferenceService {
     return ids;
   }
 
-  private List<String> groupNames(Set<Long> groups) {
+  private List<SharedGroup> groupSummaries(Set<Long> groups) {
     if (groups.isEmpty()) return List.of();
     String placeholders = String.join(",", java.util.Collections.nCopies(groups.size(), "?"));
-    return db.queryForList(
-        "SELECT name FROM group_chat WHERE id IN (" + placeholders + ") ORDER BY name",
-        String.class,
+    return db.query(
+        "SELECT id,name FROM group_chat WHERE id IN (" + placeholders + ") ORDER BY name",
+        (r, n) -> new SharedGroup(r.getLong("id"), r.getString("name")),
         groups.toArray());
+  }
+
+  private SharedReactions reactions(Long targetUserId, Long viewerId) {
+    List<SharedRecipe> favorites =
+        recipes.findFavoritesVisibleTo(targetUserId, viewerId).stream()
+            .map(r -> new SharedRecipe(r.getId(), r.getName(), r.getCoverImage(), "FAVORITE"))
+            .toList();
+    List<SharedRecipe> disliked =
+        recipes.findDislikesVisibleTo(targetUserId, viewerId).stream()
+            .map(r -> new SharedRecipe(r.getId(), r.getName(), r.getCoverImage(), "DISLIKE"))
+            .toList();
+    return new SharedReactions(favorites, disliked);
+  }
+
+  private List<SharedTag> tagsFor(Long targetUserId, Set<Long> groups, Long viewerId) {
+    if (groups.isEmpty()) return List.of();
+    String placeholders = String.join(",", java.util.Collections.nCopies(groups.size(), "?"));
+    List<Object> args = new ArrayList<>(groups);
+    args.add(targetUserId);
+    return db.query(
+        "SELECT t.id,t.group_id,g.name AS group_name,t.target_user_id,t.author_id,u.username AS author_name,"
+            + "t.text,t.created_at FROM user_tag t JOIN group_chat g ON g.id=t.group_id "
+            + "JOIN user u ON u.id=t.author_id WHERE t.group_id IN (" + placeholders + ") "
+            + "AND t.target_user_id=? ORDER BY t.created_at DESC,t.id DESC",
+        (r, n) -> new SharedTag(
+            r.getLong("id"),
+            r.getLong("group_id"),
+            r.getString("group_name"),
+            r.getLong("target_user_id"),
+            r.getLong("author_id"),
+            r.getString("author_name"),
+            r.getString("text"),
+            r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime(),
+            r.getLong("author_id") == viewerId || r.getLong("target_user_id") == viewerId),
+        args.toArray());
+  }
+
+  private SharedTag tag(Long id, Long viewerId) {
+    return db.query(
+        "SELECT t.id,t.group_id,g.name AS group_name,t.target_user_id,t.author_id,u.username AS author_name,"
+            + "t.text,t.created_at FROM user_tag t JOIN group_chat g ON g.id=t.group_id "
+            + "JOIN user u ON u.id=t.author_id WHERE t.id=?",
+        (r, n) -> new SharedTag(
+            r.getLong("id"),
+            r.getLong("group_id"),
+            r.getString("group_name"),
+            r.getLong("target_user_id"),
+            r.getLong("author_id"),
+            r.getString("author_name"),
+            r.getString("text"),
+            r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime(),
+            r.getLong("author_id") == viewerId || r.getLong("target_user_id") == viewerId),
+        id).stream().findFirst().orElseThrow(() -> new ApiException(404, "标签不存在"));
+  }
+
+  private String tagText(String value) {
+    String text = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+    if (text.isEmpty()) throw new ApiException(400, "标签不能为空");
+    if (text.codePointCount(0, text.length()) > 40) throw new ApiException(400, "标签过长");
+    java.util.regex.Matcher matcher =
+        java.util.regex.Pattern.compile("(\\p{IsHan})|(\\p{L}\\p{N}+)").matcher(text);
+    int units = 0;
+    while (matcher.find()) if (++units > 10) throw new ApiException(400, "标签最多 10 个字或单词");
+    if (units == 0) throw new ApiException(400, "标签不能为空");
+    return text;
   }
 
   private boolean intersects(Set<Long> first, Set<Long> second) {

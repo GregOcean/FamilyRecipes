@@ -58,6 +58,15 @@ class PreferenceIntegrationTest {
     recipe = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
   }
 
+  private long dish(long creator, long group, String name) {
+    db.update(
+        "INSERT INTO recipe(name,description,creator_id,visibility,owner_group_id) VALUES(?,'',?,'group',?)",
+        name,
+        creator,
+        group);
+    return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+  }
+
   private PreferenceService.Request request(String kind) {
     var body = new PreferenceService.Request();
     body.kind = kind;
@@ -145,5 +154,40 @@ class PreferenceIntegrationTest {
 
     db.update("UPDATE recipe SET visibility='public' WHERE id=?", recipe);
     assertTrue(preferences.forRecipe(recipe, outsider).isEmpty());
+  }
+
+  @Test
+  void sharesRecipeReactionsAndTagsOnlyInsideTheSameGroup() {
+    long otherDish = dish(owner, otherGroup, "另一道菜");
+    db.update("INSERT INTO user_favorite(user_id,recipe_id) VALUES(?,?)", owner, recipe);
+    db.update("INSERT INTO user_dislike(user_id,recipe_id) VALUES(?,?)", owner, otherDish);
+
+    var familyView = preferences.sharedProfile(owner, family);
+    assertEquals(1, familyView.reactions().favorites().size());
+    assertEquals(recipe, familyView.reactions().favorites().get(0).id());
+    assertTrue(familyView.reactions().disliked().isEmpty());
+
+    var outsiderView = preferences.sharedProfile(owner, outsider);
+    assertTrue(outsiderView.reactions().favorites().isEmpty());
+    assertEquals(1, outsiderView.reactions().disliked().size());
+    assertEquals(otherDish, outsiderView.reactions().disliked().get(0).id());
+
+    var own = preferences.profileExtras(owner);
+    assertEquals(1, own.reactions().favorites().size());
+    assertEquals(1, own.reactions().disliked().size());
+
+    var tag = preferences.addTag(owner, homeGroup, "很会照顾人", family);
+    assertEquals("很会照顾人", tag.text());
+    assertEquals(1, preferences.sharedProfile(owner, family).tags().size());
+    assertEquals(1, preferences.profileExtras(owner).tags().size());
+    var duplicate = preferences.addTag(owner, homeGroup, "很会照顾人", family);
+    assertEquals(tag.id(), duplicate.id());
+    assertThrows(ApiException.class, () -> preferences.addTag(owner, homeGroup, "一二三四五六七八九十甲", family));
+    assertThrows(ApiException.class, () -> preferences.addTag(outsider, homeGroup, "不是一家人", family));
+
+    var outsiderTags = preferences.sharedProfile(owner, outsider).tags();
+    assertTrue(outsiderTags.stream().noneMatch(t -> t.id().equals(tag.id())));
+    preferences.deleteTag(tag.id(), owner);
+    assertTrue(preferences.sharedProfile(owner, family).tags().isEmpty());
   }
 }

@@ -64,6 +64,9 @@ interface ApiService {
     @POST("/api/meals/{id}/public-share") suspend fun publicShareMeal(@Path("id") id:Long):Response<ApiResponse<PublicMealShare>>
     @GET("/api/preferences") suspend fun preferences():Response<ApiResponse<List<UserPreference>>>
     @GET("/api/preferences/shared/{userId}") suspend fun sharedPreferences(@Path("userId") userId:Long):Response<ApiResponse<SharedPreferenceProfile>>
+    @GET("/api/preferences/extras") suspend fun profileExtras():Response<ApiResponse<ProfileExtras>>
+    @POST("/api/preferences/tags") suspend fun addUserTag(@Body body:TagRequest):Response<ApiResponse<SharedTag>>
+    @DELETE("/api/preferences/tags/{id}") suspend fun deleteUserTag(@Path("id") id:Long):Response<ApiResponse<Unit>>
     @GET("/api/preferences/recipe/{recipeId}") suspend fun recipePreferences(@Path("recipeId") recipeId:Long):Response<ApiResponse<List<SharedRecipePreference>>>
     @POST("/api/preferences") suspend fun savePreference(@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>
     @PUT("/api/preferences/{id}") suspend fun updatePreference(@Path("id") id:Long,@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>

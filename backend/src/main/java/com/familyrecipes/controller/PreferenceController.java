@@ -30,6 +30,29 @@ public class PreferenceController {
     return Result.success(service.forRecipe(recipeId, user(request)));
   }
 
+  @GetMapping("/extras")
+  public Result<?> extras(HttpServletRequest request) {
+    return Result.success(service.profileExtras(user(request)));
+  }
+
+  public static class TagRequest {
+    public Long groupId;
+    public Long targetUserId;
+    public String text;
+  }
+
+  @PostMapping("/tags")
+  public Result<?> addTag(@RequestBody TagRequest body, HttpServletRequest request) {
+    return Result.success(
+        service.addTag(body.targetUserId, body.groupId, body.text, user(request)));
+  }
+
+  @DeleteMapping("/tags/{id}")
+  public Result<?> deleteTag(@PathVariable Long id, HttpServletRequest request) {
+    service.deleteTag(id, user(request));
+    return Result.success();
+  }
+
   @PostMapping
   public Result<?> create(
       @RequestBody PreferenceService.Request body, HttpServletRequest request) {

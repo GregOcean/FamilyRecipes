@@ -149,4 +149,21 @@ Family Recipes: open to see the brand, notes and photos
     <string name="recipe_family_preferences_title">Family taste notes</string>
     <string name="recipe_family_preferences_subtitle">Visible only to members of this recipe’s family groups</string>
     <string name="recipe_preference_you">You</string>
+    <string name="profile_reactions_favorites">Saved recipes</string>
+    <string name="profile_reactions_disliked">Disliked recipes</string>
+    <string name="profile_reactions_empty_favorites">No saved recipes yet</string>
+    <string name="profile_reactions_empty_disliked">No disliked recipes yet</string>
+    <string name="profile_tags_title">Family tags</string>
+    <string name="profile_tags_subtitle">Visible only to shared group members</string>
+    <string name="profile_tags_empty">No tags yet. Add the first one.</string>
+    <string name="profile_tags_received">Tags from family</string>
+    <string name="profile_tag_add">Add a tag</string>
+    <string name="profile_tag_dialog_title">Tag %1$s</string>
+    <string name="profile_tag_hint">Up to 10 characters or words</string>
+    <string name="profile_tag_group">Which group?</string>
+    <string name="profile_tag_save">Stick it</string>
+    <string name="profile_tag_too_long">Each tag can have up to 10 characters or words</string>
+    <string name="profile_tag_empty">Write a short description first</string>
+    <string name="profile_tag_added">Tag added</string>
+    <string name="profile_tag_by">%1$s · %2$s</string>
 </resources>

@@ -29,6 +29,7 @@ class PreferencesActivity : AppCompatActivity() {
     private val api get() = ApiClient.getAccountService(account)
     private lateinit var content: LinearLayout
     private var rows: List<UserPreference> = emptyList()
+    private var extras: ProfileExtras? = null
     private var busy = false
     private var recipeTarget: ((Long, String) -> Unit)? = null
 
@@ -90,6 +91,13 @@ class PreferencesActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 rows = Ui.data(api.preferences())
+                extras = try {
+                    Ui.data(api.profileExtras())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
                 render()
             } catch (e: CancellationException) {
                 throw e
@@ -106,6 +114,10 @@ class PreferencesActivity : AppCompatActivity() {
         content.removeAllViews()
         section("LIKE", rows.filter { it.kind == "LIKE" }, R.drawable.ic_favorite_border, Ui.green)
         section("AVOID", rows.filter { it.kind == "AVOID" }, R.drawable.ic_thumb_down_outline, Ui.warm)
+        extras?.let { extra ->
+            ProfileRecipes.render(this, content, extra.reactions)
+            tagsSection(extra.tags)
+        }
         content.addView(View(this), LinearLayout.LayoutParams(-1, dp(4)))
     }
 
@@ -161,6 +173,26 @@ class PreferencesActivity : AppCompatActivity() {
             }
         }
         content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+    }
+
+    private fun tagsSection(tags: List<SharedTag>) {
+        val card = Ui.card(this)
+        card.addView(Ui.text(this, getString(R.string.profile_tags_received), 18f, true))
+        card.addView(Ui.text(this, getString(R.string.profile_tags_subtitle), 12f).apply {
+            setTextColor(Ui.muted)
+            setPadding(dp(1), dp(2), 0, dp(6))
+        })
+        val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (tags.isEmpty()) {
+            host.addView(Ui.text(this, getString(R.string.profile_tags_empty), 13f).apply {
+                setTextColor(Ui.muted)
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+            })
+        } else {
+            ProfileTags.attach(host, tags)
+        }
+        card.addView(host)
+        content.addView(card)
     }
 
     private fun entry(preference: UserPreference): LinearLayout {

@@ -17,6 +17,16 @@ public interface RecipeMapper {
     @Select("SELECT COUNT(*) > 0 FROM recipe r WHERE r.id = #{id} AND " + VISIBLE)
     boolean isVisible(@Param("id") Long id, @Param("viewerId") Long viewerId);
 
+    @Select("SELECT r.* FROM user_favorite f JOIN recipe r ON r.id=f.recipe_id "
+        + "WHERE f.user_id=#{userId} AND " + VISIBLE
+        + " ORDER BY f.created_at DESC,f.id DESC LIMIT 50")
+    List<Recipe> findFavoritesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
+
+    @Select("SELECT r.* FROM user_dislike d JOIN recipe r ON r.id=d.recipe_id "
+        + "WHERE d.user_id=#{userId} AND " + VISIBLE
+        + " ORDER BY d.created_at DESC,d.id DESC LIMIT 50")
+    List<Recipe> findDislikesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
+
     @Select("SELECT * FROM recipe WHERE id = #{id} FOR UPDATE")
     Recipe lockById(Long id);
 

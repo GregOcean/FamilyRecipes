@@ -347,10 +347,43 @@ data class PreferenceRequest(
     @SerializedName("recipe_id") val recipeId:Long?=null
 )
 data class SharedPreferenceUser(val id:Long,val username:String,val avatar:String?=null)
+data class SharedGroup(val id:Long, val name:String)
 data class SharedPreferenceProfile(
     val user:SharedPreferenceUser,
     val preferences:List<UserPreference> = emptyList(),
-    @SerializedName("shared_groups") val sharedGroups:List<String> = emptyList()
+    @SerializedName("shared_groups") val sharedGroups:List<SharedGroup> = emptyList(),
+    val reactions:SharedReactions = SharedReactions(),
+    val tags:List<SharedTag> = emptyList()
+)
+data class SharedTag(
+    val id:Long,
+    @SerializedName("group_id") val groupId:Long,
+    @SerializedName("group_name") val groupName:String="",
+    @SerializedName("target_user_id") val targetUserId:Long,
+    @SerializedName("author_id") val authorId:Long,
+    @SerializedName("author_name") val authorName:String="",
+    val text:String,
+    @SerializedName("created_at") val createdAt:String?=null,
+    @SerializedName("can_delete") val canDelete:Boolean=false
+)
+data class SharedReactionRecipe(
+    val id:Long,
+    val name:String="",
+    @SerializedName("cover_image") val coverImage:String?=null,
+    val reaction:String="FAVORITE"
+)
+data class SharedReactions(
+    val favorites:List<SharedReactionRecipe> = emptyList(),
+    val disliked:List<SharedReactionRecipe> = emptyList()
+)
+data class ProfileExtras(
+    val reactions:SharedReactions = SharedReactions(),
+    val tags:List<SharedTag> = emptyList()
+)
+data class TagRequest(
+    @SerializedName("group_id") val groupId:Long,
+    @SerializedName("target_user_id") val targetUserId:Long,
+    val text:String
 )
 data class SharedRecipePreference(
     val id:Long,

@@ -149,4 +149,21 @@
     <string name="recipe_family_preferences_title">家人的口味备注</string>
     <string name="recipe_family_preferences_subtitle">仅本菜谱相关家庭的成员可见</string>
     <string name="recipe_preference_you">你</string>
+    <string name="profile_reactions_favorites">收藏的菜谱</string>
+    <string name="profile_reactions_disliked">踩过的菜谱</string>
+    <string name="profile_reactions_empty_favorites">还没有收藏菜谱</string>
+    <string name="profile_reactions_empty_disliked">还没有踩过的菜谱</string>
+    <string name="profile_tags_title">家人的标签</string>
+    <string name="profile_tags_subtitle">只有共同群成员能看到</string>
+    <string name="profile_tags_empty">还没有标签，来贴一张吧</string>
+    <string name="profile_tags_received">别人给你的标签</string>
+    <string name="profile_tag_add">贴个标签</string>
+    <string name="profile_tag_dialog_title">给 %1$s 贴标签</string>
+    <string name="profile_tag_hint">最多 10 个字或单词</string>
+    <string name="profile_tag_group">贴到哪个群</string>
+    <string name="profile_tag_save">贴上</string>
+    <string name="profile_tag_too_long">每个标签最多 10 个字或单词</string>
+    <string name="profile_tag_empty">写点描述再贴吧</string>
+    <string name="profile_tag_added">标签已贴上</string>
+    <string name="profile_tag_by">%1$s · %2$s</string>
 </resources>
