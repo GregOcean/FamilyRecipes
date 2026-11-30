@@ -1,6 +1,6 @@
 # 暖纸质手绘厨房 UI
 
-分支 `feature/warm-paper-ui`，从 `main` 的 `4593f72 release: 1.0.38` 创建。本轮只改 Android 视觉层，后端、数据与 1.0.38 发布产物未动，版本号仍为 `1.0.38 (39)`。
+分支 `feature/warm-paper-ui`，从 `main` 的 `4593f72 release: 1.0.38` 创建，已合并回 `main`。本轮只改 Android 视觉层，后端、数据未动；发布版本升为 `1.0.39 (40)`，1.0.38 发布产物保持在原目录。
 
 目标是把默认 Material 白底蓝主色，整体换到参考图的暖米纸、陶土橘、深棕细描边、圆角卡片和手绘线框风格。参考图保留在 [reference](reference/)。
 
