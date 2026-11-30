@@ -378,7 +378,8 @@ data class SharedReactions(
 )
 data class ProfileExtras(
     val reactions:SharedReactions = SharedReactions(),
-    val tags:List<SharedTag> = emptyList()
+    val tags:List<SharedTag> = emptyList(),
+    val groups:List<SharedGroup> = emptyList()
 )
 data class TagRequest(
     @SerializedName("group_id") val groupId:Long,

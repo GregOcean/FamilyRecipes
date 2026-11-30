@@ -1,20 +1,15 @@
 package com.familyrecipes.android.ui.profile
 
 import android.os.Bundle
-import android.text.InputFilter
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.familyrecipes.android.R
 import com.familyrecipes.android.data.local.LocalStore
 import com.familyrecipes.android.data.local.PreferenceManager
-import com.familyrecipes.android.data.model.SharedGroup
 import com.familyrecipes.android.data.model.SharedPreferenceProfile
-import com.familyrecipes.android.data.model.TagRequest
 import com.familyrecipes.android.data.model.UserPreference
 import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.ui.design.Ui
@@ -130,7 +125,14 @@ class UserProfileActivity : AppCompatActivity() {
         val card = Ui.card(this)
         val head = Ui.row(this)
         head.addView(Ui.text(this, getString(R.string.profile_tags_title), 18f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(smallButton(getString(R.string.profile_tag_add)) { showTagDialog(profile) })
+        val name = profile.user.username.ifBlank { fallbackName }
+        head.addView(smallButton(getString(R.string.profile_tag_add)) {
+            TagDialog.show(
+                this,
+                userId,
+                getString(R.string.profile_tag_dialog_title, name),
+                profile.sharedGroups) { load() }
+        })
         card.addView(head)
         card.addView(Ui.text(this, getString(R.string.profile_tags_subtitle), 12f).apply {
             setTextColor(Ui.muted)
@@ -158,66 +160,6 @@ class UserProfileActivity : AppCompatActivity() {
             insetBottom = 0
             setPadding(dp(8), 0, dp(8), 0)
         }
-
-    private fun showTagDialog(profile: SharedPreferenceProfile) {
-        val groups = profile.sharedGroups
-        if (groups.isEmpty()) return
-        var selected: SharedGroup = groups.first()
-        val box = Ui.box(this, 0).apply {
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setPadding(dp(20), dp(4), dp(20), 0)
-        }
-        if (groups.size > 1) {
-            box.addView(Ui.text(this, getString(R.string.profile_tag_group), 13f).apply {
-                setTextColor(Ui.muted)
-                setPadding(0, 0, 0, dp(4))
-            })
-            box.addView(Ui.select(this, groups.map { it.name }) { selected = groups[it] })
-        }
-        val input = Ui.field(this, getString(R.string.profile_tag_hint)).apply {
-            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(40))
-            setSingleLine(true)
-        }
-        box.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.profile_tag_dialog_title, profile.user.username.ifBlank { fallbackName }))
-            .setView(box)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(getString(R.string.profile_tag_save), null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val text = input.text.toString().trim()
-                if (text.isEmpty()) {
-                    input.error = getString(R.string.profile_tag_empty)
-                    return@setOnClickListener
-                }
-                if (tagUnits(text) > 10) {
-                    input.error = getString(R.string.profile_tag_too_long)
-                    return@setOnClickListener
-                }
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                lifecycleScope.launch {
-                    try {
-                        Ui.data(api.addUserTag(TagRequest(selected.id, userId, text)))
-                        Toast.makeText(this@UserProfileActivity, getString(R.string.profile_tag_added), Toast.LENGTH_SHORT).show()
-                        dialog.dismiss()
-                        load()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Ui.toast(this@UserProfileActivity, e)
-                    } finally {
-                        if (dialog.isShowing) dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                    }
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun tagUnits(value: String): Int =
-        Regex("(\\p{IsHan})|(\\p{L}\\p{N}+)").findAll(value).count()
 
     private fun section(title: String, preferences: List<UserPreference>, emptyText: String) {
         val card = Ui.card(this)

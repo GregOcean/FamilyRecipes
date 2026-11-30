@@ -51,7 +51,7 @@ public class PreferenceService {
       SharedReactions reactions,
       List<SharedTag> tags) {}
 
-  public record ProfileExtras(SharedReactions reactions, List<SharedTag> tags) {}
+  public record ProfileExtras(SharedReactions reactions, List<SharedTag> tags, List<SharedGroup> groups) {}
 
   public record SharedPreference(
       Long id,
@@ -133,13 +133,14 @@ public class PreferenceService {
   /** 自有主页的额外内容：收藏/踩过的菜，以及别人给自己贴的标签。 */
   public ProfileExtras profileExtras(Long userId) {
     requireUser(userId);
-    return new ProfileExtras(reactions(userId, userId), tagsFor(userId, viewerGroups(userId), userId));
+    Set<Long> groups = viewerGroups(userId);
+    return new ProfileExtras(
+        reactions(userId, userId), tagsFor(userId, groups, userId), groupSummaries(groups));
   }
 
   public SharedTag addTag(Long targetUserId, Long groupId, String value, Long authorId) {
     requireUser(authorId);
     if (targetUserId == null || groupId == null) throw new ApiException(400, "标签信息不完整");
-    if (targetUserId.equals(authorId)) throw new ApiException(400, "不能给自己贴标签");
     String text = tagText(value);
     int authorMember =
         db.queryForObject(

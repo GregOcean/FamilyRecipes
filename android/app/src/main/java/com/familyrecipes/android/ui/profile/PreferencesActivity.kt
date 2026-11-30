@@ -116,7 +116,7 @@ class PreferencesActivity : AppCompatActivity() {
         section("AVOID", rows.filter { it.kind == "AVOID" }, R.drawable.ic_thumb_down_outline, Ui.warm)
         extras?.let { extra ->
             ProfileRecipes.render(this, content, extra.reactions)
-            tagsSection(extra.tags)
+            tagsSection(extra.tags, extra.groups)
         }
         content.addView(View(this), LinearLayout.LayoutParams(-1, dp(4)))
     }
@@ -168,16 +168,27 @@ class PreferencesActivity : AppCompatActivity() {
                     View(this).apply {
                         setBackgroundColor(Ui.outlineSoft)
                     },
-                    LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(2) })
+                    LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(16); bottomMargin = dp(2) })
                 card.addView(entry(preference))
             }
         }
         content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
-    private fun tagsSection(tags: List<SharedTag>) {
+    private fun tagsSection(tags: List<SharedTag>, groups: List<SharedGroup>) {
         val card = Ui.card(this)
-        card.addView(Ui.text(this, getString(R.string.profile_tags_received), 18f, true))
+        val head = Ui.row(this)
+        head.addView(Ui.text(this, getString(R.string.profile_tags_received), 18f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (groups.isNotEmpty()) {
+            head.addView(smallButton(getString(R.string.profile_tag_add)) {
+                TagDialog.show(
+                    this,
+                    PreferenceManager.userId,
+                    getString(R.string.profile_tag_self_title),
+                    groups) { load() }
+            })
+        }
+        card.addView(head)
         card.addView(Ui.text(this, getString(R.string.profile_tags_subtitle), 12f).apply {
             setTextColor(Ui.muted)
             setPadding(dp(1), dp(2), 0, dp(6))
@@ -332,33 +343,8 @@ class PreferencesActivity : AppCompatActivity() {
 
         var recipeId: Long? = existing?.recipeId
         var recipeName: String = existing?.recipeName.orEmpty()
-        val recipeButton = smallButton(
-            if (recipeName.isBlank()) getString(R.string.preference_link_recipe)
-            else getString(R.string.preference_related, recipeName)) { }
-        val syncRecipeLabel = {
-            recipeButton.text = if (recipeName.isBlank()) getString(R.string.preference_link_recipe)
-            else getString(R.string.preference_related, recipeName)
-        }
-        recipeButton.setOnClickListener {
-            recipeTarget = { id, name ->
-                recipeId = id
-                recipeName = name
-                syncRecipeLabel()
-            }
-            recipePicker.launch(
-                Intent(this, RecipePickerActivity::class.java)
-                    .putExtra("pick_one", true))
-        }
-        val recipeRow = Ui.row(this)
-        recipeRow.addView(recipeButton, LinearLayout.LayoutParams(0, -2, 1f))
-        recipeRow.addView(
-            smallButton(getString(R.string.preference_clear_recipe)) {
-                recipeId = null
-                recipeName = ""
-                syncRecipeLabel()
-            },
-            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-        box.addView(recipeRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        fun recipeLabel() = if (recipeName.isBlank()) getString(R.string.preference_link_recipe_short)
+        else getString(R.string.preference_related, recipeName)
 
         val kindLabel = getString(if (kind == "LIKE") R.string.preference_like else R.string.preference_avoid)
         val title = if (existing != null) getString(R.string.preference_edit)
@@ -366,10 +352,22 @@ class PreferencesActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle(title)
             .setView(box)
+            .setNeutralButton(recipeLabel(), null)
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.menu_save, null)
+            .setPositiveButton(R.string.preference_save, null)
             .create()
         dialog.setOnShowListener {
+            val link = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+            link.setOnClickListener {
+                recipeTarget = { id, name ->
+                    recipeId = id
+                    recipeName = name
+                    link.text = recipeLabel()
+                }
+                recipePicker.launch(
+                    Intent(this, RecipePickerActivity::class.java)
+                        .putExtra("pick_one", true))
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val noteText = note.text.toString().trim()
                 if (ingredientName.isBlank() && noteText.isBlank()) {

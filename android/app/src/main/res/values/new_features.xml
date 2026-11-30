@@ -118,6 +118,7 @@
     <string name="preference_note_title">补充说明</string>
     <string name="preference_note_hint">例如：红烧肉要偏甜；香菜只接受少量</string>
     <string name="preference_link_recipe">关联菜谱（可选）</string>
+    <string name="preference_link_recipe_short">关联菜谱</string>
     <string name="preference_recipe">关联菜谱</string>
     <string name="preference_clear_recipe">不关联菜谱</string>
     <string name="preference_delete">删除</string>
@@ -156,8 +157,10 @@
     <string name="profile_tags_title">家人的标签</string>
     <string name="profile_tags_subtitle">只有共同群成员能看到</string>
     <string name="profile_tags_empty">还没有标签，来贴一张吧</string>
-    <string name="profile_tags_received">别人给你的标签</string>
+    <string name="profile_tags_received">我的标签</string>
     <string name="profile_tag_add">贴个标签</string>
+    <string name="profile_tag_self_title">给自己贴个标签</string>
+    <string name="preference_save">保存</string>
     <string name="profile_tag_dialog_title">给 %1$s 贴标签</string>
     <string name="profile_tag_hint">最多 10 个字或单词</string>
     <string name="profile_tag_group">贴到哪个群</string>

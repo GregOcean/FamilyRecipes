@@ -180,6 +180,11 @@ class PreferenceIntegrationTest {
     assertEquals("很会照顾人", tag.text());
     assertEquals(1, preferences.sharedProfile(owner, family).tags().size());
     assertEquals(1, preferences.profileExtras(owner).tags().size());
+    var selfTag = preferences.addTag(owner, homeGroup, "爱吃辣", owner);
+    assertEquals("爱吃辣", selfTag.text());
+    assertEquals(2, preferences.profileExtras(owner).tags().size());
+    assertEquals(2, preferences.sharedProfile(owner, family).tags().size());
+    assertEquals(2, preferences.profileExtras(owner).groups().size());
     var duplicate = preferences.addTag(owner, homeGroup, "很会照顾人", family);
     assertEquals(tag.id(), duplicate.id());
     assertThrows(ApiException.class, () -> preferences.addTag(owner, homeGroup, "一二三四五六七八九十甲", family));
@@ -188,6 +193,6 @@ class PreferenceIntegrationTest {
     var outsiderTags = preferences.sharedProfile(owner, outsider).tags();
     assertTrue(outsiderTags.stream().noneMatch(t -> t.id().equals(tag.id())));
     preferences.deleteTag(tag.id(), owner);
-    assertTrue(preferences.sharedProfile(owner, family).tags().isEmpty());
+    assertEquals(1, preferences.sharedProfile(owner, family).tags().size());
   }
 }

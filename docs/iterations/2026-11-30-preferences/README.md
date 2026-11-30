@@ -1,6 +1,6 @@
 # 我的偏好与分享页迭代（2026-11-30）
 
-本轮在暖纸质视觉体系上完成 8 项改动（含追加的偏好共享、菜品反应与家庭标签）：
+本轮在暖纸质视觉体系上完成 11 项改动（含追加的偏好共享、菜品反应、家庭标签与自贴标签）：
 
 1. 底部导航进一步收紧到 50dp 左右，圆形加号从 52dp 收到 42dp，图标 19dp、文字 10sp、图标与文字间距 1dp。
 2. 厨房常用品“分享到外部”改为生成 `https://familyrecipes.live/s/{token}` 免登录图文页，微信可直接打开，页面展示名称、品牌/厨房、说明和最多 6 张图。
@@ -10,6 +10,9 @@
 6. 偏好共享：默认对相关家庭群成员可见。点击群成员头像或群设置里的成员可进入对方的只读主页；菜谱详情底部展示共同群成员的偏好备注；无关家庭不可见。
 7. “我的偏好”增加收藏/踩过的菜谱区块；点击条目可打开菜谱详情。他人主页也展示同一份菜谱反应列表，只返回当前查看者可见的菜谱。
 8. 家庭标签：群成员可在他人主页给成员贴多个描述标签，每个最多 10 个字或单词；标签按群独立存储、仅共同群成员可见，以暖纸色便利贴样式换行展示。
+9. 自贴标签：本人也可在“我的偏好”里给自己贴标签，选择贴到自己的哪个家庭群；标签区标题改为“我的标签”。
+10. 喜欢/忌口卡片操作按钮与下方分割线间距由 8dp 拉开到 16dp，避免贴线。
+11. 偏好编辑弹窗底部改为“关联菜谱 / 取消 / 保存”三个按钮，保存文案不再误用“保存菜单”；不选关联菜谱直接保存即不关联。
 
 ## 验收截图
 
@@ -23,13 +26,16 @@
 - `preferences-reactions-tags.png`：我的偏好页底部的收藏/踩菜谱与收到的家庭标签便利贴。
 - `shared-profile-tags.png`：他人主页的家庭标签墙，含多个不同颜色的便利贴。
 - `shared-profile-tag-dialog.png`：给他人贴标签的弹窗，可选择贴到哪个共同群。
+- `preferences-self-tags.png`：我的偏好底部“我的标签”与“贴个标签”入口。
+- `preferences-self-tag-dialog.png`：给自己贴标签弹窗，可选择自己的家庭群。
+- `preferences-dialog-actions.png`：偏好编辑弹窗底部的“关联菜谱 / 取消 / 保存”。
 
 截图使用 debug 包与本地 mock API 验证界面；后端真实接口与公开分享页由后端集成测试覆盖。
 
 ## 验证
 
 - Android：`:app:compileDebugKotlin`、`:app:assembleDebug`、`:app:testDebugUnitTest` 通过。
-- 后端：`backend/scripts/test-foundation.sh` 全量 155 项测试通过，含新增偏好共享、菜品反应与标签群隔离用例。
+- 后端：`backend/scripts/test-foundation.sh` 全量 155 项测试通过，含偏好共享、菜品反应、标签群隔离与自贴标签用例。
 - 模拟器：`emulator-5554` 安装 debug 包，逐页截图；左右滑动切换已实测。
 
 ## 数据与接口
@@ -39,6 +45,6 @@
 - `kitchen_staple` 新增 `public_token`，迁移 `2026-11-30-staple-public-share.sql`。
 - 偏好接口：`GET/POST /api/preferences`，`PUT/DELETE /api/preferences/{id}`。
 - 偏好共享接口：`GET /api/preferences/shared/{userId}`（共同群成员可见，返回偏好、菜谱反应、标签）、`GET /api/preferences/recipe/{recipeId}`（菜谱相关群交集内的成员偏好）。
-- 自有额外内容：`GET /api/preferences/extras`（本人收藏/踩菜谱与收到的标签）。
-- 标签接口：`POST /api/preferences/tags`（群成员给他人贴标签）、`DELETE /api/preferences/tags/{id}`（作者或标签对象可删）。
+- 自有额外内容：`GET /api/preferences/extras`（本人收藏/踩菜谱、标签与可贴标签的群列表）。
+- 标签接口：`POST /api/preferences/tags`（群成员可给他人或自己贴标签）、`DELETE /api/preferences/tags/{id}`（作者或标签对象可删）。
 - 常用品公开接口：`POST /api/staples/{id}/public-share`，`GET /api/public/staples/{token}`，页面 `GET /s/{token}`。
