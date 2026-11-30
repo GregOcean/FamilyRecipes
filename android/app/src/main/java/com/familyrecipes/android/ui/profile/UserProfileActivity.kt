@@ -152,14 +152,7 @@ class UserProfileActivity : AppCompatActivity() {
     }
 
     private fun smallButton(label: String, action: () -> Unit) =
-        Ui.button(this, label) { action() }.apply {
-            textSize = 12f
-            minHeight = dp(34)
-            minimumHeight = dp(34)
-            insetTop = 0
-            insetBottom = 0
-            setPadding(dp(8), 0, dp(8), 0)
-        }
+        Ui.pillButton(this, label, action)
 
     private fun section(title: String, preferences: List<UserPreference>, emptyText: String) {
         val card = Ui.card(this)

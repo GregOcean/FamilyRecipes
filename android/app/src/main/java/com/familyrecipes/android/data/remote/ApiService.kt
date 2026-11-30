@@ -29,6 +29,9 @@ interface ApiService {
     @GET("/api/notifications/favorites") suspend fun favoriteNotifications(@Query("beforeId") beforeId:Long=Long.MAX_VALUE):Response<ApiResponse<FavoriteNotificationPage>>
     @POST("/api/notifications/favorites/read") suspend fun readFavoriteNotifications(@Body body:Map<String,Long>):Response<ApiResponse<Unit>>
 
+    @GET("/api/notifications/tags") suspend fun tagNotifications(@Query("beforeId") beforeId:Long=Long.MAX_VALUE):Response<ApiResponse<TagNotificationPage>>
+    @POST("/api/notifications/tags/read") suspend fun readTagNotifications(@Body body:Map<String,Long>):Response<ApiResponse<Unit>>
+
     @Multipart
     @POST("/api/receipts/recognize")
     suspend fun recognizeReceipt(@Query("kitchenId") kitchenId: Long, @Part image: okhttp3.MultipartBody.Part, @Query("mode") mode:String="receipt"): Response<ApiResponse<List<ReceiptItem>>>

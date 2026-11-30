@@ -180,8 +180,14 @@ class PreferenceIntegrationTest {
     assertEquals("很会照顾人", tag.text());
     assertEquals(1, preferences.sharedProfile(owner, family).tags().size());
     assertEquals(1, preferences.profileExtras(owner).tags().size());
+    assertEquals(1, db.queryForObject(
+        "SELECT COUNT(*) FROM user_tag_notification WHERE recipient_id=? AND tag_id=?",
+        Integer.class, owner, tag.id()));
     var selfTag = preferences.addTag(owner, homeGroup, "爱吃辣", owner);
     assertEquals("爱吃辣", selfTag.text());
+    assertEquals(0, db.queryForObject(
+        "SELECT COUNT(*) FROM user_tag_notification WHERE recipient_id=? AND tag_id=?",
+        Integer.class, owner, selfTag.id()));
     assertEquals(2, preferences.profileExtras(owner).tags().size());
     assertEquals(2, preferences.sharedProfile(owner, family).tags().size());
     assertEquals(2, preferences.profileExtras(owner).groups().size());
@@ -194,5 +200,8 @@ class PreferenceIntegrationTest {
     assertTrue(outsiderTags.stream().noneMatch(t -> t.id().equals(tag.id())));
     preferences.deleteTag(tag.id(), owner);
     assertEquals(1, preferences.sharedProfile(owner, family).tags().size());
+    assertEquals(0, db.queryForObject(
+        "SELECT COUNT(*) FROM user_tag_notification WHERE tag_id=?",
+        Integer.class, tag.id()));
   }
 }

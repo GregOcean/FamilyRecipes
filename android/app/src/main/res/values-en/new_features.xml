@@ -169,4 +169,8 @@ Family Recipes: open to see the brand, notes and photos
     <string name="profile_tag_empty">Write a short description first</string>
     <string name="profile_tag_added">Tag added</string>
     <string name="profile_tag_by">%1$s · %2$s</string>
+    <string name="tag_alerts">Family tag alerts</string>
+    <string name="tag_alert_count">%1$d new tags</string>
+    <string name="tag_alert_text">%1$s tagged you “%2$s” in %3$s</string>
+    <string name="tag_alert_empty">No one has tagged you yet</string>
 </resources>

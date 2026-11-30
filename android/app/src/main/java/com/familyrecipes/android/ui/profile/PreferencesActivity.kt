@@ -143,13 +143,17 @@ class PreferencesActivity : AppCompatActivity() {
                 setPadding(0, 0, 0, 0)
             })
         card.addView(head)
-        val actions = Ui.row(this)
+        val actions = Ui.row(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            setPadding(0, dp(8), 0, 0)
+        }
         actions.addView(
             smallButton(getString(R.string.preference_add_ingredient)) { addIngredient(kind) },
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4); topMargin = dp(8) })
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
         actions.addView(
             smallButton(getString(R.string.preference_add_note)) { editDialog(kind, null, "", null) },
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4); topMargin = dp(8) })
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
         card.addView(actions)
 
         if (items.isEmpty()) {
@@ -262,14 +266,7 @@ class PreferencesActivity : AppCompatActivity() {
     }
 
     private fun smallButton(label: String, action: () -> Unit) =
-        Ui.button(this, label) { action() }.apply {
-            textSize = 12f
-            minHeight = dp(34)
-            minimumHeight = dp(34)
-            insetTop = 0
-            insetBottom = 0
-            setPadding(dp(8), 0, dp(8), 0)
-        }
+        Ui.pillButton(this, label, action)
 
     private fun addIngredient(kind: String) {
         val input = Ui.field(this, getString(R.string.preference_search_hint)).apply {

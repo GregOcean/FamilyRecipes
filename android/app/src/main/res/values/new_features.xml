@@ -169,4 +169,8 @@
     <string name="profile_tag_empty">写点描述再贴吧</string>
     <string name="profile_tag_added">标签已贴上</string>
     <string name="profile_tag_by">%1$s · %2$s</string>
+    <string name="tag_alerts">家庭标签提醒</string>
+    <string name="tag_alert_count">%1$d 个新标签</string>
+    <string name="tag_alert_text">%1$s 在 %3$s 给你贴了「%2$s」</string>
+    <string name="tag_alert_empty">还没有人给你贴标签</string>
 </resources>

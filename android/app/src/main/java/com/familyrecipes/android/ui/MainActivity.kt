@@ -362,11 +362,13 @@ class MainActivity : AppCompatActivity() {
                         kotlinx.coroutines.flow.combine(
                             LocalStore.instance.records().observe(account,"friend-invitations"),
                             LocalStore.instance.records().observe(account,"favorite-notifications"),
+                            LocalStore.instance.records().observe(account,"tag-notifications"),
                             com.familyrecipes.android.data.local.GroupCache.observe(account)
-                        ) { a,b,groups -> Triple(a,b,groups) }.collect { (a,b,groups) ->
+                        ) { _,_,_,groups -> groups }.collect { groups ->
                             val count=if(PreferenceManager.isLoggedIn() && account==LocalStore.account)
                                 FriendInvitations.incoming(FriendInvitations.cached(account),PreferenceManager.userId).size +
                                 com.familyrecipes.android.data.local.FavoriteNotifications.cached(account).unread +
+                                com.familyrecipes.android.data.local.TagNotifications.cached(account).unread +
                                 groups.sumOf { it.unreadCount ?: 0 } else 0
                             if(invitationCount!=count){invitationCount=count;drawNavigation()}
                         }

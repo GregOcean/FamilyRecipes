@@ -14,6 +14,7 @@ class ChatSyncWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
         return try{
             var notificationFailed=false
             try{FavoriteNotifications.sync()}catch(e:CancellationException){throw e}catch(_:Exception){notificationFailed=true}
+            try{TagNotifications.sync()}catch(e:CancellationException){throw e}catch(_:Exception){notificationFailed=true}
             try{FriendInvitations.sync()}catch(e:CancellationException){throw e}catch(_:Exception){notificationFailed=true}
             ConversationSync.refresh(account)
             if(account!=LocalStore.account)return Result.success()

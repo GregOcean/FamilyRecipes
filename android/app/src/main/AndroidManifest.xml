@@ -46,6 +46,7 @@
         <activity android:name=".ui.settings.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.profile.PreferencesActivity" android:exported="false" />
         <activity android:name=".ui.profile.UserProfileActivity" android:exported="false" />
+        <activity android:name=".ui.message.TagNotificationsActivity" android:exported="false" />
         <activity android:name=".ui.settings.AccountSwitchActivity" android:exported="false" />
         <activity android:name=".ui.recipe.RecipeHistoryActivity" android:exported="false" />
         <!-- 启动欢迎页 -->

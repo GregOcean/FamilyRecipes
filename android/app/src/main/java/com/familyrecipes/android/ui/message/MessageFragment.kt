@@ -29,6 +29,7 @@ class MessageFragment : Fragment() {
     private var offline = false
     private var invitationCount = 0
     private var favoriteCount = 0
+    private var tagCount = 0
     private var searchJob: Job? = null
     private var hits = listOf<Message>()
     private var searching = false
@@ -42,9 +43,14 @@ class MessageFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val account=LocalStore.account
                 launch { GroupCache.observe(account).collect { fresh -> if(account==LocalStore.account){groups=fresh;draw()} } }
-                kotlinx.coroutines.flow.combine(LocalStore.instance.records().observe(account,"friend-invitations"),LocalStore.instance.records().observe(account,"favorite-notifications")){a,b->a to b}.collect {
+                kotlinx.coroutines.flow.combine(
+                    LocalStore.instance.records().observe(account,"friend-invitations"),
+                    LocalStore.instance.records().observe(account,"favorite-notifications"),
+                    LocalStore.instance.records().observe(account,"tag-notifications")
+                ){a,b,c->Triple(a,b,c)}.collect {
                     if(account==LocalStore.account) {
                         favoriteCount=FavoriteNotifications.cached(account).unread
+                        tagCount=TagNotifications.cached(account).unread
                         invitationCount=FriendInvitations.incoming(FriendInvitations.cached(account),PreferenceManager.userId).size
                         draw()
                     }
@@ -101,7 +107,9 @@ class MessageFragment : Fragment() {
                 draw()
                 try {
                     try { FavoriteNotifications.sync() } catch(e:CancellationException){throw e} catch(_:Exception){}
+                    try { TagNotifications.sync() } catch(e:CancellationException){throw e} catch(_:Exception){}
                     favoriteCount=FavoriteNotifications.cached(account).unread
+                    tagCount=TagNotifications.cached(account).unread
                     val fresh = Ui.data(ApiClient.getAccountService(account).getGroupsList())
                     if (account != LocalStore.account) return@launch
                     GroupCache.save(account, fresh)
@@ -162,6 +170,9 @@ class MessageFragment : Fragment() {
         list.addView(Ui.entry(requireContext(),getString(R.string.favorite_alerts),
             getString(if(favoriteCount>0)R.string.favorite_alert_count else R.string.favorite_alert_empty,favoriteCount),R.drawable.ic_book_outline,
             Ui.blue,Ui.warm) {startActivity(Intent(requireContext(),FavoriteNotificationsActivity::class.java))})
+        list.addView(Ui.entry(requireContext(),getString(R.string.tag_alerts),
+            getString(if(tagCount>0)R.string.tag_alert_count else R.string.tag_alert_empty,tagCount),R.drawable.ic_friends,
+            Ui.purple,Ui.warm) {startActivity(Intent(requireContext(),TagNotificationsActivity::class.java))})
         list.addView(Ui.entry(requireContext(),getString(R.string.friends_title),
             if(invitationCount>0)getString(R.string.friend_incoming_count,invitationCount) else getString(R.string.friend_entry_hint),R.drawable.ic_friends,
             requireContext().getColor(R.color.message_friend_icon),requireContext().getColor(R.color.message_friend_bg)) {

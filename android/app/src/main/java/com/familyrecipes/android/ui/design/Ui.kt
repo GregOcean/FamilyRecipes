@@ -111,6 +111,28 @@ object Ui {
             setOnClickListener { action() }
         }
 
+    /** 小型胶囊按钮：自绘描边，避免 MaterialButton 在紧凑高度下裁掉底部线条。 */
+    fun pillButton(c: Context, label: String, action: () -> Unit) =
+        TextView(c).apply {
+            text = label
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER
+            typeface = c.roundedTypeface(true)
+            setTextColor(primaryDark)
+            isClickable = true
+            isFocusable = true
+            minHeight = c.dp(34)
+            minimumHeight = c.dp(34)
+            setPadding(c.dp(10), c.dp(3), c.dp(10), c.dp(3))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = c.dp(14).toFloat()
+                setColor(pale)
+                setStroke(c.dp(1), blue)
+            }
+            setOnClickListener { action() }
+        }
+
     /** Compact visual arrow with a full accessible touch target. */
     fun back(c: Context, action: () -> Unit) =
         androidx.appcompat.widget.AppCompatImageButton(c).apply {

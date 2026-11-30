@@ -138,6 +138,7 @@ public class PreferenceService {
         reactions(userId, userId), tagsFor(userId, groups, userId), groupSummaries(groups));
   }
 
+  @Transactional
   public SharedTag addTag(Long targetUserId, Long groupId, String value, Long authorId) {
     requireUser(authorId);
     if (targetUserId == null || groupId == null) throw new ApiException(400, "标签信息不完整");
@@ -170,7 +171,18 @@ public class PreferenceService {
         targetUserId,
         authorId,
         text);
-    return tag(db.queryForObject("SELECT LAST_INSERT_ID()", Long.class), authorId);
+    long tagId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    if (targetUserId.longValue() != authorId.longValue()) {
+      db.update(
+          "INSERT IGNORE INTO user_tag_notification(recipient_id,actor_id,tag_id,group_id,tag_text) "
+              + "VALUES(?,?,?,?,?)",
+          targetUserId,
+          authorId,
+          tagId,
+          groupId,
+          text);
+    }
+    return tag(tagId, authorId);
   }
 
   @Transactional
