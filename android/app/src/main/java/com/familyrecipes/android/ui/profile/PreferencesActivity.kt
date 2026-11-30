@@ -168,7 +168,7 @@ class PreferencesActivity : AppCompatActivity() {
                     View(this).apply {
                         setBackgroundColor(Ui.outlineSoft)
                     },
-                    LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(16); bottomMargin = dp(2) })
+                    LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(24); bottomMargin = dp(2) })
                 card.addView(entry(preference))
             }
         }
