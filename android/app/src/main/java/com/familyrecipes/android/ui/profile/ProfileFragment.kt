@@ -145,7 +145,7 @@ class ProfileFragment : Fragment() {
         if(quickLinksAdded)return
         quickLinksAdded=true
         val c=requireContext()
-        val root=Ui.box(c)
+        val root=Ui.box(c).apply{clipChildren=false;clipToPadding=false}
         binding.layoutProfile.removeAllViews();binding.layoutProfile.addView(root)
         val identity=Ui.row(c)
         val avatarView = com.familyrecipes.android.ui.design.UserAvatar.current(c, viewLifecycleOwner)
@@ -155,27 +155,29 @@ class ProfileFragment : Fragment() {
         bio.addView(Ui.text(c,PreferenceManager.userName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_2878420820),25f,true))
         bio.addView(Ui.text(c,PreferenceManager.userEmail.orEmpty(),14f).apply{setTextColor(Ui.muted)})
         identity.addView(bio,LinearLayout.LayoutParams(0,-2,1f));root.addView(identity)
-        val editRow=Ui.row(c).apply{gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(0,0,0,0)}
-        val edit=Ui.entry(c, UiStrings.s(R.string.edit_profile), UiStrings.s(R.string.edit_profile_sub), R.drawable.ic_person_filled) { showEditProfile() }
-        editRow.addView(edit, LinearLayout.LayoutParams(0,-2,1f).apply{topMargin=c.dp(8)})
+        val editRow=Ui.row(c).apply{gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(0,0,0,0);clipChildren=false;clipToPadding=false;minimumHeight=c.dp(76)}
+        val edit=Ui.entry(c, UiStrings.s(R.string.edit_profile), UiStrings.s(R.string.edit_profile_sub), R.drawable.ic_person_filled) { showEditProfile() }.apply{
+            layoutParams=LinearLayout.LayoutParams(0,c.dp(60),1f)
+        }
+        editRow.addView(edit)
         val qr=ImageView(c).apply{
             setImageResource(R.drawable.ic_qr_code); imageTintList=android.content.res.ColorStateList.valueOf(Ui.ink)
             background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.surface);cornerRadius=c.dp(18).toFloat();setStroke(c.dp(1),Ui.outline)}
-            setPadding(c.dp(16),c.dp(16),c.dp(16),c.dp(16)); isFocusable=true
+            setPadding(c.dp(15),c.dp(15),c.dp(15),c.dp(15)); isFocusable=true
             contentDescription=UiStrings.s(R.string.ui_4a86cd505e)
             setOnClickListener{startActivity(Intent(c,com.familyrecipes.android.ui.social.MyQRCodeActivity::class.java))}
         }
-        editRow.addView(qr, LinearLayout.LayoutParams(c.dp(60),c.dp(60)).apply{topMargin=c.dp(8);marginStart=c.dp(8)})
+        editRow.addView(qr, LinearLayout.LayoutParams(c.dp(60),c.dp(60)).apply{marginStart=c.dp(8)})
         root.addView(editRow)
-        val numbers=Ui.card(c).apply{orientation=LinearLayout.HORIZONTAL;setPadding(0,c.dp(14),0,c.dp(14))}
+        val numbers=Ui.card(c).apply{orientation=LinearLayout.HORIZONTAL;setPadding(0,c.dp(9),0,c.dp(9))}
         listOf("created" to UiStrings.s(com.familyrecipes.android.R.string.ui_2f8ba39ad4),"favorites" to UiStrings.s(com.familyrecipes.android.R.string.ui_975ff67ee1),"known" to UiStrings.s(com.familyrecipes.android.R.string.ui_d3617a614a)).forEach{(key,label)->
-            val item=Ui.box(c,0).apply{setBackgroundColor(android.graphics.Color.TRANSPARENT);gravity=android.view.Gravity.CENTER;minimumHeight=c.dp(72);isFocusable=true}
-            val count=Ui.text(c,"—",25f,true).apply{gravity=android.view.Gravity.CENTER;setTextColor(Ui.blue);setPadding(0,0,0,0)}
-            stats[key]=count;item.addView(count);item.addView(Ui.text(c,label,15f).apply{gravity=android.view.Gravity.CENTER})
+            val item=Ui.box(c,0).apply{setBackgroundColor(android.graphics.Color.TRANSPARENT);gravity=android.view.Gravity.CENTER;minimumHeight=c.dp(54);isFocusable=true}
+            val count=Ui.text(c,"—",23f,true).apply{gravity=android.view.Gravity.CENTER;setTextColor(Ui.blue);setPadding(0,0,0,0)}
+            stats[key]=count;item.addView(count);item.addView(Ui.text(c,label,13f).apply{gravity=android.view.Gravity.CENTER;setPadding(0,c.dp(2),0,0)})
             item.setOnClickListener{openRecipes(if(key=="known")"all" else key,key=="known")}
             numbers.addView(item,LinearLayout.LayoutParams(0,-2,1f))
         }
-        root.addView(numbers,LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(20);bottomMargin=c.dp(12)})
+        root.addView(numbers,LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(12);bottomMargin=c.dp(8)})
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_3138b7d701),21f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(4)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_a690f4d30e),"",R.drawable.ic_ui_order){openMeals("order")},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
