@@ -40,4 +40,11 @@
     <string name="chat_sticker">[Sticker]</string>
     <string name="chat_menu">Chat tools</string>
     <string name="chat_you">Me</string>
+    <string name="chat_translate">Translate</string>
+    <string name="chat_translation_title">Translation</string>
+    <string name="chat_translation_loading">Translating… The offline language pack downloads on first use</string>
+    <string name="chat_translation_failed">Translation failed. Check your connection and retry.</string>
+    <string name="chat_translation_copy">Copy translation</string>
+    <string name="chat_translation_done">Translation</string>
+    <string name="chat_copied">Copied</string>
 </resources>

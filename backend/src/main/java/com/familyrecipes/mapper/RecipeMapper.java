@@ -12,7 +12,7 @@ import java.util.Map;
 public interface RecipeMapper {
     String MEAL_SHARED = "EXISTS (SELECT 1 FROM meal_arrangement ma JOIN meal_share ms ON ms.meal_id=ma.id JOIN group_member mg ON mg.group_id=ms.group_id WHERE mg.user_id=#{viewerId} AND JSON_CONTAINS(ma.dishes, JSON_OBJECT('recipe_id', r.id)))";
     String CHAT_SHARED = "EXISTS (SELECT 1 FROM recipe_chat_share cs JOIN group_member cg ON cg.group_id=cs.group_id WHERE cs.recipe_id=r.id AND cg.user_id=#{viewerId})";
-    String VISIBLE = "(" + "(r.visibility = 'public' OR r.creator_id = #{viewerId} OR (r.visibility = 'group' AND EXISTS (SELECT 1 FROM group_member gm WHERE gm.user_id = #{viewerId} AND (gm.group_id = r.owner_group_id OR JSON_CONTAINS(COALESCE(r.shared_group_ids, '[]'), CAST(gm.group_id AS JSON))))))" + " OR " + MEAL_SHARED + " OR " + CHAT_SHARED + ")";
+    String VISIBLE = "(r.deleted_at IS NULL AND (" + "(r.visibility = 'public' OR r.creator_id = #{viewerId} OR (r.visibility = 'group' AND EXISTS (SELECT 1 FROM group_member gm WHERE gm.user_id = #{viewerId} AND (gm.group_id = r.owner_group_id OR JSON_CONTAINS(COALESCE(r.shared_group_ids, '[]'), CAST(gm.group_id AS JSON))))))" + " OR " + MEAL_SHARED + " OR " + CHAT_SHARED + "))";
 
     @Select("SELECT COUNT(*) > 0 FROM recipe r WHERE r.id = #{id} AND " + VISIBLE)
     boolean isVisible(@Param("id") Long id, @Param("viewerId") Long viewerId);
@@ -27,11 +27,11 @@ public interface RecipeMapper {
         + " ORDER BY d.created_at DESC,d.id DESC LIMIT 50")
     List<Recipe> findDislikesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
 
-    @Select("SELECT * FROM recipe WHERE id = #{id} FOR UPDATE")
+    @Select("SELECT * FROM recipe WHERE id = #{id} AND deleted_at IS NULL FOR UPDATE")
     Recipe lockById(Long id);
 
 
-    @Select("SELECT * FROM recipe WHERE id = #{id}")
+    @Select("SELECT * FROM recipe WHERE id = #{id} AND deleted_at IS NULL")
     Recipe findById(Long id);
 
     @Insert("INSERT INTO recipe(name, description, cover_image, cooking_time, difficulty, " +
@@ -75,7 +75,7 @@ public interface RecipeMapper {
             "last_cooked_at = NOW() WHERE id = #{id}")
     int incrementCookedCount(Long id);
 
-    @Select("SELECT * FROM recipe WHERE creator_id = #{userId} ORDER BY created_at DESC")
+    @Select("SELECT * FROM recipe WHERE creator_id = #{userId} AND deleted_at IS NULL ORDER BY created_at DESC")
     List<Recipe> findByCreatorId(Long userId);
 
     // 获取最近常做的菜

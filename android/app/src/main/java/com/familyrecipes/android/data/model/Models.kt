@@ -327,6 +327,15 @@ data class MealArrangement(val id:Long?=null,@SerializedName("owner_id") val own
 
 data class PublicMealShare(val token:String,val path:String)
 data class PublicStapleShare(val token:String,val path:String)
+data class PublicPreferenceShare(val token:String,val path:String)
+data class PreferenceShareRequest(val ids:List<Long>)
+data class TrashEntry(
+    val type:String,
+    val id:String,
+    val title:String,
+    val subtitle:String="",
+    @SerializedName("image_url") val imageUrl:String?=null,
+    @SerializedName("deleted_at") val deletedAt:String?=null)
 
 /** 个人口味偏好；ingredientName 为空时是纯文字备注。 */
 data class UserPreference(

@@ -99,7 +99,7 @@ public class PreferenceService {
   public List<Preference> list(Long userId) {
     requireUser(userId);
     return db.query(
-        "SELECT * FROM user_preference WHERE user_id=? ORDER BY kind, updated_at DESC, id DESC",
+        "SELECT * FROM user_preference WHERE user_id=? AND deleted_at IS NULL ORDER BY kind, updated_at DESC, id DESC",
         this::row,
         userId);
   }
@@ -213,7 +213,7 @@ public class PreferenceService {
         "SELECT p.id,p.user_id,u.username,u.avatar,p.kind,p.ingredient_id,p.ingredient_name,p.note,"
             + "p.recipe_id,p.recipe_name,p.created_at "
             + "FROM user_preference p JOIN user u ON u.id=p.user_id "
-            + "WHERE p.user_id IN (SELECT DISTINCT gm.user_id FROM group_member gm WHERE gm.group_id IN ("
+            + "WHERE p.deleted_at IS NULL AND p.user_id IN (SELECT DISTINCT gm.user_id FROM group_member gm WHERE gm.group_id IN ("
             + placeholders
             + ")) AND (p.recipe_id IS NULL OR p.recipe_id=?) "
             + "ORDER BY (p.recipe_id IS NULL),p.kind,p.updated_at DESC,p.id DESC",
@@ -370,7 +370,9 @@ public class PreferenceService {
               (rs, n) -> rs.getString(1),
               ingredientId);
       if (names.isEmpty()) throw new ApiException(400, "食材不存在");
-      ingredientName = clean(names.get(0), 100);
+      // Keep the label the client searched/typed (Chinese or English). The canonical
+      // ingredient name is only a fallback when the caller did not send a label.
+      if (ingredientName.isBlank()) ingredientName = clean(names.get(0), 100);
     }
     String note = clean(body.note, 500);
     if (ingredientName.isBlank() && note.isBlank()) throw new ApiException(400, "请选择食材或填写说明");
@@ -391,13 +393,13 @@ public class PreferenceService {
     if (existingId != null) {
       var owned =
           db.queryForObject(
-              "SELECT COUNT(*) FROM user_preference WHERE id=? AND user_id=?",
+              "SELECT COUNT(*) FROM user_preference WHERE id=? AND user_id=? AND deleted_at IS NULL",
               Integer.class,
               existingId,
               userId);
       if (owned == null || owned == 0) throw new ApiException(404, "偏好不存在");
       db.update(
-          "UPDATE user_preference SET kind=?,ingredient_id=?,ingredient_name=?,note=?,recipe_id=?,recipe_name=? WHERE id=? AND user_id=?",
+          "UPDATE user_preference SET kind=?,ingredient_id=?,ingredient_name=?,note=?,recipe_id=?,recipe_name=?,deleted_at=NULL WHERE id=? AND user_id=?",
           kind,
           ingredientId,
           ingredientName,
@@ -413,7 +415,7 @@ public class PreferenceService {
     if (!ingredientName.isBlank()) {
       var duplicate =
           db.queryForList(
-              "SELECT id FROM user_preference WHERE user_id=? AND kind=? AND COALESCE(ingredient_id,0)=? AND COALESCE(recipe_id,0)=? AND (ingredient_id IS NOT NULL OR LOWER(TRIM(ingredient_name))=?) LIMIT 1",
+              "SELECT id FROM user_preference WHERE user_id=? AND kind=? AND COALESCE(ingredient_id,0)=? AND COALESCE(recipe_id,0)=? AND deleted_at IS NULL AND (ingredient_id IS NOT NULL OR LOWER(TRIM(ingredient_name))=?) LIMIT 1",
               Long.class,
               userId,
               kind,
@@ -454,13 +456,13 @@ public class PreferenceService {
   @Transactional
   public void delete(Long id, Long userId) {
     requireUser(userId);
-    if (db.update("DELETE FROM user_preference WHERE id=? AND user_id=?", id, userId) != 1)
+    if (db.update("UPDATE user_preference SET deleted_at=NOW() WHERE id=? AND user_id=? AND deleted_at IS NULL", id, userId) != 1)
       throw new ApiException(404, "偏好不存在");
   }
 
   private Preference find(Long id, Long userId) {
     return db.query(
-            "SELECT * FROM user_preference WHERE id=? AND user_id=?", this::row, id, userId)
+            "SELECT * FROM user_preference WHERE id=? AND user_id=? AND deleted_at IS NULL", this::row, id, userId)
         .stream()
         .findFirst()
         .orElseThrow(() -> new ApiException(404, "偏好不存在"));

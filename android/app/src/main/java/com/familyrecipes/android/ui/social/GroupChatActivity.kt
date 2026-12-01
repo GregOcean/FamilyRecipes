@@ -124,7 +124,7 @@ class GroupChatActivity : AppCompatActivity() {
             if(beforeWindow.value!=Long.MAX_VALUE){beforeWindow.value=Long.MAX_VALUE;window.value=100;searchTargetLocated=true}
             if(messages.isNotEmpty())binding.rvMessages.smoothScrollToPosition(messages.lastIndex)
         }
-        adapter = MessageAdapter(messages, userId, ::pendingAction)
+        adapter = MessageAdapter(messages, userId, ::pendingAction, ::translateMessage)
         binding.rvMessages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.rvMessages.adapter = adapter
         binding.rvMessages.addOnScrollListener(object:androidx.recyclerview.widget.RecyclerView.OnScrollListener(){
@@ -380,7 +380,7 @@ class GroupChatActivity : AppCompatActivity() {
         val (dialog, root)=sheet(s(R.string.chat_share))
         val actions=listOf(
             Triple(s(R.string.menu_title),R.drawable.ic_ui_order,{dialog.dismiss();chooseMeal("order")}),
-            Triple(s(R.string.chat_share_recipe),R.drawable.ic_recipe_simple,{dialog.dismiss();recipePicker.launch(Intent(this,RecipePickerActivity::class.java))}),
+            Triple(s(R.string.chat_share_recipe),R.drawable.ic_recipe_open_book,{dialog.dismiss();recipePicker.launch(Intent(this,RecipePickerActivity::class.java))}),
             Triple(s(R.string.chat_multi_ingredients),R.drawable.ic_ui_produce,{dialog.dismiss();showMultiShare(true)}),
             Triple(s(R.string.chat_multi_preferences),R.drawable.ic_favorite_border,{dialog.dismiss();showMultiShare(false)})
         )
@@ -538,6 +538,47 @@ class GroupChatActivity : AppCompatActivity() {
                 catch(e:Exception) { Ui.toast(this@GroupChatActivity,e) }
             } }.show()
     }
+    /** Per-message offline translation; no backend or LLM request. */
+    private fun translateMessage(message: Message) {
+        val plain = ChatContent.plain(message.content).replace(ChatContent.linkPattern, "").trim()
+        if (plain.isBlank()) return
+        val body = Ui.text(this, getString(R.string.chat_translation_loading), 15f).apply {
+            setTextColor(Ui.muted)
+            setPadding(dp(22), dp(12), dp(22), dp(4))
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.chat_translation_title)
+            .setView(scroll)
+            .setNegativeButton(R.string.chat_cancel, null)
+            .setNeutralButton(R.string.chat_translation_copy, null)
+            .create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE }
+        dialog.show()
+        lifecycleScope.launch {
+            try {
+                val translated = com.familyrecipes.android.util.OnDeviceTranslator.translate(plain).first
+                body.text = translated
+                body.setTextColor(Ui.ink)
+                dialog.setTitle(R.string.chat_translation_done)
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+                    visibility = View.VISIBLE
+                    setOnClickListener {
+                        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("", translated))
+                        Toast.makeText(this@GroupChatActivity, R.string.chat_copied, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                body.text = getString(R.string.chat_translation_failed)
+                body.setTextColor(android.graphics.Color.rgb(179,38,30))
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE
+            }
+        }
+    }
+
     private fun pendingAction(message: Message) {
         val clientId=message.clientMessageId?:return
         lifecycleScope.launch {

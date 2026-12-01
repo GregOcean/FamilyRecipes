@@ -40,4 +40,11 @@
     <string name="chat_sticker">[表情包]</string>
     <string name="chat_menu">聊天工具</string>
     <string name="chat_you">我</string>
+    <string name="chat_translate">翻译</string>
+    <string name="chat_translation_title">翻译</string>
+    <string name="chat_translation_loading">正在翻译…首次使用需下载离线语言包</string>
+    <string name="chat_translation_failed">翻译失败，请检查网络后重试</string>
+    <string name="chat_translation_copy">复制译文</string>
+    <string name="chat_translation_done">译文</string>
+    <string name="chat_copied">已复制</string>
 </resources>

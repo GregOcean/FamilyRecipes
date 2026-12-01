@@ -15,14 +15,14 @@ import java.util.*;
 public class ContentTranslationAdvice implements ResponseBodyAdvice<Object> {
     private final ObjectMapper json;
     private final TranslationService translations;
-    private static final Set<String> FIELDS=Set.of("name","display_name","description","title","notes","caption","amount","category_override_name","source_recipe_name","processing_method","unit","category");
+    private static final Set<String> FIELDS=Set.of("name","display_name","description","title","notes","caption","amount","category_override_name","source_recipe_name","processing_method","unit","category","ingredient_name");
     private static final Set<String> SKIP=Set.of("creator","sender","user","cooks","members","groups","kitchens");
     public ContentTranslationAdvice(ObjectMapper json,TranslationService translations) {this.json=json;this.translations=translations;}
     public boolean supports(MethodParameter p,Class<? extends HttpMessageConverter<?>> c) {return true;}
     public Object beforeBodyWrite(Object body,MethodParameter p,MediaType t,Class<? extends HttpMessageConverter<?>> c,ServerHttpRequest req,ServerHttpResponse res) {
         String path=req.getURI().getPath();
         if(path.equals("/api/recipes/cuisines/tree")) return body;
-        if(body==null || !(path.startsWith("/api/recipes") || path.startsWith("/api/fridge") || path.startsWith("/api/inventory/categories") || path.startsWith("/api/meals") || path.startsWith("/api/search"))) return body;
+        if(body==null || !(path.startsWith("/api/recipes") || path.startsWith("/api/fridge") || path.startsWith("/api/inventory/categories") || path.startsWith("/api/meals") || path.startsWith("/api/search") || path.startsWith("/api/preferences"))) return body;
         JsonNode tree=json.valueToTree(body);
         if(tree.path("code").asInt()!=200 || tree.path("data").isNull()) return body;
         boolean authenticated=req instanceof ServletServerHttpRequest s && s.getServletRequest().getAttribute("userId")!=null;

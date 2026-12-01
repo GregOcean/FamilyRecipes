@@ -192,4 +192,28 @@
     <string name="meal_save_short">保存</string>
     <string name="meal_save_share">保存并转发</string>
     <string name="meal_saved_copy">已保存到我的备菜</string>
+
+    <string name="preference_share">分享</string>
+    <string name="preference_share_title">选择要分享的偏好</string>
+    <string name="preference_share_hint">只分享你勾选的内容，对方打开链接即可查看，不需要登录。</string>
+    <string name="preference_share_action">生成分享链接</string>
+    <string name="preference_share_subject">我的口味偏好</string>
+    <string name="preference_share_message">看看我的口味偏好：%1$s</string>
+    <string name="preference_select_all">全选</string>
+    <string name="preference_select_none">取消全选</string>
+    <string name="preference_select_one">请至少选择一项</string>
+    <string name="preference_add_selected">添加所选</string>
+    <string name="preference_added_many">已添加 %1$d 项</string>
+    <string name="trash_title">最近删除</string>
+    <string name="trash_subtitle">菜谱、偏好、食材、常用品和图片，删除后 24 小时内都能恢复。</string>
+    <string name="trash_empty">这里还没有东西，删除的内容会在这里保留 24 小时。</string>
+    <string name="trash_restore">恢复</string>
+    <string name="trash_hours_left">剩余 %1$d 小时</string>
+    <string name="trash_less_hour">剩余不到 1 小时</string>
+    <string name="trash_group_recipe">菜谱</string>
+    <string name="trash_group_preference">口味偏好</string>
+    <string name="trash_group_fridge">库存食材</string>
+    <string name="trash_group_staple">厨房常用品</string>
+    <string name="trash_group_image">图片</string>
+    <string name="trash_restored">已恢复</string>
 </resources>

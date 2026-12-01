@@ -32,6 +32,7 @@ CREATE TABLE `recipe` (
     `favorite_count` INT DEFAULT 0 COMMENT '收藏次数',
     `recently_cooked_count` INT DEFAULT 0 COMMENT '最近烹饪次数',
     `last_cooked_at` TIMESTAMP NULL COMMENT '最后烹饪时间',
+    `deleted_at` DATETIME NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     FOREIGN KEY (`creator_id`) REFERENCES `user`(`id`),
@@ -199,6 +200,7 @@ CREATE TABLE IF NOT EXISTS user_preference (
  note VARCHAR(500) NOT NULL DEFAULT '',
  recipe_id BIGINT NULL,
  recipe_name VARCHAR(200) NOT NULL DEFAULT '',
+ deleted_at DATETIME NULL,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  INDEX idx_preference_user(user_id,kind,created_at),
@@ -642,6 +644,7 @@ CREATE TABLE IF NOT EXISTS kitchen_staple (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, kitchen_id BIGINT NOT NULL, name VARCHAR(100) NOT NULL,
  brand VARCHAR(200) NOT NULL DEFAULT '', notes VARCHAR(1000) NOT NULL DEFAULT '', ingredient_id BIGINT NULL,
  images JSON NOT NULL, created_by BIGINT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ deleted_at DATETIME NULL,
  public_token VARCHAR(64) NULL,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  INDEX idx_staple_kitchen(kitchen_id,deleted),
@@ -650,3 +653,12 @@ CREATE TABLE IF NOT EXISTS kitchen_staple (
 CREATE TABLE IF NOT EXISTS kitchen_staple_share (
  staple_id BIGINT NOT NULL, group_id BIGINT NOT NULL, images JSON NOT NULL, PRIMARY KEY(staple_id,group_id)
 );
+CREATE TABLE IF NOT EXISTS public_preference_share (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ owner_id BIGINT NOT NULL,
+ token VARCHAR(64) NOT NULL,
+ payload JSON NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uk_preference_share_token(token),
+ INDEX idx_preference_share_owner(owner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

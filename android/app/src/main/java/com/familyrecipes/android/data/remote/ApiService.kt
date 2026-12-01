@@ -77,6 +77,7 @@ interface ApiService {
     @POST("/api/preferences") suspend fun savePreference(@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>
     @PUT("/api/preferences/{id}") suspend fun updatePreference(@Path("id") id:Long,@Body body:PreferenceRequest):Response<ApiResponse<UserPreference>>
     @DELETE("/api/preferences/{id}") suspend fun deletePreference(@Path("id") id:Long):Response<ApiResponse<Unit>>
+    @POST("/api/preferences/public-share") suspend fun sharePreferences(@Body body:PreferenceShareRequest):Response<ApiResponse<PublicPreferenceShare>>
 
 
     @POST("/api/auth/registration-code")
@@ -360,6 +361,8 @@ interface ApiService {
     @GET("/api/messages/sync") suspend fun syncMessages(@Query("groupId") groupId: Long,
         @Query("afterId") afterId: Long, @Query("limit") limit: Int = 200): Response<ApiResponse<List<Message>>>
     @GET("/api/upload/trash") suspend fun getMediaTrash(): Response<ApiResponse<List<Map<String,Any?>>>>
+    @GET("/api/trash") suspend fun getTrash(): Response<ApiResponse<List<TrashEntry>>>
+    @POST("/api/trash/{type}/{id}/restore") suspend fun restoreTrash(@Path("type") type:String,@Path("id") id:String): Response<ApiResponse<Unit>>
     @POST("/api/upload/files/{filename}/restore") suspend fun restoreMedia(@Path("filename") filename:String): Response<ApiResponse<Unit>>
     @GET("/api/recipes/recommendations") suspend fun recommendations(@Query("mode") mode:String,
         @Query("kitchenId") kitchenId:Long?,@Query("seed") seed:String): Response<ApiResponse<PageResult<Recipe>>>

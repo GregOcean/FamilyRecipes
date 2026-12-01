@@ -26,7 +26,7 @@ public class StapleService {
  }
  private boolean member(Long kitchen,Long user){return db.queryForObject("SELECT COUNT(*) FROM kitchen k JOIN group_member g ON g.group_id=k.group_id WHERE k.id=? AND g.user_id=?",Integer.class,kitchen,user)>0;}
  private String ownedCopy(String url,Long user){String copy=media.copyForOwner(url,user);media.requireOwned(copy,user);return copy;}
- public List<Staple> list(Long kitchen,Long user){kitchens.requireMember(kitchen,user);return db.query("SELECT * FROM kitchen_staple WHERE kitchen_id=? AND deleted=FALSE ORDER BY updated_at DESC,id DESC",this::row,kitchen).stream().map(s->editable(s,true)).toList();}
+ public List<Staple> list(Long kitchen,Long user){kitchens.requireMember(kitchen,user);return db.query("SELECT * FROM kitchen_staple WHERE kitchen_id=? AND deleted=FALSE AND deleted_at IS NULL ORDER BY updated_at DESC,id DESC",this::row,kitchen).stream().map(s->editable(s,true)).toList();}
  private Staple editable(Staple s,boolean v){return new Staple(s.id,s.kitchenId,s.name,s.brand,s.notes,s.ingredientId,s.images,v);}
  public Staple get(Long id,Long user){
   var rows=db.query("SELECT * FROM kitchen_staple WHERE id=? AND deleted=FALSE",this::row,id);
@@ -51,7 +51,7 @@ public class StapleService {
    return get(id,user);
   }catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new ApiException(400,"图片格式错误");}
  }
- @Transactional public void delete(Long id,Long user){var s=get(id,user);if(!s.editable)throw new ApiException(403,"无编辑权限 / Cannot edit");db.update("UPDATE kitchen_staple SET deleted=TRUE WHERE id=?",id);}
+ @Transactional public void delete(Long id,Long user){var s=get(id,user);if(!s.editable)throw new ApiException(403,"无编辑权限 / Cannot edit");db.update("UPDATE kitchen_staple SET deleted=TRUE,deleted_at=NOW() WHERE id=?",id);}
  @Transactional public Staple copy(Long id,Long kitchen,Long user){var s=get(id,user);kitchens.requireMember(kitchen,user);return save(new Staple(null,kitchen,s.name,s.brand,s.notes,s.ingredientId,s.images,true),user);}
  @Transactional public FridgeItem stock(Long id,FridgeItem item,Long user){var s=get(id,user);kitchens.requireMember(item.getKitchenId(),user);item.setUserId(user);db.queryForObject("SELECT id FROM user WHERE id=? FOR UPDATE",Long.class,user);
  var prior=db.queryForList("SELECT image_url FROM fridge_item WHERE user_id=? AND client_mutation_id=?",String.class,user,item.getClientMutationId());

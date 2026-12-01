@@ -45,6 +45,7 @@
         <activity android:name=".ui.settings.AboutActivity" android:exported="false" />
         <activity android:name=".ui.settings.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.profile.PreferencesActivity" android:exported="false" />
+        <activity android:name=".ui.profile.RecentlyDeletedActivity" android:exported="false" />
         <activity android:name=".ui.profile.UserProfileActivity" android:exported="false" />
         <activity android:name=".ui.message.TagNotificationsActivity" android:exported="false" />
         <activity android:name=".ui.settings.AccountSwitchActivity" android:exported="false" />

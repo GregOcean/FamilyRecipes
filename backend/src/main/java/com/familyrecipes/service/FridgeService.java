@@ -154,8 +154,7 @@ public class FridgeService {
     @Transactional
     public void deleteItem(Long itemId, Long userId) {
         FridgeItem item = requireOwner(itemId, userId);
-        fridgeItemMapper.delete(itemId, item.getKitchenId());
-        media.retireIfUnlinked(item.getImageUrl());
+        fridgeItemMapper.changeStatus(itemId, item.getKitchenId(), "deleted");
     }
 
     /**

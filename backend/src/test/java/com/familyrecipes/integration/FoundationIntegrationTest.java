@@ -718,7 +718,9 @@ class FoundationIntegrationTest {
         db.update("INSERT INTO group_member(group_id,user_id) VALUES(?,?)",group,outsider);
         assertNotNull(media.read(filename,outsider));
         recipes.deleteRecipe(r.getId(),owner);media.changeTrash(filename,owner,false);
-        assertEquals(1,media.trash(owner).size());assertThrows(ApiException.class,()->media.read(filename,owner));
+        assertEquals(1,media.trash(owner).size());
+        assertNotNull(media.read(filename,owner));
+        assertThrows(ApiException.class,()->media.read(filename,outsider));
         media.changeTrash(filename,owner,true);assertNotNull(media.read(filename,owner));
         media.changeTrash(filename,owner,false);db.update("UPDATE media_file SET purge_after=NOW()-INTERVAL 1 DAY WHERE filename=?",filename);
         media.cleanTrash();assertFalse(java.nio.file.Files.exists(images.resolve(filename)));

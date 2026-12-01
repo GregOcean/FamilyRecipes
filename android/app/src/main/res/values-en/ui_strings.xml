@@ -291,7 +291,7 @@
   <string name="ui_c08c2f36d2" formatted="false">Unable to send code. Check your connection and retry.</string>
   <string name="ui_a568feaf47" formatted="false">Code sent. Valid for 10 minutes.</string>
   <string name="ui_d6dfc7028c" formatted="false">Unable to save. Your content is kept; please retry.</string>
-  <string name="ui_3aa47b363c" formatted="false">Image trash (removed after 30 days)</string>
+  <string name="ui_3aa47b363c" formatted="false">Recently deleted (removed after 30 days)</string>
   <string name="ui_8ac9af261b" formatted="false">Enter the 6-digit code from your email</string>
   <string name="ui_784c4de2e4" formatted="false">Registered. Signing in…</string>
   <string name="ui_867f270c2e" formatted="false">Unable to load kitchens · Retry</string>
@@ -300,7 +300,7 @@
   <string name="ui_2f43109392" formatted="false">Enable reminders, once per day</string>
   <string name="ui_97c99a86fb" formatted="false">Days before expiry (0–365)</string>
   <string name="ui_8b4169e947" formatted="false">Show my contact card</string>
-  <string name="ui_a1d036fe76" formatted="false">View and restore deleted images</string>
+  <string name="ui_a1d036fe76" formatted="false">Undo within 24 hours</string>
   <string name="ui_d8f9fa703c" formatted="false">New here? Register</string>
   <string name="ui_b45b4ed55a" formatted="false">Enter a valid email address</string>
   <string name="ui_8a56d0cff6" formatted="false">Username must be 50 characters or fewer</string>
@@ -318,7 +318,7 @@
   <string name="ui_11d0c6e5bc" formatted="false">Shared with me</string>
   <string name="ui_3138b7d701" formatted="false">Requests and prep</string>
   <string name="ui_4fa105b9e2" formatted="false">Account and tools</string>
-  <string name="ui_c3af9f8f1d" formatted="false">Image trash</string>
+  <string name="ui_c3af9f8f1d" formatted="false">Recently deleted</string>
   <string name="ui_d369f43aac" formatted="false">Send code</string>
   <string name="ui_a690f4d30e" formatted="false">My requests</string>
   <string name="ui_2869f51718" formatted="false">My prep</string>

@@ -47,7 +47,7 @@ public class MediaService {
     }
     public Path read(String filename, Long viewerId) {
         if (!filename.matches("[a-f0-9-]{36}\\.png")) throw new ApiException(404, "图片不存在");
-        Long owner = mapper.owner(filename);
+        Long owner = mapper.ownerIncludingDeleted(filename);
         if (owner == null || (!owner.equals(viewerId) && mapper.visibleReferences(baseUrl + filename, viewerId) + mapper.fridgeReferences(baseUrl + filename, viewerId) + mapper.stickerReferences(baseUrl + filename, viewerId) + mapper.avatarReferences(baseUrl + filename, viewerId) + mapper.stapleReferences(baseUrl + filename, viewerId) == 0))
             throw new ApiException(404, "图片不存在或不可访问");
         Path path = Path.of(directory).toAbsolutePath().normalize().resolve(filename);
@@ -96,6 +96,11 @@ public class MediaService {
         if(row==null || ((Number)row.get("owner_id")).longValue()!=userId) throw new ApiException(404,"图片不存在");
         if(restore) {
             if(row.get("purged_at")!=null) throw new ApiException(410,"图片已物理清理");
+            Object due = row.get("purge_after");
+            java.time.LocalDateTime dueAt = due instanceof java.sql.Timestamp ts ? ts.toLocalDateTime()
+                : due instanceof java.time.LocalDateTime dt ? dt : null;
+            if (dueAt == null || dueAt.isBefore(java.time.LocalDateTime.now()))
+                throw new ApiException(404,"图片已超过 24 小时恢复期");
             mapper.restore(filename);
         } else {
             if(mapper.references(baseUrl+filename)>0) throw new ApiException(409,"图片仍被内容引用，请先移除引用");

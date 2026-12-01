@@ -284,9 +284,8 @@ public class RecipeService {
     @Transactional
     public void deleteRecipe(Long recipeId, Long userId) {
         access.requireEdit(recipeId, userId);
-        var urls=mediaUrls(recipeId);
-        recipeMapper.delete(recipeId);
-        urls.forEach(media::retireIfUnlinked);
+        // Keep the recipe and its children intact for 24-hour restore.
+        db.update("UPDATE recipe SET deleted_at=NOW() WHERE id=? AND creator_id=? AND deleted_at IS NULL", recipeId, userId);
     }
 
     /**

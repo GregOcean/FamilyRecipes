@@ -559,9 +559,13 @@ class MainActivity : AppCompatActivity() {
                             else -> label
                         }
                         isAllCaps = false
-                        textSize = if (add) 22f else 10f
+                        textSize = if (add) 22f else 11.2f
+                        // Roboto has a real bold face; some devices only ship a regular
+                        // "sans-serif-rounded", which made the previous request look unchanged.
                         typeface = android.graphics.Typeface.create(
-                            "sans-serif-rounded", android.graphics.Typeface.BOLD)
+                            "sans-serif", android.graphics.Typeface.BOLD)
+                        paint.isFakeBoldText = !add
+                        letterSpacing = if (add) 0f else 0.01f
                         minimumWidth = 0
                         minWidth = 0
                         minimumHeight = 44.dp()
@@ -573,7 +577,7 @@ class MainActivity : AppCompatActivity() {
                             when {
                                 add -> Ui.onBlue
                                 selectedItem -> Ui.primaryDark
-                                else -> Ui.muted
+                                else -> Ui.ink
                             })
                         background =
                             android.graphics.drawable.GradientDrawable().apply {
@@ -754,13 +758,24 @@ class MainActivity : AppCompatActivity() {
         pendingPage?.let { page -> pendingPage=null;showPage(page) }
     }
 
+    /** No “what do you want to scan?” question: show the two actions directly. */
     private fun showScanMenu() {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.scan_choose_title)
-            .setItems(arrayOf(getString(R.string.scan_friend),getString(R.string.scan_receipt))) { _,which ->
-                if(which==0)openAuthorized(Intent(this,com.familyrecipes.android.ui.social.ScanQRActivity::class.java))
-                else openAuthorized(Intent(this,ReceiptActivity::class.java).putExtra("mode","receipt"),true)
-            }.show()
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val root = Ui.box(this, 0).apply { setPadding(10.dp(), 6.dp(), 10.dp(), 12.dp()) }
+        val row = Ui.row(this)
+        val friend = Ui.tile(this, getString(R.string.scan_friend), R.drawable.ic_scan_qr, Ui.warm) {
+            dialog.dismiss()
+            openAuthorized(Intent(this, com.familyrecipes.android.ui.social.ScanQRActivity::class.java))
+        }
+        val receipt = Ui.tile(this, getString(R.string.scan_receipt), R.drawable.ic_ui_order, Ui.pale) {
+            dialog.dismiss()
+            openAuthorized(Intent(this, ReceiptActivity::class.java).putExtra("mode", "receipt"), true)
+        }
+        row.addView(friend, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4.dp() })
+        row.addView(receipt, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 4.dp() })
+        root.addView(row)
+        dialog.setContentView(root)
+        dialog.show()
     }
 
     fun initializeKitchen() {

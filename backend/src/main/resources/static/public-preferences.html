@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#B56A45">
+<meta name="description" content="家人分享的口味偏好，不用注册也能查看。">
+<title>口味偏好 · Family Recipes</title>
+<link rel="icon" href="/app-logo.png" type="image/png">
+<style>
+:root{color-scheme:light;--ink:#382E25;--muted:#69584C;--accent:#B56A45;--accent-dark:#87492E;--line:#D9C6B6;--paper:#F7F0E1;--card:#FFFDF4;--pale:#F2D7C4;--green:#48634A;--red:#9B4A3E}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 ui-rounded,system-ui,-apple-system,"PingFang SC",sans-serif}
+.wrap{max-width:720px;margin:auto;padding:22px 18px 44px}
+header{display:flex;align-items:center;gap:11px;padding:2px 4px 16px}
+.logo{width:42px;height:42px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}.logo img{width:100%;height:100%;display:block}
+.brand{font-weight:800;font-size:18px}.sub{color:var(--muted);font-size:13px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;margin-bottom:16px}
+.eyebrow{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.08em}
+h1{font-size:clamp(29px,8vw,42px);line-height:1.16;letter-spacing:-.8px;margin:8px 0 8px}
+.owner{display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--muted);font-size:14px}
+.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:var(--pale)}
+.avatar.fallback{display:grid;place-items:center;font-weight:800;color:var(--accent-dark);font-size:16px}
+.section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px;margin:14px 0}
+.section h2{font-size:15px;letter-spacing:.06em;margin:0 0 10px;color:var(--accent-dark);display:flex;align-items:center;gap:8px}
+.section h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--green)}.section.avoid h2 .dot{background:var(--red)}
+.items{display:flex;flex-wrap:wrap;gap:9px}.item{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:9px 13px;max-width:100%}
+.item strong{font-weight:800}.note{display:block;color:var(--muted);font-size:13px;margin-top:2px;white-space:pre-wrap}
+.empty{color:var(--muted);font-size:14px}
+.hint{background:var(--pale);border:1px solid var(--line);border-radius:16px;padding:13px 15px;color:#7A4B32;font-size:13px;margin-top:14px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
+.error{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}.error h1{font-size:27px}
+.retry{display:inline-block;margin-top:10px;background:var(--accent);color:#fff;text-decoration:none;padding:11px 17px;border-radius:12px;font-weight:700}
+@media (prefers-color-scheme:dark){:root{color-scheme:light}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo"><img src="/app-logo.png" alt=""></div><div><div class="brand">Family Recipes</div><div class="sub" id="sub">家里的味道，认真记下来</div></div></header>
+  <main id="main"><div class="hero"><div class="empty" id="loading">正在打开…</div></div></main>
+  <footer>Made for the family · Family Recipes</footer>
+</div>
+<script>
+const zh={likes:'喜欢',avoid:'忌口',note:'小备注',loading:'正在打开…',error:'这个分享链接打不开了',retry:'重新打开',empty:'还没有分享任何偏好',hint:'这是家人主动分享的口味偏好，只读查看。',owner:'分享自'};
+const en={likes:'Likes',avoid:'Avoid',note:'Note',loading:'Opening…',error:'This share link is unavailable',retry:'Try again',empty:'No preferences shared yet',hint:'Shared by a family member. Read-only.',owner:'Shared by'};
+const t=navigator.language.toLowerCase().startsWith('zh')?zh:en;
+document.documentElement.lang=navigator.language.toLowerCase().startsWith('zh')?'zh-CN':'en';
+const token=new URLSearchParams(location.search).get('token');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function section(title,items,avoid){
+  if(!items.length)return '';
+  return `<section class="section ${avoid?'avoid':''}"><h2><span class="dot"></span>${esc(title)}</h2><div class="items">${items.map(x=>`<div class="item"><strong>${esc(x.name||x.note)}</strong>${x.name&&x.note?`<span class="note">${esc(x.note)}</span>`:''}</div>`).join('')}</div></section>`;
+}
+function render(p){
+  const likes=(p.items||[]).filter(x=>String(x.kind||'').toLowerCase()==='like'),avoid=(p.items||[]).filter(x=>String(x.kind||'').toLowerCase()!=='like');
+  const owner=p.owner_name||p.ownerName||'';
+  const avatar=p.avatar?`<img class="avatar" src="${esc(p.avatar)}" alt="">`:`<div class="avatar fallback">${esc((owner||'F')[0])}</div>`;
+  document.getElementById('main').innerHTML=`<div class="hero"><div class="eyebrow">FAMILY TASTE</div><h1>${esc(t.likes)} & ${esc(t.avoid)}</h1><div class="owner">${avatar}<span>${esc(t.owner)} ${esc(owner)}</span></div>${(!likes.length&&!avoid.length)?`<p class="empty">${esc(t.empty)}</p>`:''}<div class="hint">${esc(t.hint)}</div></div>${section(t.likes,likes,false)}${section(t.avoid,avoid,true)}`;
+}
+(async()=>{
+  if(!token||!/^[0-9a-f]{32}$/.test(token))return fail();
+  try{
+    const r=await fetch('/api/public/preferences/'+token,{headers:{'Accept-Language':navigator.language}});
+    const j=await r.json();
+    if(!r.ok||j.code!==200)throw new Error(j.message||'bad');
+    render(j.data);
+  }catch(e){fail();}
+})();
+function fail(){document.getElementById('main').innerHTML=`<div class="error"><h1>${esc(t.error)}</h1><a class="retry" href="">${esc(t.retry)}</a></div>`;}
+</script>
+</body>
+</html>

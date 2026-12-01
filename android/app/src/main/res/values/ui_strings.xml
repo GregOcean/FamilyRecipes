@@ -256,7 +256,7 @@
   <string name="ui_c08c2f36d2" formatted="false">验证码发送失败，请检查网络后重试</string>
   <string name="ui_a568feaf47" formatted="false">验证码已发送，10分钟内有效</string>
   <string name="ui_d6dfc7028c" formatted="false">保存失败，内容已保留，请重试</string>
-  <string name="ui_3aa47b363c" formatted="false">图片垃圾箱（30天后清理）</string>
+  <string name="ui_3aa47b363c" formatted="false">最近删除（30天后清理）</string>
   <string name="ui_8ac9af261b" formatted="false">请输入邮件中的6位验证码</string>
   <string name="ui_784c4de2e4" formatted="false">注册成功，正在登录...</string>
   <string name="ui_867f270c2e" formatted="false">厨房加载失败 · 重试</string>
@@ -265,7 +265,7 @@
   <string name="ui_2f43109392" formatted="false">启用提醒，每天最多一次</string>
   <string name="ui_97c99a86fb" formatted="false">提前几天（0–365）</string>
   <string name="ui_8b4169e947" formatted="false">向其他人展示我的名片</string>
-  <string name="ui_a1d036fe76" formatted="false">查看和恢复已删除图片</string>
+  <string name="ui_a1d036fe76" formatted="false">24 小时内可恢复</string>
   <string name="ui_d8f9fa703c" formatted="false">还没有账号？立即注册</string>
   <string name="ui_b45b4ed55a" formatted="false">请输入有效的邮箱地址</string>
   <string name="ui_8a56d0cff6" formatted="false">用户名最多50个字符</string>
@@ -283,7 +283,7 @@
   <string name="ui_11d0c6e5bc" formatted="false">分享给我的</string>
   <string name="ui_3138b7d701" formatted="false">点菜与备菜</string>
   <string name="ui_4fa105b9e2" formatted="false">账户与工具</string>
-  <string name="ui_c3af9f8f1d" formatted="false">图片垃圾箱</string>
+  <string name="ui_c3af9f8f1d" formatted="false">最近删除</string>
   <string name="ui_d369f43aac" formatted="false">获取验证码</string>
   <string name="ui_a690f4d30e" formatted="false">我的点菜</string>
   <string name="ui_2869f51718" formatted="false">我的备菜</string>

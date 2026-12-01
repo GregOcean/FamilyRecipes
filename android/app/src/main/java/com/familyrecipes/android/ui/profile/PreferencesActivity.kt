@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,6 +19,7 @@ import com.familyrecipes.android.data.model.*
 import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.ui.design.Ui
 import com.familyrecipes.android.ui.design.Ui.dp
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.familyrecipes.android.ui.recipe.RecipePickerActivity
 import com.familyrecipes.android.util.AuthUtil
 import kotlinx.coroutines.CancellationException
@@ -51,11 +53,12 @@ class PreferencesActivity : AppCompatActivity() {
             return
         }
         val root = Ui.box(this)
-        root.addView(
-            Ui.row(this).apply {
-                addView(Ui.back(this@PreferencesActivity) { finish() })
-                addView(Ui.text(this@PreferencesActivity, getString(R.string.preferences_title), 23f, true))
-            })
+        val header=Ui.row(this).apply{gravity=android.view.Gravity.CENTER_VERTICAL}
+        header.addView(Ui.back(this@PreferencesActivity) { finish() })
+        header.addView(Ui.text(this@PreferencesActivity, getString(R.string.preferences_title), 23f, true),
+            LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(Ui.pillButton(this@PreferencesActivity,getString(R.string.preference_share)){sharePreferences()})
+        root.addView(header)
         root.addView(
             Ui.text(this, getString(R.string.preferences_subtitle), 14f).apply {
                 setTextColor(Ui.muted)
@@ -297,14 +300,33 @@ class PreferencesActivity : AppCompatActivity() {
                         if (results.isEmpty()) {
                             android.widget.Toast.makeText(this@PreferencesActivity, getString(R.string.preference_no_ingredient), android.widget.Toast.LENGTH_SHORT).show()
                         } else {
-                            AlertDialog.Builder(this@PreferencesActivity)
+                            val checked=BooleanArray(results.size)
+                            val pick=AlertDialog.Builder(this@PreferencesActivity)
                                 .setTitle(title)
-                                .setItems(results.map { it.name }.toTypedArray()) { _, index ->
-                                    val item = results[index]
-                                    editDialog(kind, item.id, item.name, null)
+                                .setMultiChoiceItems(results.map{it.name}.toTypedArray(),checked){_,index,value->checked[index]=value}
+                                .setNegativeButton(android.R.string.cancel,null)
+                                .setNeutralButton(R.string.preference_select_all,null)
+                                .setPositiveButton(R.string.preference_add_selected,null)
+                                .create()
+                            pick.setOnShowListener{
+                                pick.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{
+                                    val all=checked.any{!it}
+                                    for(i in checked.indices){checked[i]=all;pick.listView.setItemChecked(i,all)}
+                                    pick.getButton(AlertDialog.BUTTON_NEUTRAL).text=getString(if(all)R.string.preference_select_none else R.string.preference_select_all)
                                 }
-                                .setNegativeButton(android.R.string.cancel, null)
-                                .show()
+                                pick.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                                    val chosen=results.filterIndexed{i,_->checked[i]}
+                                    if(chosen.isEmpty()){android.widget.Toast.makeText(this@PreferencesActivity,getString(R.string.preference_select_one),android.widget.Toast.LENGTH_SHORT).show();return@setOnClickListener}
+                                    pick.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false
+                                    lifecycleScope.launch{
+                                        try{
+                                            chosen.forEach{ item-> Ui.data(api.savePreference(PreferenceRequest(kind=kind,ingredientId=item.id,ingredientName=item.name))) }
+                                            pick.dismiss();android.widget.Toast.makeText(this@PreferencesActivity,getString(R.string.preference_added_many,chosen.size),android.widget.Toast.LENGTH_SHORT).show();load()
+                                        }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@PreferencesActivity,e);pick.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true}
+                                    }
+                                }
+                            }
+                            pick.show()
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -397,6 +419,88 @@ class PreferencesActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun sharePreferences() {
+        if (rows.isEmpty()) {
+            android.widget.Toast.makeText(this, R.string.preference_empty_like, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dialog = BottomSheetDialog(this)
+        val sheet = Ui.box(this, 0).apply { setPadding(dp(18), dp(10), dp(18), dp(16)) }
+        val head = Ui.row(this)
+        head.addView(Ui.text(this, getString(R.string.preference_share_title), 21f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val selectAll = Ui.pillButton(this, getString(R.string.preference_select_all)) {}
+        head.addView(selectAll)
+        sheet.addView(head)
+        val hint = Ui.text(this, getString(R.string.preference_share_hint), 13f).apply { setTextColor(Ui.muted); setPadding(0, dp(4), 0, dp(6)) }
+        sheet.addView(hint)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sheet.addView(body)
+        val selected = mutableSetOf<Long>()
+        val checks = mutableListOf<CheckBox>()
+        var all = false
+        lateinit var send: com.google.android.material.button.MaterialButton
+        send = Ui.button(this, getString(R.string.preference_share_action), true) {
+            if (selected.isEmpty()) return@button
+            lifecycleScope.launch {
+                try {
+                    send.isEnabled = false
+                    val share = Ui.data(api.sharePreferences(PreferenceShareRequest(selected.toList())))
+                    dialog.dismiss()
+                    sharePublicLink(share.path)
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { Ui.toast(this@PreferencesActivity, e); send.isEnabled = true }
+            }
+        }.apply { isEnabled = false; alpha = 0.45f }
+        fun update() {
+            send.isEnabled = selected.isNotEmpty()
+            send.alpha = if (selected.isEmpty()) 0.45f else 1f
+            all = selected.size == rows.size
+            checks.forEach { it.isChecked = it.tag as Long in selected }
+            selectAll.text = getString(if (all) R.string.preference_select_none else R.string.preference_select_all)
+        }
+        rows.forEach { preference ->
+            val label = preference.ingredientName.ifBlank { preference.note }.ifBlank { getString(R.string.preference_custom) }
+            val check = CheckBox(this).apply {
+                text = label + if (preference.kind == "AVOID") "  ·  ${getString(R.string.preference_avoid)}" else ""
+                textSize = 15f
+                setTextColor(Ui.ink)
+                tag = preference.id
+                setOnCheckedChangeListener { _, value ->
+                    val id = preference.id ?: return@setOnCheckedChangeListener
+                    if (value) selected.add(id) else selected.remove(id)
+                    update()
+                }
+            }
+            checks.add(check)
+            body.addView(check, LinearLayout.LayoutParams(-1, -2))
+        }
+        selectAll.setOnClickListener {
+            if (all) selected.clear() else rows.mapNotNull { it.id }.forEach { selected.add(it) }
+            update()
+        }
+        sheet.addView(send, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        dialog.setContentView(Ui.scroll(this, sheet))
+        dialog.setOnShowListener { update() }
+        dialog.show()
+    }
+
+    private fun sharePublicLink(path: String) {
+        val url = publicWebUrl() + path
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.preference_share_subject))
+            putExtra(Intent.EXTRA_TEXT, getString(R.string.preference_share_message, url))
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.preference_share)))
+    }
+
+    /** Production API is api.familyrecipes.live; public pages live on familyrecipes.live. */
+    private fun publicWebUrl(): String {
+        var base = PreferenceManager.baseUrl.trimEnd('/')
+        if (base.endsWith("/api")) base = base.dropLast(4)
+        return base.replace("://api.", "://")
     }
 
     private fun confirmDelete(preference: UserPreference) {

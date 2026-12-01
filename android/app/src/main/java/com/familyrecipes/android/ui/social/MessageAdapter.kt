@@ -29,7 +29,7 @@ import com.familyrecipes.android.util.MediaImages
 import com.familyrecipes.android.util.ChatTime
 
 class MessageAdapter(private val messages:List<Message>,private val currentUserId:Long,
-    private val pendingAction:(Message)->Unit):RecyclerView.Adapter<MessageAdapter.Holder>(){
+    private val pendingAction:(Message)->Unit,private val translateAction:(Message)->Unit):RecyclerView.Adapter<MessageAdapter.Holder>(){
     var members:List<GroupMember> = emptyList()
     class Holder(val root:LinearLayout):RecyclerView.ViewHolder(root)
     override fun onCreateViewHolder(parent:ViewGroup,type:Int)=Holder(Ui.box(parent.context,0).apply{layoutParams=RecyclerView.LayoutParams(-1,-2)})
@@ -160,8 +160,11 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
     }
     private fun copyOrRetry(c:Context,message:Message){
         if(message.id==null){pendingAction(message);return}
-        androidx.appcompat.app.AlertDialog.Builder(c).setItems(arrayOf(c.getString(R.string.social_copy))){_,_->
-            (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("",ChatContent.plain(message.content)))
+        val copy=c.getString(R.string.social_copy)
+        val canTranslate=message.messageType!="sticker" && message.messageType!="image" && ChatContent.plain(message.content).isNotBlank()
+        androidx.appcompat.app.AlertDialog.Builder(c).setItems(if(canTranslate)arrayOf(copy,c.getString(R.string.chat_translate))else arrayOf(copy)){_,which->
+            if(which==0) (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("",ChatContent.plain(message.content)))
+            else translateAction(message)
         }.show()
     }
 }
