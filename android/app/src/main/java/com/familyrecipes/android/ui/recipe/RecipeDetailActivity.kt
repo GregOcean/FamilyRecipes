@@ -33,6 +33,7 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var familyPreferencesJob:Job?=null
     private var pendingAction:(()->Unit)?=null
     private var reactionBusy=false
+    private var externalLinkAdapter: ExternalLinkDetailAdapter? = null
     private fun Int.dp()=(this*resources.displayMetrics.density).toInt()
     private val contextKey get()="${com.familyrecipes.android.data.local.LocalStore.account}:${ApiClient.contentLanguage()}"
     private val editLauncher=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
@@ -304,8 +305,10 @@ class RecipeDetailActivity : AppCompatActivity() {
         // 设置外部链接
         if (!recipe.externalRecipes.isNullOrEmpty()) {
             binding.cardExternalLinks.visibility = View.VISIBLE
+            val links = recipe.externalRecipes.toMutableList()
             val adapter = ExternalLinkDetailAdapter(
-                recipe.externalRecipes!!,
+                links,
+                canEdit = recipe.creatorId == PreferenceManager.userId,
                 onCopyClick = { url ->
                     // 复制链接到剪贴板
                     copyToClipboard(url)
@@ -314,8 +317,12 @@ class RecipeDetailActivity : AppCompatActivity() {
                     // 点击外部链接，在浏览器中打开
                     android.util.Log.d("RecipeDetail", "准备打开外部链接: $url")
                     openUrlInBrowser(url)
+                },
+                onNoteEdit = { index, link ->
+                    editExternalLinkNote(recipe, links, index, link)
                 }
             )
+            externalLinkAdapter = adapter
             binding.recyclerExternalLinks.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
             binding.recyclerExternalLinks.adapter = adapter
         } else {
@@ -344,6 +351,42 @@ class RecipeDetailActivity : AppCompatActivity() {
             toggleDislike()
         }
         returnUpdatedRecipe()
+    }
+
+    private fun editExternalLinkNote(recipe: Recipe, links: MutableList<com.familyrecipes.android.data.model.ExternalRecipe>,
+                                     index: Int, link: com.familyrecipes.android.data.model.ExternalRecipe) {
+        val input = Ui.field(this, getString(R.string.link_notes), link.notes.orEmpty(), true).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
+            minLines = 3
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.link_note_title)
+            .setView(Ui.scroll(this, Ui.box(this, 8).apply { addView(input) }))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val note = input.text?.toString().orEmpty().trim()
+                it.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        Ui.ok(ApiClient.getService().updateExternalLinkNote(
+                            id = recipe.id!!, linkId = link.id!!, body = mapOf("note" to note)))
+                        links[index] = link.copy(notes = note)
+                        externalLinkAdapter?.notifyItemChanged(index)
+                        dialog.dismiss()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Ui.toast(this@RecipeDetailActivity, e)
+                    } finally {
+                        it.isEnabled = true
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun loadComments() {
@@ -618,14 +661,17 @@ class RecipeDetailActivity : AppCompatActivity() {
  */
 class ExternalLinkDetailAdapter(
     private val links: List<com.familyrecipes.android.data.model.ExternalRecipe>,
+    private val canEdit: Boolean,
     private val onCopyClick: (String) -> Unit,
-    private val onOpenClick: (String) -> Unit
+    private val onOpenClick: (String) -> Unit,
+    private val onNoteEdit: (Int, com.familyrecipes.android.data.model.ExternalRecipe) -> Unit
 ) : androidx.recyclerview.widget.RecyclerView.Adapter<ExternalLinkDetailAdapter.LinkViewHolder>() {
 
     class LinkViewHolder(view: android.view.View) : androidx.recyclerview.widget.RecyclerView.ViewHolder(view) {
         val ivThumbnail: android.widget.ImageView = view.findViewById(com.familyrecipes.android.R.id.iv_thumbnail)
         val tvTitle: android.widget.TextView = view.findViewById(com.familyrecipes.android.R.id.tv_title)
         val tvNotes: android.widget.TextView = view.findViewById(com.familyrecipes.android.R.id.tv_link_notes)
+        val tvNoteEdit: android.widget.TextView = view.findViewById(com.familyrecipes.android.R.id.tv_note_edit)
         val btnCopy: android.widget.ImageView = view.findViewById(com.familyrecipes.android.R.id.btn_copy)
         val btnOpen: android.widget.ImageView = view.findViewById(com.familyrecipes.android.R.id.btn_open)
     }
@@ -645,7 +691,11 @@ class ExternalLinkDetailAdapter(
         holder.ivThumbnail.contentDescription=platform.label
         holder.tvNotes.text=link.notes.orEmpty()
         holder.tvNotes.visibility=if(link.notes.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
-        
+        holder.tvNoteEdit.visibility = if (canEdit) android.view.View.VISIBLE else android.view.View.GONE
+        holder.tvNoteEdit.text = holder.itemView.context.getString(
+            if (link.notes.isNullOrBlank()) R.string.link_note_add else R.string.link_note_edit)
+        holder.tvNoteEdit.setOnClickListener { onNoteEdit(position, link) }
+
         holder.itemView.setOnClickListener { onOpenClick(link.url) }
         holder.tvTitle.setOnClickListener { onOpenClick(link.url) }
 

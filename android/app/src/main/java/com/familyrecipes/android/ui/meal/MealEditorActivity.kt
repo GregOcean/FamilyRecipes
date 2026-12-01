@@ -159,131 +159,123 @@ class MealEditorActivity : AppCompatActivity() {
         ready = false
         root.removeAllViews()
         val isPrep = model.kind == "prep"
-        val heading=Ui.row(this)
-        heading.addView(Ui.back(this){finish()})
-        heading.addView(Ui.text(this,getString(R.string.menu_title),22f,true))
+        val heading = Ui.row(this)
+        heading.addView(Ui.back(this) { finish() })
+        heading.addView(Ui.text(this, getString(R.string.menu_title), 22f, true))
         root.addView(heading)
         val editable = model.ownerId == null || model.ownerId == PreferenceManager.userId
 
         title = Ui.field(this, UiStrings.s(com.familyrecipes.android.R.string.ui_8ee9f276a6), model.title)
         root.addView(title)
 
-        // 1. 这一餐：先确认时间，再决定吃什么。
-        val details=Ui.box(this,0).apply{visibility=android.view.View.GONE}
-        root.addView(Ui.button(this,getString(R.string.menu_details)){details.visibility=if(details.visibility==android.view.View.GONE)android.view.View.VISIBLE else android.view.View.GONE})
-        root.addView(details, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        // 先确认这一餐的时间，始终保持可见，不再藏在“时间与餐次”按钮后。
+        root.addView(Ui.text(this, getString(R.string.menu_details), 13f, true).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, 0, 0, dp(4))
+        })
         date = Ui.field(this, getString(R.string.review_date_hint), model.mealDate.orEmpty()).apply {
-            isFocusable=false
+            isFocusable = false
             setOnClickListener {
-                val current=runCatching{java.time.LocalDate.parse(text.toString())}.getOrDefault(java.time.LocalDate.now())
-                val picker=android.app.DatePickerDialog(this@MealEditorActivity,{_,year,month,day->
-                    setText(java.time.LocalDate.of(year,month+1,day).toString())
-                },current.year,current.monthValue-1,current.dayOfMonth)
-                picker.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,getString(R.string.review_clear_date)){_,_->setText("")}
+                val current = runCatching { java.time.LocalDate.parse(text.toString()) }.getOrDefault(java.time.LocalDate.now())
+                val picker = android.app.DatePickerDialog(this@MealEditorActivity, { _, year, month, day ->
+                    setText(java.time.LocalDate.of(year, month + 1, day).toString())
+                }, current.year, current.monthValue - 1, current.dayOfMonth)
+                picker.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, getString(R.string.review_clear_date)) { _, _ -> setText("") }
                 picker.show()
             }
         }
-        details.addView(date)
         meal = model.meal.orEmpty()
         val meals = listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_7dc2d8a222), "早餐", "午餐", "晚餐", "加餐")
-        val select =
-            Ui.select(this, meals.map{UiStrings.domain(it)}, meals.indexOf(meal).coerceAtLeast(0)) {
-                meal = if (it == 0) "" else meals[it]
-                if(ready)saved=false
-                draft()
-            }
-        details.addView(select)
+        val select = Ui.select(this, meals.map { UiStrings.domain(it) }, meals.indexOf(meal).coerceAtLeast(0)) {
+            meal = if (it == 0) "" else meals[it]
+            if (ready) saved = false
+            draft()
+        }
+        val schedule = Ui.card(this).apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        val scheduleRow = Ui.row(this)
+        scheduleRow.addView(date, LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = dp(8) })
+        scheduleRow.addView(select, LinearLayout.LayoutParams(0, -2, 1f))
+        schedule.addView(scheduleRow)
+        root.addView(schedule, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
 
-        // 2. 菜单：备菜按“菜 → 所需食材”展示。
-
+        // 菜单：备菜按“菜 → 所需食材”展示。
         val dishHead = Ui.row(this)
         dishHead.addView(sectionTitle(getString(R.string.meal_dish_list)).apply { setPadding(0, dp(12), 0, dp(2)) }, LinearLayout.LayoutParams(0, -2, 1f))
         if (isPrep && editable) {
-            dishHead.addView(
-                Ui.button(this, getString(R.string.meal_auto_link), false) { autoLinkDishes() }.apply {
-                    textSize = 12f
-                    minHeight = dp(34)
-                    minimumHeight = dp(34)
-                    insetTop = 0
-                    insetBottom = 0
-                    setPadding(dp(8), 0, dp(8), 0)
-                },
-                LinearLayout.LayoutParams(-2, dp(38)))
+            dishHead.addView(Ui.pillButton(this, getString(R.string.meal_auto_link_short)) { autoLinkDishes() },
+                LinearLayout.LayoutParams(-2, -2))
         }
         root.addView(dishHead)
-        dishList=Ui.box(this,0);root.addView(dishList)
+        dishList = Ui.box(this, 0)
+        root.addView(dishList)
         renderDishes()
 
-        // 3. 文字添加：一行一道菜，冒号后接食材。
-
-        textAdd = Ui.field(this, getString(R.string.menu_input_hint), rawDraft, multi = true).apply { minLines = 2;doAfterTextChanged{rawDraft=it.toString();if(ready)DraftWrites.put(account,"text:$key",rawDraft)} }
-        root.addView(textAdd)
-        root.addView(Ui.button(this, getString(R.string.meal_parse_add)) { addFromText() },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        val choose =
-            Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_805cb9cde8)) {
+        // 文字添加：输入后点“加入清单”，或直接点底部“保存”。
+        textAdd = Ui.field(this, getString(R.string.menu_input_hint), rawDraft, multi = true).apply {
+            minLines = 2
+            doAfterTextChanged { rawDraft = it.toString(); if (ready) DraftWrites.put(account, "text:$key", rawDraft) }
+        }
+        if (editable) {
+            root.addView(textAdd)
+            val addRow = Ui.row(this).apply { gravity = android.view.Gravity.END }
+            addRow.addView(Ui.pillButton(this, getString(R.string.meal_pick_recipe_short)) {
                 picker.launch(Intent(this, RecipePickerActivity::class.java))
-            }
-        root.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            })
+            addRow.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            addRow.addView(Ui.pillButton(this, getString(R.string.meal_add_to_list)) { addFromText() },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            root.addView(addRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
 
-        // 4. 备菜的采购清单，按食材逐项打勾。
+        // 备菜的采购清单：直接展开，不再用一个孤零零的按钮来切换。
         if (isPrep) {
-            val shoppingSection=Ui.box(this,0).apply{visibility=if(model.shopping.isEmpty())android.view.View.GONE else android.view.View.VISIBLE}
-            root.addView(Ui.button(this,getString(R.string.menu_shopping)){shoppingSection.visibility=if(shoppingSection.visibility==android.view.View.GONE)android.view.View.VISIBLE else android.view.View.GONE})
+            root.addView(sectionTitle(getString(R.string.menu_shopping)))
+            val shoppingSection = Ui.box(this, 0)
             root.addView(shoppingSection)
-            if(editable)shoppingSection.addView(Ui.button(this,getString(R.string.meal_generate_ingredients)){generateIngredients()})
+            if (editable) {
+                shoppingSection.addView(Ui.pillButton(this, getString(R.string.meal_generate_short)) { generateIngredients() },
+                    LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(6) })
+            }
             shoppingList = Ui.box(this, 0)
             shoppingSection.addView(shoppingList)
             renderShopping()
-            val addRow = Ui.row(this)
-            val itemAdd = Ui.field(this, getString(R.string.meal_add_shopping_hint)).apply {
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
-            }
-            addRow.addView(itemAdd)
-            addRow.addView(Ui.button(this, getString(R.string.meal_parse_add)) {
-                val name = itemAdd.text.toString().trim()
-                if (name.isNotBlank()) {
-                    saved = false
-                    model = model.copy(shopping = mergeShopping(model.shopping, listOf(name)))
-                    itemAdd.setText("")
-                    renderShopping()
-                    draft()
+            if (editable) {
+                val addRow = Ui.row(this)
+                val itemAdd = Ui.field(this, getString(R.string.meal_add_shopping_hint)).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
                 }
-            })
-            shoppingSection.addView(addRow)
+                addRow.addView(itemAdd)
+                addRow.addView(Ui.pillButton(this, getString(R.string.meal_add_short)) {
+                    val name = itemAdd.text.toString().trim()
+                    if (name.isNotBlank()) {
+                        saved = false
+                        model = model.copy(shopping = mergeShopping(model.shopping, listOf(name)))
+                        itemAdd.setText("")
+                        renderShopping()
+                        draft()
+                    }
+                })
+                shoppingSection.addView(addRow)
+            }
         }
 
         listOf(title, date).forEach {
             it.isEnabled = editable
-            it.doAfterTextChanged { if(ready && !busy)saved=false;draft() }
+            it.doAfterTextChanged { if (ready && !busy) saved = false; draft() }
         }
         textAdd.isEnabled = editable
-        choose.isEnabled = editable
         select.isEnabled = editable
+
         if (editable) {
-            root.addView(Ui.button(this, getString(R.string.menu_save), true) { save(false) },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            root.addView(Ui.button(this, getString(R.string.menu_send)) { save(true) },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            root.addView(Ui.button(this, getString(R.string.meal_save_short), true) { save(false) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            val shareRow = Ui.row(this).apply { gravity = android.view.Gravity.END }
+            shareRow.addView(Ui.pillButton(this, getString(R.string.meal_save_share)) { save(true) })
+            root.addView(shareRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        } else {
+            root.addView(Ui.button(this, getString(R.string.meal_save_short), true) { saveCopyAsPrep() },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
-        if (!editable)
-            root.addView(
-                Ui.button(this, getString(R.string.menu_prepare)) {
-                    val snapshot = value()
-                    model =
-                        snapshot.copy(
-                            id = null,
-                            ownerId = null,
-                            revision = null,
-                            kind = "prep",
-                            sourceId = snapshot.id,
-                            kitchenId = PreferenceManager.currentKitchenId)
-                    key = "meal:${java.util.UUID.randomUUID()}"
-                    saved = false
-                    draw()
-                    draft()
-                },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         ready = true
     }
 
@@ -479,12 +471,13 @@ class MealEditorActivity : AppCompatActivity() {
                         draft()
                     }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Ui.button(this, getString(R.string.meal_remove_item)) {
-                if(model.ownerId!=null&&model.ownerId!=PreferenceManager.userId)return@button
-                saved = false
-                model = model.copy(shopping = model.shopping.filterIndexed { j, _ -> j != i })
-                renderShopping(); draft()
-            }.apply { textSize = 13f; minHeight = (36 * resources.displayMetrics.density).toInt() })
+            if (model.ownerId == null || model.ownerId == PreferenceManager.userId) {
+                row.addView(Ui.pillButton(this, getString(R.string.meal_remove_item)) {
+                    saved = false
+                    model = model.copy(shopping = model.shopping.filterIndexed { j, _ -> j != i })
+                    renderShopping(); draft()
+                })
+            }
             shoppingList.addView(row)
         }
     }
@@ -611,9 +604,39 @@ class MealEditorActivity : AppCompatActivity() {
         change(root)
     }
 
+    /** 非创建者看到别人的菜单时，直接保存一份自己的备菜副本。 */
+    private fun saveCopyAsPrep() {
+        if (busy) return
+        val snapshot = value()
+        if (snapshot.title.isBlank()) {
+            title.error = UiStrings.s(com.familyrecipes.android.R.string.ui_856d0df5f2)
+            return
+        }
+        val copy = snapshot.copy(
+            id = null,
+            ownerId = null,
+            revision = null,
+            kind = "prep",
+            sourceId = snapshot.id,
+            kitchenId = PreferenceManager.currentKitchenId ?: snapshot.kitchenId)
+        busy = true
+        enableEditing(false)
+        lifecycleScope.launch {
+            try {
+                Ui.data(ApiClient.getService().saveMeal(copy))
+                saved = true
+                setResult(RESULT_OK)
+                Toast.makeText(this@MealEditorActivity, getString(R.string.meal_saved_copy), Toast.LENGTH_SHORT).show()
+                finish()
+            } catch (e: CancellationException) { throw e }
+              catch (e: Exception) { Ui.toast(this@MealEditorActivity, e) }
+              finally { busy = false; enableEditing(true) }
+        }
+    }
+
     private fun save(share: Boolean) {
         if (busy) return
-        if(textAdd.text.isNotBlank())addFromText()
+        if(::textAdd.isInitialized && textAdd.text.isNotBlank())addFromText()
         val v = value()
         if (v.title.isBlank()) {
             title.error = UiStrings.s(com.familyrecipes.android.R.string.ui_856d0df5f2)

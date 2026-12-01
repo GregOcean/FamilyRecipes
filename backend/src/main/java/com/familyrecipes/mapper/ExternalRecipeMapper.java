@@ -17,6 +17,12 @@ public interface ExternalRecipeMapper {
             "VALUES(#{recipeId}, #{title}, #{url}, #{source}, #{thumbnail}, #{addedBy}, #{notes}, #{sortOrder})")
     int insert(ExternalRecipe externalRecipe);
 
+    @Select("SELECT * FROM external_recipe WHERE id = #{id} AND recipe_id = #{recipeId}")
+    ExternalRecipe findOwned(Long id, Long recipeId);
+
+    @Update("UPDATE external_recipe SET notes = #{notes} WHERE id = #{id} AND recipe_id = #{recipeId}")
+    int updateNotes(Long id, Long recipeId, String notes);
+
     @Delete("DELETE FROM external_recipe WHERE id = #{id}")
     int delete(Long id);
     

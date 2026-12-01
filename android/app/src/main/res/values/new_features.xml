@@ -173,4 +173,23 @@
     <string name="tag_alert_count">%1$d 个新标签</string>
     <string name="tag_alert_text">%1$s 在 %3$s 给你贴了「%2$s」</string>
     <string name="tag_alert_empty">还没有人给你贴标签</string>
+    <string name="chat_multi_ingredients">多个食材</string>
+    <string name="chat_multi_preferences">多个个人喜好</string>
+    <string name="chat_pick_ingredients">选择要发到群里的食材</string>
+    <string name="chat_pick_preferences">选择要发到群里的口味</string>
+    <string name="chat_send_selected">发送所选</string>
+    <string name="chat_selected_count">已选 %1$d 项</string>
+    <string name="chat_empty_inventory">库存里还没有食材</string>
+    <string name="chat_empty_preferences">还没有个人喜好</string>
+    <string name="chat_share_ingredients_title">食材清单</string>
+    <string name="chat_share_preferences_title">我的口味</string>
+    <string name="chat_ingredient_fallback">食材</string>
+    <string name="meal_auto_link_short">匹配菜谱</string>
+    <string name="meal_pick_recipe_short">＋ 从菜谱选</string>
+    <string name="meal_add_to_list">加入清单</string>
+    <string name="meal_generate_short">生成采购</string>
+    <string name="meal_add_short">添加</string>
+    <string name="meal_save_short">保存</string>
+    <string name="meal_save_share">保存并转发</string>
+    <string name="meal_saved_copy">已保存到我的备菜</string>
 </resources>

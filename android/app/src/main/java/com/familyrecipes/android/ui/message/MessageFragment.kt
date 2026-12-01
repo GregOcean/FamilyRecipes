@@ -171,8 +171,8 @@ class MessageFragment : Fragment() {
             getString(if(favoriteCount>0)R.string.favorite_alert_count else R.string.favorite_alert_empty,favoriteCount),R.drawable.ic_book_outline,
             Ui.blue,Ui.warm) {startActivity(Intent(requireContext(),FavoriteNotificationsActivity::class.java))})
         list.addView(Ui.entry(requireContext(),getString(R.string.tag_alerts),
-            getString(if(tagCount>0)R.string.tag_alert_count else R.string.tag_alert_empty,tagCount),R.drawable.ic_friends,
-            Ui.purple,Ui.warm) {startActivity(Intent(requireContext(),TagNotificationsActivity::class.java))})
+            getString(if(tagCount>0)R.string.tag_alert_count else R.string.tag_alert_empty,tagCount),R.drawable.ic_tag_note,
+            Ui.primaryDark,Ui.warm) {startActivity(Intent(requireContext(),TagNotificationsActivity::class.java))})
         list.addView(Ui.entry(requireContext(),getString(R.string.friends_title),
             if(invitationCount>0)getString(R.string.friend_incoming_count,invitationCount) else getString(R.string.friend_entry_hint),R.drawable.ic_friends,
             requireContext().getColor(R.color.message_friend_icon),requireContext().getColor(R.color.message_friend_bg)) {

@@ -50,9 +50,9 @@ class TagNotificationsActivity : AppCompatActivity() {
                         this@TagNotificationsActivity,
                         getString(R.string.tag_alert_text, n.actorName, n.tagText, n.groupName),
                         n.createdAt,
-                        R.drawable.ic_friends,
-                        Ui.warm,
-                        Ui.pale) {
+                        R.drawable.ic_tag_note,
+                        Ui.primaryDark,
+                        Ui.warm) {
                         startActivity(Intent(
                             this@TagNotificationsActivity, PreferencesActivity::class.java))
                     })
@@ -67,7 +67,7 @@ class TagNotificationsActivity : AppCompatActivity() {
                     list.addView(Ui.text(this@TagNotificationsActivity, getString(R.string.tag_alert_empty)))
                 if (page.items.isNotEmpty()) {
                     try {
-                        Ui.data(ApiClient.getService().readTagNotifications(mapOf(
+                        Ui.ok(ApiClient.getService().readTagNotifications(mapOf(
                             "throughId" to page.items.first().id,
                             "fromId" to page.items.take(50).last().id)))
                         TagNotifications.sync()

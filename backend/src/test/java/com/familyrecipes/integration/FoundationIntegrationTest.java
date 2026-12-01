@@ -510,6 +510,11 @@ class FoundationIntegrationTest {
         assertEquals(List.of("步骤","视频"), saved.stream().map(ExternalRecipe::getTitle).toList());
         assertEquals("更新备注",saved.get(0).getNotes());
         assertEquals(List.of(0,1),saved.stream().map(ExternalRecipe::getSortOrder).toList());
+        ExternalRecipe first = saved.get(0);
+        final Long recipeId = r.getId();
+        recipes.updateExternalLinkNote(recipeId, first.getId(), "创建者补充的备注", owner);
+        assertEquals("创建者补充的备注", recipes.getRecipeDetail(recipeId, owner).getExternalRecipes().get(0).getNotes());
+        assertThrows(ApiException.class, () -> recipes.updateExternalLinkNote(recipeId, first.getId(), "别人改的", outsider));
         ExternalRecipe c = new ExternalRecipe(); c.setRecipeId(r.getId()); c.setAddedBy(owner);
         c.setTitle("另一种做法"); c.setUrl("https://fb.watch/demo");
         recipes.addExternalRecipe(c);

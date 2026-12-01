@@ -45,6 +45,18 @@
                 android:ellipsize="end" />
 
             <TextView android:id="@+id/tv_link_notes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/text_primary" android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/tv_note_edit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="2dp"
+                android:textColor="@color/primary_dark"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- 操作按钮 -->

@@ -381,12 +381,120 @@ class GroupChatActivity : AppCompatActivity() {
         val actions=listOf(
             Triple(s(R.string.menu_title),R.drawable.ic_ui_order,{dialog.dismiss();chooseMeal("order")}),
             Triple(s(R.string.chat_share_recipe),R.drawable.ic_recipe_simple,{dialog.dismiss();recipePicker.launch(Intent(this,RecipePickerActivity::class.java))}),
-            Triple(s(R.string.chat_mention),R.drawable.ic_ui_users,{dialog.dismiss();showMembers(true)})
+            Triple(s(R.string.chat_multi_ingredients),R.drawable.ic_ui_produce,{dialog.dismiss();showMultiShare(true)}),
+            Triple(s(R.string.chat_multi_preferences),R.drawable.ic_favorite_border,{dialog.dismiss();showMultiShare(false)})
         )
         actions.chunked(2).forEach{pair->val row=Ui.row(this);pair.forEach{(title,icon,action)->
-            val tint=when(icon){R.drawable.ic_ui_order->Ui.warm;R.drawable.ic_ui_prep->Ui.green;R.drawable.ic_ui_users->Ui.purple;else->Ui.pale}
+            val tint=when(icon){R.drawable.ic_ui_order->Ui.warm;R.drawable.ic_ui_produce->Ui.green;R.drawable.ic_favorite_border->Ui.purple;else->Ui.pale}
             row.addView(Ui.tile(this,title,icon,tint,action),LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})};root.addView(row)}
     }
+    private data class MultiPick(val label: String, val detail: String, val message: String, val kind: String = "")
+
+    private fun sendText(content: String) {
+        if (content.isBlank()) return
+        if (content.length > 4000) { toast(s(R.string.chat_length)); return }
+        lifecycleScope.launch {
+            try {
+                DraftWrites.flush()
+                ChatRepository.enqueue(account, groupId, content)
+                requestSync()
+            } catch (e: CancellationException) { throw e }
+              catch (e: Exception) { Ui.toast(this@GroupChatActivity, e) }
+        }
+    }
+
+    private fun showMultiShare(ingredients: Boolean) {
+        val (dialog, root) = sheet(s(if (ingredients) R.string.chat_pick_ingredients else R.string.chat_pick_preferences))
+        val body = Ui.box(this, 0)
+        val count = Ui.text(this, "", 13f).apply { setTextColor(Ui.muted); setPadding(dp(4), dp(6), 0, 0) }
+        var picks: List<MultiPick> = emptyList()
+        val selected = mutableSetOf<Int>()
+        val send = Ui.button(this, s(R.string.chat_send_selected), true) {
+            val chosen = selected.sorted().mapNotNull { picks.getOrNull(it) }
+            if (chosen.isEmpty()) return@button
+            val content = if (ingredients) {
+                buildString {
+                    append(s(R.string.chat_share_ingredients_title)).append('\n')
+                    chosen.forEach { append("• ").append(it.label).append('\n') }
+                }.trim()
+            } else {
+                buildString {
+                    append(s(R.string.chat_share_preferences_title)).append('\n')
+                    listOf("LIKE" to R.string.preference_like, "AVOID" to R.string.preference_avoid).forEach { (kind, label) ->
+                        val group = chosen.filter { it.kind == kind }
+                        if (group.isNotEmpty()) append(getString(label)).append("：").append(group.joinToString("、") { it.message }).append('\n')
+                    }
+                }.trim()
+            }
+            dialog.dismiss()
+            sendText(content)
+        }.apply { isEnabled = false; alpha = 0.45f }
+        root.addView(body, LinearLayout.LayoutParams(-1, -2))
+        root.addView(count, LinearLayout.LayoutParams(-1, -2))
+        root.addView(send, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        fun render() {
+            body.removeAllViews()
+            if (picks.isEmpty()) {
+                body.addView(Ui.text(this, s(if (ingredients) R.string.chat_empty_inventory else R.string.chat_empty_preferences), 15f))
+                count.text = ""
+                send.isEnabled = false
+                send.alpha = 0.45f
+                return
+            }
+            picks.forEachIndexed { index, pick ->
+                val row = Ui.row(this).apply { setPadding(0, 0, 0, dp(2)) }
+                val check = CheckBox(this).apply {
+                    text = pick.label
+                    textSize = 15f
+                    setTextColor(Ui.ink)
+                    isChecked = false
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selected.add(index) else selected.remove(index)
+                        count.text = getString(R.string.chat_selected_count, selected.size)
+                        send.isEnabled = selected.isNotEmpty()
+                        send.alpha = if (selected.isEmpty()) 0.45f else 1f
+                    }
+                }
+                row.addView(check, LinearLayout.LayoutParams(0, -2, 1f))
+                if (pick.detail.isNotBlank()) {
+                    row.addView(Ui.text(this, pick.detail, 12f).apply { setTextColor(Ui.muted); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                        LinearLayout.LayoutParams(0, -2, 0.55f))
+                }
+                body.addView(row)
+            }
+            count.text = getString(R.string.chat_selected_count, selected.size)
+            send.isEnabled = selected.isNotEmpty()
+            send.alpha = if (selected.isEmpty()) 0.45f else 1f
+        }
+
+        lifecycleScope.launch {
+            try {
+                picks = if (ingredients) {
+                    Ui.data(ApiClient.getService().getFridgeItems()).filter { it.status != FridgeItem.STATUS_CONSUMED }.map {
+                        val name = it.displayName?.takeIf { value -> value.isNotBlank() }
+                            ?: it.ingredient?.name ?: getString(R.string.chat_ingredient_fallback)
+                        MultiPick(name, it.amount.orEmpty(), name)
+                    }
+                } else {
+                    Ui.data(ApiClient.getService().preferences()).map {
+                        val name = it.ingredientName.takeIf { value -> value.isNotBlank() } ?: it.note.take(30)
+                        val label = if (it.kind == "AVOID") getString(R.string.preference_avoid) else getString(R.string.preference_like)
+                        MultiPick("$label · $name", it.recipeName.orEmpty(), name, it.kind)
+                    }
+                }
+                if (dialog.isShowing) render()
+            } catch (e: CancellationException) { throw e }
+              catch (e: Exception) {
+                if (dialog.isShowing) {
+                    body.removeAllViews()
+                    body.addView(Ui.text(this@GroupChatActivity, s(R.string.chat_failed_load), 15f))
+                    body.addView(Ui.button(this@GroupChatActivity, s(R.string.chat_failed_load)) { dialog.dismiss(); showMultiShare(ingredients) })
+                }
+            }
+        }
+    }
+
     private fun chooseMeal(kind: String) {
         val (dialog,root)=sheet(s(R.string.menu_title))
         val body=Ui.box(this,0);root.addView(body)

@@ -263,6 +263,15 @@ public class RecipeController {
         }
     }
     
+    /** 菜谱创建者给某条外部做法补充/修改备注。 */
+    @PutMapping("/{id}/external-links/{linkId}/note")
+    public Result<Void> updateExternalLinkNote(@PathVariable Long id, @PathVariable Long linkId,
+                                               @RequestBody java.util.Map<String, String> body,
+                                               HttpServletRequest request) {
+        recipeService.updateExternalLinkNote(id, linkId, body.get("note"), (Long) request.getAttribute("userId"));
+        return Result.success();
+    }
+
     /**
      * 添加外链食谱（旧接口，保持向后兼容）
      */

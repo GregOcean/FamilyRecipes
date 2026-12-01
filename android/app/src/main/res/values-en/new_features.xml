@@ -173,4 +173,23 @@ Family Recipes: open to see the brand, notes and photos
     <string name="tag_alert_count">%1$d new tags</string>
     <string name="tag_alert_text">%1$s tagged you “%2$s” in %3$s</string>
     <string name="tag_alert_empty">No one has tagged you yet</string>
+    <string name="chat_multi_ingredients">Multiple ingredients</string>
+    <string name="chat_multi_preferences">Multiple preferences</string>
+    <string name="chat_pick_ingredients">Choose ingredients to share</string>
+    <string name="chat_pick_preferences">Choose preferences to share</string>
+    <string name="chat_send_selected">Send selected</string>
+    <string name="chat_selected_count">%1$d selected</string>
+    <string name="chat_empty_inventory">No ingredients in stock yet</string>
+    <string name="chat_empty_preferences">No preferences yet</string>
+    <string name="chat_share_ingredients_title">Ingredients</string>
+    <string name="chat_share_preferences_title">My preferences</string>
+    <string name="chat_ingredient_fallback">Ingredient</string>
+    <string name="meal_auto_link_short">Match recipes</string>
+    <string name="meal_pick_recipe_short">＋ From recipe</string>
+    <string name="meal_add_to_list">Add to list</string>
+    <string name="meal_generate_short">Build list</string>
+    <string name="meal_add_short">Add</string>
+    <string name="meal_save_short">Save</string>
+    <string name="meal_save_share">Save and share</string>
+    <string name="meal_saved_copy">Saved to my prep</string>
 </resources>

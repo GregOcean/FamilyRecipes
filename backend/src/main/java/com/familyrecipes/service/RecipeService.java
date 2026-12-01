@@ -441,6 +441,17 @@ public class RecipeService {
         externalRecipeMapper.insert(externalRecipe);
     }
 
+    /** 只允许菜谱创建者修改单条外部做法的备注。 */
+    @Transactional
+    public void updateExternalLinkNote(Long recipeId, Long linkId, String notes, Long userId) {
+        access.requireEdit(recipeId, userId);
+        if (notes != null && notes.length() > 2000)
+            throw new com.familyrecipes.common.ApiException(400, "备注最多2000字");
+        ExternalRecipe link = externalRecipeMapper.findOwned(linkId, recipeId);
+        if (link == null) throw new com.familyrecipes.common.ApiException(404, "做法链接不存在");
+        externalRecipeMapper.updateNotes(linkId, recipeId, notes == null ? "" : notes.trim());
+    }
+
     /**
      * 记录烹饪（增加烹饪次数）
      */

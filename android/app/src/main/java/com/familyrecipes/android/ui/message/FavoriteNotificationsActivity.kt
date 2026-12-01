@@ -41,7 +41,7 @@ class FavoriteNotificationsActivity:AppCompatActivity() {
             if(list.childCount==0)list.addView(Ui.text(this@FavoriteNotificationsActivity,getString(R.string.favorite_alert_empty)))
             if(page.items.isNotEmpty()) {
                 try {
-                    Ui.data(ApiClient.getService().readFavoriteNotifications(mapOf("throughId" to page.items.first().id,"fromId" to page.items.take(50).last().id)))
+                    Ui.ok(ApiClient.getService().readFavoriteNotifications(mapOf("throughId" to page.items.first().id,"fromId" to page.items.take(50).last().id)))
                     FavoriteNotifications.sync()
                 }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@FavoriteNotificationsActivity,e)}
             }

@@ -561,8 +561,7 @@ class MainActivity : AppCompatActivity() {
                         isAllCaps = false
                         textSize = if (add) 22f else 10f
                         typeface = android.graphics.Typeface.create(
-                            "sans-serif-rounded",
-                            if (add || selectedItem) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                            "sans-serif-rounded", android.graphics.Typeface.BOLD)
                         minimumWidth = 0
                         minWidth = 0
                         minimumHeight = 44.dp()
