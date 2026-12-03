@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingPage: String? = null
     private var pendingLaunch: Intent? = null
     private var pendingNeedsKitchen = false
+    private var pendingSources: String? = null
     private var kitchenJob: Job? = null
     private var selected = "recipes"
     private var mealTab = "prep"
@@ -56,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         pendingPage = state?.getString("pending_page")
         pendingLaunch = state?.getParcelable("pending_launch")
         pendingNeedsKitchen = state?.getBoolean("pending_kitchen") ?: false
+        pendingSources = state?.getString("pending_sources")
         mealTab = if (state?.getString("meal_tab") == "order") "order" else "prep"
         drawer = DrawerLayout(this)
         val shell = Ui.box(this, 0)
@@ -245,7 +247,11 @@ class MainActivity : AppCompatActivity() {
         }
         section(getString(R.string.nav_section_mine))
         entry(R.string.my_recipes.let { getString(it) }, R.drawable.ic_book_outline) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.MyCreatedRecipesActivity::class.java))
+            pendingSources = "created"
+            if (!PreferenceManager.isLoggedIn()) {
+                pendingPage = "recipes"
+                showPage("profile")
+            } else showPage("recipes")
         }
         entry(getString(R.string.preferences_title), R.drawable.ic_favorite_border) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
@@ -425,6 +431,7 @@ class MainActivity : AppCompatActivity() {
         out.putString("pending_page", pendingPage)
         out.putParcelable("pending_launch", pendingLaunch)
         out.putBoolean("pending_kitchen", pendingNeedsKitchen)
+        out.putString("pending_sources", pendingSources)
         out.putString("meal_tab", mealTab)
     }
 
@@ -442,7 +449,11 @@ class MainActivity : AppCompatActivity() {
                 "meals" -> MealFragment()
                 "messages" -> MessageFragment()
                 "profile" -> ProfileFragment()
-                else -> RecipeListFragment()
+                else -> RecipeListFragment().apply {
+                    if (page == "recipes") pendingSources?.let { value ->
+                        arguments = Bundle().apply { putString("sources", value) }
+                    }
+                }
             }
         val tag = "main:$page"
         val transaction = supportFragmentManager.beginTransaction()
@@ -455,7 +466,13 @@ class MainActivity : AppCompatActivity() {
             supportFragmentManager.executePendingTransactions()
             (supportFragmentManager.findFragmentByTag(tag) as? MealFragment)?.showTab(mealTab)
         }
-        if(page=="recipes")setRecipeSearchQuery((found as? RecipeListFragment)?.currentQuery().orEmpty())
+        if(page=="recipes"){
+            supportFragmentManager.executePendingTransactions()
+            val list=(supportFragmentManager.findFragmentByTag(tag) as? RecipeListFragment)
+            pendingSources?.let { list?.applySources(it) }
+            pendingSources=null
+            setRecipeSearchQuery(list?.currentQuery().orEmpty())
+        }
         if(page=="stock") {
             supportFragmentManager.executePendingTransactions()
             val fridge = supportFragmentManager.findFragmentByTag(tag) as? FridgeFragment

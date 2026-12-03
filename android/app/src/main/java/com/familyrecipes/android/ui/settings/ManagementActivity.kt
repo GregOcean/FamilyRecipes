@@ -25,6 +25,7 @@ class ManagementActivity : AppCompatActivity() {
         groupsMode=intent.getBooleanExtra("groups",false)
         root=Ui.box(this);setContentView(Ui.scroll(this,root))
     }
+    private fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()
     override fun onResume(){super.onResume();if(!PreferenceManager.isLoggedIn() || account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return};load()}
     private fun load(){
         request?.cancel()
@@ -48,14 +49,21 @@ class ManagementActivity : AppCompatActivity() {
                         val card=Ui.card(this@ManagementActivity)
                         card.addView(Ui.text(this@ManagementActivity,k.name,20f,true))
                         card.addView(Ui.text(this@ManagementActivity,getString(com.familyrecipes.android.R.string.kitchen_group_label,k.groupName.orEmpty()),15f))
-                        card.addView(Ui.button(this@ManagementActivity,if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_33f8952802) else UiStrings.s(com.familyrecipes.android.R.string.ui_bde123ec96)){
+                        val switch=Ui.button(this@ManagementActivity,if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_33f8952802) else UiStrings.s(com.familyrecipes.android.R.string.ui_bde123ec96)){
                             if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@button}
                             PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId
                             startActivity(Intent(this@ManagementActivity,com.familyrecipes.android.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish()
-                        })
-                        if(groups.any{it.id==k.groupId && it.managerId==PreferenceManager.userId})card.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_932666cb18)){
+                        }
+                        val edit=if(groups.any{it.id==k.groupId && it.managerId==PreferenceManager.userId})Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_932666cb18)){
                             startActivity(Intent(this@ManagementActivity,KitchenEditorActivity::class.java).putExtra("id",k.id).putExtra("group",k.groupId).putExtra("name",k.name))
-                        })
+                        } else null
+                        val actions=Ui.row(this@ManagementActivity).apply{gravity=android.view.Gravity.CENTER_VERTICAL}
+                        if(edit==null) actions.addView(switch,LinearLayout.LayoutParams(-1,-2))
+                        else {
+                            actions.addView(switch,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(4)})
+                            actions.addView(edit,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(4)})
+                        }
+                        card.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
                         root.addView(card)
                     }
                 }
@@ -131,6 +139,17 @@ class GroupSettingsActivity:AppCompatActivity(){
                 if(name.text.isNullOrBlank() || name.text.toString().trim().length>100){name.error=s(com.familyrecipes.android.R.string.social_name_invalid);return@button}
                 action{Ui.ok(ApiClient.getAccountService(account).updateGroup(groupId,mapOf("name" to name.text.toString().trim(),"description" to about.text.toString().trim())))}
             })
+            val mine=group.members.orEmpty().firstOrNull{it.userId==PreferenceManager.userId}
+            root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
+            val alias=Ui.field(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias),mine?.nickname.orEmpty())
+            root.addView(alias)
+            val aliasHint=Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias_hint),13f).apply{setTextColor(Ui.muted);setPadding(0,0,0,dp(6))}
+            root.addView(aliasHint)
+            root.addView(Ui.button(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_save_alias)){
+                val value=alias.text.toString().trim()
+                if(value.length>20){alias.error=s(com.familyrecipes.android.R.string.social_alias_too_long);return@button}
+                action{Ui.ok(ApiClient.getAccountService(account).updateGroupNickname(groupId,mapOf("nickname" to value)))}
+            },LinearLayout.LayoutParams(-2,-2))
             val heading=Ui.row(this@GroupSettingsActivity)
             heading.addView(Ui.text(this@GroupSettingsActivity,"${s(com.familyrecipes.android.R.string.social_members)} · ${group.members.orEmpty().size}/${group.maxMembers?:10}",20f,true),LinearLayout.LayoutParams(0,-2,1f))
             heading.addView(Ui.button(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_add_members)){addMembers()});root.addView(heading)

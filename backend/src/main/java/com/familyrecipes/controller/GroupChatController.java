@@ -139,6 +139,15 @@ public class GroupChatController {
         }
     }
     
+    /** 修改自己在群里的昵称（备注）。 */
+    @PutMapping("/{groupId}/nickname")
+    public Result<Void> updateMyNickname(@PathVariable Long groupId,
+                                         @RequestBody Map<String, String> body,
+                                         HttpServletRequest httpRequest) {
+        groupChatService.updateMyNickname(groupId, (Long) httpRequest.getAttribute("userId"), body.get("nickname"));
+        return Result.success(null);
+    }
+
     /**
      * 退出群组
      */

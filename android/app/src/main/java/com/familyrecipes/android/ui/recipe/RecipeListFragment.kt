@@ -25,6 +25,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     internal var selectionDialog: androidx.appcompat.app.AlertDialog? = null
         private set
     private var sources = ""
+    private var sourceButton: com.familyrecipes.android.ui.design.FilterButton? = null
+    private var sourceLabel: ((String) -> String)? = null
     private var times = ""
     private var stocks = ""
     private lateinit var refresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -112,7 +114,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         stocks=state?.getString("stocks") ?: missing?.toString().orEmpty()
         seed = state?.getString("seed") ?: "0"
         scrollPosition=state?.getInt("scroll_y") ?: 0
-        sources=state?.getString("sources") ?: RecipeSources.fromLegacy(scope,origin,known)
+        sources=state?.getString("sources") ?: arguments?.getString("sources") ?: RecipeSources.fromLegacy(scope,origin,known)
         if (state == null && arguments == null) {
             val raw =
                 requireContext()
@@ -192,9 +194,10 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         }
         val sourceChoices=RecipeSources.keys.zip(listOf(getString(com.familyrecipes.android.R.string.source_created),getString(com.familyrecipes.android.R.string.source_known),getString(com.familyrecipes.android.R.string.source_favorites),getString(com.familyrecipes.android.R.string.source_shared)))
         val all=getString(com.familyrecipes.android.R.string.source_all)
-        filter(com.familyrecipes.android.R.string.filter_source,summary(sources,sourceChoices,all)) { button ->
+        sourceButton=filter(com.familyrecipes.android.R.string.filter_source,summary(sources,sourceChoices,all)) { button ->
             if(com.familyrecipes.android.util.AuthUtil.requireLogin(ctx))chooseMany(button,com.familyrecipes.android.R.string.filter_source,sourceChoices,sources,all){sources=it}
         }
+        sourceLabel={value->summary(value,sourceChoices,all)}
         var cuisineTree:List<com.familyrecipes.android.data.model.CuisineOption>?=null
         fun cuisineChoices(nodes:List<com.familyrecipes.android.data.model.CuisineOption>,depth:Int=0):List<Pair<String,String>> =
             nodes.flatMap{listOf(it.value to ("　".repeat(depth)+it.name))+cuisineChoices(it.children,depth+1)}
@@ -299,6 +302,14 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 if(rows.isEmpty())load()
             }
         }
+    }
+
+    /** 外部入口（如“我的菜谱”）切换来源筛选并重新加载。 */
+    fun applySources(value: String) {
+        if (sources == value) return
+        sources = value
+        sourceLabel?.invoke(value)?.let { sourceButton?.setValue(it) }
+        if (::list.isInitialized) load()
     }
 
     override fun onResume() {

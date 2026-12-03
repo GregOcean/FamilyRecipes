@@ -92,13 +92,7 @@
             android:name=".ui.profile.FavoriteRecipesActivity"
             android:exported="false"
             android:theme="@style/Theme.FamilyRecipes" />
-        
-        <!-- 我上传的菜谱Activity -->
-        <activity
-            android:name=".ui.profile.MyCreatedRecipesActivity"
-            android:exported="false"
-            android:theme="@style/Theme.FamilyRecipes" />
-        
+
         <!-- 添加食材Activity -->
         <activity android:name=".ui.fridge.ReceiptActivity" android:exported="false" />
         <activity

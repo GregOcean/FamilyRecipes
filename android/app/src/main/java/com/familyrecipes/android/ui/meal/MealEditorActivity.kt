@@ -75,15 +75,19 @@ class MealEditorActivity : AppCompatActivity() {
         val id =
             intent.getLongExtra("meal_id", 0).takeIf { it > 0 }
                 ?: intent.data?.lastPathSegment?.toLongOrNull()
+        val kitchenId =
+            intent.getLongExtra("kitchen_id",0).takeIf { it>0 } ?: PreferenceManager.currentKitchenId
+        val kind = intent.getStringExtra("kind") ?: "prep"
+        // 新建时同一厨房、同一类型只保留一份草稿，避免每次打开都生成新草稿。
         key =
             intent.getStringExtra("draft_key")
                 ?: state?.getString("key")
-                ?: "meal:${id?:java.util.UUID.randomUUID()}"
+                ?: if (id != null) "meal:$id" else "meal:new:${kitchenId ?: 0}:$kind"
         model =
             MealArrangement(
                 id = id,
-                kitchenId = intent.getLongExtra("kitchen_id",0).takeIf { it>0 } ?: PreferenceManager.currentKitchenId,
-                kind = intent.getStringExtra("kind") ?: "prep")
+                kitchenId = kitchenId,
+                kind = kind)
         root = Ui.box(this)
         setContentView(Ui.scroll(this, root))
         root.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)))
@@ -136,6 +140,13 @@ class MealEditorActivity : AppCompatActivity() {
                 if (stored == null && rawDraft.isNotBlank()) {
                     textAdd.setText(rawDraft)
                     addFromText()
+                } else if (stored != null) {
+                    val prefill = intent.getStringExtra("prefill_text").orEmpty().trim()
+                    if (prefill.isNotBlank() && prefill != rawDraft.trim()) {
+                        rawDraft = (rawDraft.trim() + "\n" + prefill).trim()
+                        textAdd.setText(prefill)
+                        addFromText()
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

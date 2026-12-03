@@ -95,6 +95,10 @@ public interface GroupChatMapper {
     @Select("SELECT * FROM group_member WHERE group_id = #{groupId} AND user_id = #{userId}")
     GroupMember getGroupMember(@Param("groupId") Long groupId, @Param("userId") Long userId);
     
+    /** 更新成员在本群的昵称（备注）。 */
+    @Update("UPDATE group_member SET nickname = #{nickname} WHERE group_id = #{groupId} AND user_id = #{userId}")
+    int updateMemberNickname(@Param("groupId") Long groupId, @Param("userId") Long userId, @Param("nickname") String nickname);
+
     /**
      * 更新群成员角色
      */

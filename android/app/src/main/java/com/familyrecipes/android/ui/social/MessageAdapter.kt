@@ -142,10 +142,16 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             Linkify.addLinks(text,Linkify.WEB_URLS);text.movementMethod=LinkMovementMethod.getInstance();bubble.addView(text)
             text.setOnLongClickListener{copyOrRetry(c,message);true}
         }
-        bubble.setOnLongClickListener{copyOrRetry(c,message);true};column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
         message.translation?.takeIf{it.status=="ready" && it.language==com.familyrecipes.android.data.remote.ApiClient.contentLanguage()}?.text?.takeIf{it.isNotBlank()}?.let{translation->
-            column.addView(Ui.text(c,translation,14f).apply{text=ChatMentions.decode(translation);setTextColor(Ui.muted);setPadding(dp(3),dp(5),dp(3),0)})
+            val block=Ui.text(c,"",14f).apply{
+                text=ChatMentions.decode(translation)
+                setTextColor(if(sent)Ui.onBlue else Ui.ink)
+                setPadding(dp(9),dp(7),dp(9),dp(7))
+                background=with(Ui){c.paperCard(if(sent)0x33FFFFFF else Ui.pale,12,if(sent)null else Ui.outline)}
+            }
+            bubble.addView(block,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         }
+        bubble.setOnLongClickListener{copyOrRetry(c,message);true};column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
         if(ChatContent.mentions(message.content,currentUserId) && !sent)column.addView(Ui.text(c,c.getString(R.string.chat_mentioned),13f,true).apply{setTextColor(Ui.blue);setPadding(0,dp(4),0,0)})
         if(message.id==null){
             column.addView(Ui.text(c,(if(message.localError==null)"◷ " else "❗ ")+c.getString(if(message.localError==null)R.string.chat_pending else R.string.chat_retry),13f).apply{

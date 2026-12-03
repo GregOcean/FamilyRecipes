@@ -23,6 +23,10 @@
     <string name="social_dismiss_confirm">将删除本群的聊天记录、关联厨房及其库存和安排。个人菜谱不会删除。此操作无法撤销。</string>
     <string name="social_linked_kitchens">关联厨房</string>
     <string name="social_save">保存</string>
+    <string name="social_my_alias">我在本群的昵称</string>
+    <string name="social_my_alias_hint">留空则显示用户名</string>
+    <string name="social_save_alias">保存昵称</string>
+    <string name="social_alias_too_long">群昵称最多20个字符</string>
     <string name="social_cancel">取消</string>
     <string name="social_confirm">确认</string>
     <string name="social_manager">管理员</string>

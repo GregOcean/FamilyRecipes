@@ -23,6 +23,10 @@
     <string name="social_dismiss_confirm">This deletes the group’s messages, linked kitchens, stock and meal arrangements. Personal recipes remain. This cannot be undone.</string>
     <string name="social_linked_kitchens">Linked kitchens</string>
     <string name="social_save">Save</string>
+    <string name="social_my_alias">My name in this group</string>
+    <string name="social_my_alias_hint">Leave empty to show your username</string>
+    <string name="social_save_alias">Save nickname</string>
+    <string name="social_alias_too_long">Group nickname must be 20 characters or fewer</string>
     <string name="social_cancel">Cancel</string>
     <string name="social_confirm">Confirm</string>
     <string name="social_manager">Owner</string>

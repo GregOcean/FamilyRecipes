@@ -29,9 +29,12 @@ class FriendsListActivity:AppCompatActivity(){
         if(!PreferenceManager.isLoggedIn() || intent.getStringExtra("invitation_account")?.let{it!=account}==true){Toast.makeText(this,getString(R.string.social_account_changed),Toast.LENGTH_LONG).show();finish();return}
         val root=Ui.box(this);val top=Ui.row(this)
         top.addView(Ui.back(this){finish()});top.addView(Ui.text(this,getString(R.string.friends_title),22f,true));root.addView(top)
-        val searchRow=Ui.row(this);input=Ui.field(this,getString(R.string.friend_search_hint)).apply{imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}
-        searchRow.addView(input,LinearLayout.LayoutParams(0,-2,1f));val search=Ui.button(this,getString(R.string.friend_search)){search()}
-        searchRow.addView(search);root.addView(searchRow)
+        val searchRow=Ui.row(this).apply{gravity=android.view.Gravity.CENTER_VERTICAL}
+        input=Ui.field(this,getString(R.string.friend_search_hint)).apply{imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}
+        val search=Ui.button(this,getString(R.string.friend_search)){search()}
+        searchRow.addView(input,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(8)})
+        searchRow.addView(search,LinearLayout.LayoutParams(-2,-2))
+        root.addView(searchRow)
         input.setOnEditorActionListener{_,action,_->if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){search();true}else false}
         val content=Ui.box(this,0);results=Ui.box(this,0);list=Ui.box(this,0);content.addView(results);content.addView(list)
         root.addView(Ui.scroll(this,content),LinearLayout.LayoutParams(-1,0,1f));setContentView(root)

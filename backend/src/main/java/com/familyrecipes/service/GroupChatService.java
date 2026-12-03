@@ -232,6 +232,21 @@ public class GroupChatService {
         log.info("用户{}向群组{}添加了{}个成员", operatorId, groupId, userIds.size());
     }
     
+    /** 修改自己在某个群里的昵称（备注），只影响本群展示。 */
+    @Transactional
+    public void updateMyNickname(Long groupId, Long userId, String nickname) {
+        GroupMember member = groupChatMapper.getGroupMember(groupId, userId);
+        if (member == null) throw new com.familyrecipes.common.ApiException(400, "您不在该群组中");
+        String value = nickname == null ? null : nickname.trim();
+        if (value != null && value.length() > 20)
+            throw new com.familyrecipes.common.ApiException(400, "群昵称最多20个字符");
+        if (value != null && value.chars().anyMatch(Character::isISOControl))
+            throw new com.familyrecipes.common.ApiException(400, "群昵称包含不支持的字符");
+        if (value != null && value.isEmpty()) value = null;
+        groupChatMapper.updateMemberNickname(groupId, userId, value);
+        log.info("用户{}在群组{}的昵称更新", userId, groupId);
+    }
+
     /**
      * 移除群成员
      */
