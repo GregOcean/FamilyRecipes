@@ -24,8 +24,11 @@ class LearningActivity : AppCompatActivity() {
         top.addView(Ui.text(this,getString(if(section=="advanced") R.string.learning_advanced else R.string.learning_beginner),22f,true))
         root.addView(top)
         val chapters=JSONArray(assets.open("learning/index.json").bufferedReader().use{it.readText()})
+        val english=resources.configuration.locales[0].language=="en"
+        fun title(chapter:org.json.JSONObject)=if(english)chapter.optString("title_en",chapter.getString("title")) else chapter.getString("title")
+        fun file(chapter:org.json.JSONObject)=if(english)chapter.optString("file_en",chapter.getString("file")) else chapter.getString("file")
         val file=intent.getStringExtra("chapter")
-        if(file!=null && (0 until chapters.length()).any{chapters.getJSONObject(it).getString("file")==file}) {
+        if(file!=null && (0 until chapters.length()).any{file(chapters.getJSONObject(it))==file || chapters.getJSONObject(it).getString("file")==file}) {
             web=WebView(this).apply {
                 settings.javaScriptEnabled=false
                 settings.allowFileAccess=false
@@ -47,8 +50,8 @@ class LearningActivity : AppCompatActivity() {
             val list=Ui.box(this,0)
             for(i in 0 until chapters.length()) {
                 val chapter=chapters.getJSONObject(i)
-                if(chapter.getString("section")==section) list.addView(Ui.button(this,chapter.getString("title")) {
-                    startActivity(Intent(this,LearningActivity::class.java).putExtra("section",section).putExtra("chapter",chapter.getString("file")))
+                if(chapter.getString("section")==section) list.addView(Ui.button(this,title(chapter)) {
+                    startActivity(Intent(this,LearningActivity::class.java).putExtra("section",section).putExtra("chapter",file(chapter)))
                 })
             }
             root.addView(Ui.scroll(this,list),LinearLayout.LayoutParams(-1,0,1f))

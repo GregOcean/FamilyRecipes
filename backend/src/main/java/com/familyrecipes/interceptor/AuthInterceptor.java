@@ -26,13 +26,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         boolean publicMealShare = path.matches("/api/public/meals/[0-9a-f]{32}")
             || path.matches("/api/public/meals/[0-9a-f]{32}/check");
         boolean publicPreferenceShare = path.matches("/api/public/preferences/[0-9a-f]{32}");
+        boolean publicStapleShare = path.matches("/api/public/staples/[0-9a-f]{32}");
         boolean publicRead = "GET".equals(request.getMethod()) && (
             path.equals("/api/recipes/cuisines/tree") || path.equals("/api/recipes/browse") || path.equals("/api/recipes/search") || path.matches("/api/recipes/[0-9]+") ||
             path.equals("/api/recipes/recently-cooked") || path.startsWith("/api/recipes/tags/") ||
             path.matches("/api/recipes/[0-9]+/comments") ||
             path.equals("/api/catalog/sources") || path.equals("/api/search/global") || path.startsWith("/api/config/") ||
             path.startsWith("/api/upload/files/") || path.startsWith("/api/inventory/categories/"));
-        return publicRead || publicMealShare || publicPreferenceShare || reject(response);
+        return publicRead || publicMealShare || publicPreferenceShare || publicStapleShare || reject(response);
     }
 
     private boolean reject(HttpServletResponse response) throws Exception {

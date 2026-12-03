@@ -98,7 +98,7 @@ class StaplesActivity:AppCompatActivity(){
  }}
  private fun shareExternal(s:KitchenStaple){runTask{
   val share=Ui.data(api.publicShareStaple(requireNotNull(s.id)))
-  val url=publicWebUrl()+share.path
+  val url=ApiClient.publicShareUrl(share.path)
   val send=Intent(Intent.ACTION_SEND).apply{
    type="text/plain"
    putExtra(Intent.EXTRA_SUBJECT,s.name)
@@ -106,12 +106,6 @@ class StaplesActivity:AppCompatActivity(){
   }
   startActivity(Intent.createChooser(send,getString(R.string.staple_share_external)))
  }}
- /** 生产环境 API 是 api.familyrecipes.live，分享页在 familyrecipes.live。 */
- private fun publicWebUrl():String{
-  var base=PreferenceManager.baseUrl.trimEnd('/')
-  if(base.endsWith("/api"))base=base.dropLast(4)
-  return base.replace("://api.","://")
- }
 
  private fun editor(){editing=true;header(R.string.staple_edit);val s=model!!
   fun field(label:Int,value:String,multi:Boolean=false,change:(String)->Unit){val f=Ui.field(this,getString(label),value,multi);root.addView(f);f.doAfterTextChanged{change(it.toString());persist()}}

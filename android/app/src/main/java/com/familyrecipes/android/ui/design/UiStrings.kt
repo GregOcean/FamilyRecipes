@@ -16,6 +16,10 @@ object UiStrings {
         "酸" -> s(com.familyrecipes.android.R.string.enum_778b84eb)
         "辣" -> s(com.familyrecipes.android.R.string.enum_2134a402)
         "酸辣" -> s(com.familyrecipes.android.R.string.enum_32525fa1)
+        "酸爽" -> s(com.familyrecipes.android.R.string.taste_tangy)
+        "香辣" -> s(com.familyrecipes.android.R.string.taste_spicy_aromatic)
+        "酸甜" -> s(com.familyrecipes.android.R.string.taste_sweet_sour)
+        "麻辣" -> s(com.familyrecipes.android.R.string.taste_mala)
         "清淡" -> s(com.familyrecipes.android.R.string.enum_ee489f03)
         "鲜香" -> s(com.familyrecipes.android.R.string.enum_8d8d8a5a)
         "早餐" -> s(com.familyrecipes.android.R.string.enum_edb33656)
@@ -32,6 +36,8 @@ object UiStrings {
         "待分类" -> s(com.familyrecipes.android.R.string.enum_a9ad622c)
         else -> value
     }
+    fun kitchenName(value:String):String =
+        if(value=="我的厨房") s(com.familyrecipes.android.R.string.default_kitchen_name) else value
     fun s(id:Int):String {
         val app=FamilyRecipesApp.instance
         val locales=AppCompatDelegate.getApplicationLocales()

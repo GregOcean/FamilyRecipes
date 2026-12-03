@@ -185,8 +185,14 @@ class MealEditorActivity : AppCompatActivity() {
             }
         }
         meal = model.meal.orEmpty()
-        val meals = listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_7dc2d8a222), "早餐", "午餐", "晚餐", "加餐")
-        val select = Ui.select(this, meals.map { UiStrings.domain(it) }, meals.indexOf(meal).coerceAtLeast(0)) {
+        val meals = listOf("", "早餐", "午餐", "晚餐", "加餐")
+        val labels = listOf(
+            UiStrings.s(com.familyrecipes.android.R.string.ui_7dc2d8a222),
+            UiStrings.s(com.familyrecipes.android.R.string.enum_edb33656),
+            UiStrings.s(com.familyrecipes.android.R.string.enum_3cc4b779),
+            UiStrings.s(com.familyrecipes.android.R.string.enum_96a6ae14),
+            UiStrings.s(com.familyrecipes.android.R.string.enum_601c4270))
+        val select = Ui.select(this, labels, meals.indexOf(meal).coerceAtLeast(0)) {
             meal = if (it == 0) "" else meals[it]
             if (ready) saved = false
             draft()

@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#B56A45">
-<meta name="description" content="家人分享的口味偏好，不用注册也能查看。">
 <title>口味偏好 · Family Recipes</title>
 <link rel="icon" href="/app-logo.png" type="image/png">
 <style>
@@ -13,6 +12,7 @@
 header{display:flex;align-items:center;gap:11px;padding:2px 4px 16px}
 .logo{width:42px;height:42px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}.logo img{width:100%;height:100%;display:block}
 .brand{font-weight:800;font-size:18px}.sub{color:var(--muted);font-size:13px}
+.lang{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--card);color:var(--accent-dark);border-radius:999px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer}
 .hero{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;margin-bottom:16px}
 .eyebrow{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.08em}
 h1{font-size:clamp(29px,8vw,42px);line-height:1.16;letter-spacing:-.8px;margin:8px 0 8px}
@@ -34,17 +34,41 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
 </head>
 <body>
 <div class="wrap">
-  <header><div class="logo"><img src="/app-logo.png" alt=""></div><div><div class="brand">Family Recipes</div><div class="sub" id="sub">家里的味道，认真记下来</div></div></header>
-  <main id="main"><div class="hero"><div class="empty" id="loading">正在打开…</div></div></main>
-  <footer>Made for the family · Family Recipes</footer>
+  <header><div class="logo"><img src="/app-logo.png" alt=""></div><div><div class="brand">Family Recipes</div><div class="sub" id="sub"></div></div><button class="lang" id="lang" type="button"></button></header>
+  <main id="main"><div class="hero"><div class="empty" id="loading"></div></div></main>
+  <footer id="footer"></footer>
 </div>
 <script>
-const zh={likes:'喜欢',avoid:'忌口',note:'小备注',loading:'正在打开…',error:'这个分享链接打不开了',retry:'重新打开',empty:'还没有分享任何偏好',hint:'这是家人主动分享的口味偏好，只读查看。',owner:'分享自'};
-const en={likes:'Likes',avoid:'Avoid',note:'Note',loading:'Opening…',error:'This share link is unavailable',retry:'Try again',empty:'No preferences shared yet',hint:'Shared by a family member. Read-only.',owner:'Shared by'};
-const t=navigator.language.toLowerCase().startsWith('zh')?zh:en;
-document.documentElement.lang=navigator.language.toLowerCase().startsWith('zh')?'zh-CN':'en';
-const token=new URLSearchParams(location.search).get('token');
+const copy={
+ zh:{likes:'喜欢',avoid:'忌口',note:'小备注',loading:'正在打开…',error:'这个分享链接打不开了',retry:'重新打开',empty:'还没有分享任何偏好',
+  hint:'这是家人主动分享的口味偏好，只读查看。',owner:'分享自',sub:'家里的味道，认真记下来',footer:'Made for the family · Family Recipes',
+  translating:'正在翻译…',unavailable:'暂时无法提供翻译，先显示原文。'},
+ en:{likes:'Likes',avoid:'Avoid',note:'Note',loading:'Opening…',error:'This share link is unavailable',retry:'Try again',empty:'No preferences shared yet',
+  hint:'Shared by a family member. Read-only.',owner:'Shared by',sub:'Our family’s taste, written down',footer:'Made for the family · Family Recipes',
+  translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.'}
+};
+const params=new URLSearchParams(location.search);
+const initial=params.get('lang')==='en'||params.get('lang')==='zh'?params.get('lang'):(navigator.language.toLowerCase().startsWith('zh')?'zh':'en');
+let lang=initial;
+const t=k=>copy[lang][k];
+document.documentElement.lang=lang==='en'?'en':'zh-CN';
+document.getElementById('sub').textContent=t('sub');
+document.getElementById('footer').textContent=t('footer');
+document.getElementById('loading').textContent=t('loading');
+const langButton=document.getElementById('lang');
+function updateLangButton(){langButton.textContent=lang==='en'?'中文':'English'}
+langButton.addEventListener('click',()=>{params.set('lang',lang==='en'?'zh':'en');location.search=params.toString()});
+updateLangButton();
+const token=params.get('token');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function translationStatuses(node,out){
+  if(!node||typeof node!=='object')return out;
+  for(const [key,value] of Object.entries(node)){
+    if(key==='translation_status'&&value&&typeof value==='object')out.push(...Object.values(value));
+    else if(value&&typeof value==='object')translationStatuses(value,out);
+  }
+  return out;
+}
 function section(title,items,avoid){
   if(!items.length)return '';
   return `<section class="section ${avoid?'avoid':''}"><h2><span class="dot"></span>${esc(title)}</h2><div class="items">${items.map(x=>`<div class="item"><strong>${esc(x.name||x.note)}</strong>${x.name&&x.note?`<span class="note">${esc(x.note)}</span>`:''}</div>`).join('')}</div></section>`;
@@ -53,18 +77,26 @@ function render(p){
   const likes=(p.items||[]).filter(x=>String(x.kind||'').toLowerCase()==='like'),avoid=(p.items||[]).filter(x=>String(x.kind||'').toLowerCase()!=='like');
   const owner=p.owner_name||p.ownerName||'';
   const avatar=p.avatar?`<img class="avatar" src="${esc(p.avatar)}" alt="">`:`<div class="avatar fallback">${esc((owner||'F')[0])}</div>`;
-  document.getElementById('main').innerHTML=`<div class="hero"><div class="eyebrow">FAMILY TASTE</div><h1>${esc(t.likes)} & ${esc(t.avoid)}</h1><div class="owner">${avatar}<span>${esc(t.owner)} ${esc(owner)}</span></div>${(!likes.length&&!avoid.length)?`<p class="empty">${esc(t.empty)}</p>`:''}<div class="hint">${esc(t.hint)}</div></div>${section(t.likes,likes,false)}${section(t.avoid,avoid,true)}`;
+  document.getElementById('main').innerHTML=`<div class="hero"><div class="eyebrow">FAMILY TASTE</div><h1>${esc(t('likes'))} & ${esc(t('avoid'))}</h1><div class="owner">${avatar}<span>${esc(t('owner'))} ${esc(owner)}</span></div>${(!likes.length&&!avoid.length)?`<p class="empty">${esc(t('empty'))}</p>`:''}<div class="hint">${esc(t('hint'))}</div></div>${section(t('likes'),likes,false)}${section(t('avoid'),avoid,true)}`;
+  const statuses=translationStatuses(p,[]);
+  if(lang==='en'&&statuses.some(s=>s==='pending')){
+    document.getElementById('main').appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:t('translating')}));
+    setTimeout(()=>load(true),2000);
+  }else if(lang==='en'&&statuses.some(s=>s==='unconfigured'||s==='missing')){
+    document.getElementById('main').appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:t('unavailable')}));
+  }
+  document.title=`${t('likes')} ${t('avoid')} · Family Recipes`;
 }
-(async()=>{
+(async()=>{await load(false)})();
+async function load(quiet){
   if(!token||!/^[0-9a-f]{32}$/.test(token))return fail();
   try{
-    const r=await fetch('/api/public/preferences/'+token,{headers:{'Accept-Language':navigator.language}});
+    const r=await fetch('/api/public/preferences/'+token,{headers:{'Accept-Language':lang}});
     const j=await r.json();
     if(!r.ok||j.code!==200)throw new Error(j.message||'bad');
     render(j.data);
-  }catch(e){fail();}
-})();
-function fail(){document.getElementById('main').innerHTML=`<div class="error"><h1>${esc(t.error)}</h1><a class="retry" href="">${esc(t.retry)}</a></div>`;}
+  }catch(e){if(!quiet)fail();}
+}
+function fail(){document.getElementById('main').innerHTML=`<div class="error"><h1>${esc(t('error'))}</h1><a class="retry" href="">${esc(t('retry'))}</a></div>`;}
 </script>
-</body>
-</html>
+</body></html>

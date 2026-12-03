@@ -171,7 +171,7 @@ class MealFragment : Fragment() {
             try {
                 val share = Ui.data(ApiClient.getService().publicShareMeal(mealId))
                 if (!isAdded) return@launch
-                val url = publicWebUrl() + share.path
+                val url = ApiClient.publicShareUrl(share.path)
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, title)
@@ -188,12 +188,6 @@ class MealFragment : Fragment() {
         }
     }
 
-    /** 生产环境 API 是 api.familyrecipes.live，分享页在 familyrecipes.live；本地调试保持原地址。 */
-    private fun publicWebUrl(): String {
-        var base = PreferenceManager.baseUrl.trimEnd('/')
-        if (base.endsWith("/api")) base = base.dropLast(4)
-        return base.replace("://api.", "://")
-    }
 
     /** 把自由输入拆成菜品：支持换行、顿号、逗号和分号分隔。 */
     private fun parseQuickDishes(text: String): List<MealDish> {

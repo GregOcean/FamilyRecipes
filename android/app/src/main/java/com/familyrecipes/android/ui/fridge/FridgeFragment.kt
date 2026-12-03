@@ -358,7 +358,9 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 val notes=field(UiStrings.s(com.familyrecipes.android.R.string.ui_2432b57515),draft.notes)
                 val owner=android.widget.Spinner(requireContext()).apply {
                     adapter=android.widget.ArrayAdapter(requireContext(),android.R.layout.simple_spinner_dropdown_item,
-                        listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_e0d982c2fd))+members.map { "预留给 ${it.user?.username ?: it.userId}" })
+                        listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_e0d982c2fd))+members.map {
+                            UiStrings.f(com.familyrecipes.android.R.string.fridge_reserved_for, it.user?.username ?: it.userId)
+                        })
                     setSelection(members.indexOfFirst { it.userId==draft.ownerUserId }+1)
                 }
                 box.addView(owner)
@@ -369,7 +371,7 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 box.addView(categoryLabel)
                 val classification = android.widget.Spinner(requireContext()).apply {
                     adapter = android.widget.ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item,
-                        listOf("跟随食材库：${item.ingredient?.category.orEmpty()}") + choices.map { "${it.icon.orEmpty()} ${it.name}" })
+                        listOf(UiStrings.f(com.familyrecipes.android.R.string.fridge_follow_catalog, item.ingredient?.category.orEmpty())) + choices.map { "${it.icon.orEmpty()} ${it.name}" })
                     setSelection(choices.indexOfFirst { it.id == draft.categoryOverrideId } + 1)
                 }
                 box.addView(classification)
@@ -389,7 +391,9 @@ class FridgeFragment : Fragment(), SearchableFragment {
                     override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { }
                 }
                 val scroll=android.widget.ScrollView(requireContext()).apply { addView(box) }
-                val dialog=androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("编辑 ${item.ingredient?.name ?: UiStrings.s(com.familyrecipes.android.R.string.ui_0eac8802de)}")
+                val dialog=androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(
+                    UiStrings.f(com.familyrecipes.android.R.string.fridge_edit_title,
+                        item.ingredient?.name ?: UiStrings.s(com.familyrecipes.android.R.string.ui_0eac8802de)))
                     .setView(scroll).setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c),null).setNegativeButton(UiStrings.s(com.familyrecipes.android.R.string.ui_625fb26b4b),null).create()
                 dialog.show();dialog.getButton(-1).setOnClickListener {
                     viewLifecycleOwner.lifecycleScope.launch {
@@ -490,8 +494,8 @@ class FridgeFragment : Fragment(), SearchableFragment {
         
         if (expiringCount > 0 || expiredCount > 0) {
             val message = buildString {
-                if (expiredCount > 0) append("${expiredCount}个库存已过期\n")
-                if (expiringCount > 0) append("${expiringCount}个库存即将过期")
+                if (expiredCount > 0) append(UiStrings.f(com.familyrecipes.android.R.string.fridge_expired_count, expiredCount)+"\n")
+                if (expiringCount > 0) append(UiStrings.f(com.familyrecipes.android.R.string.fridge_expiring_count, expiringCount))
             }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }

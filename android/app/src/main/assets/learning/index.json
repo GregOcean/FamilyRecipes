@@ -6,7 +6,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/%E5%8E%A8%E6%88%BF%E5%87%86%E5%A4%87.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Kitchen setup",
+    "file_en": "en/0.html"
   },
   {
     "title": "如何洗碗",
@@ -15,7 +17,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/%E5%A6%82%E4%BD%95%E6%B4%97%E7%A2%97.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "How to wash dishes",
+    "file_en": "en/1.html"
   },
   {
     "title": "如何选择现在吃什么",
@@ -24,7 +28,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/%E5%A6%82%E4%BD%95%E9%80%89%E6%8B%A9%E7%8E%B0%E5%9C%A8%E5%90%83%E4%BB%80%E4%B9%88.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "What should I eat?",
+    "file_en": "en/2.html"
   },
   {
     "title": "高压力锅",
@@ -33,7 +39,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E9%AB%98%E5%8E%8B%E5%8A%9B%E9%94%85.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Pressure cookers",
+    "file_en": "en/3.html"
   },
   {
     "title": "空气炸锅",
@@ -42,7 +50,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E7%A9%BA%E6%B0%94%E7%82%B8%E9%94%85.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Air fryers",
+    "file_en": "en/4.html"
   },
   {
     "title": "去腥",
@@ -51,7 +61,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%8E%BB%E8%85%A5.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Removing off-flavors",
+    "file_en": "en/5.html"
   },
   {
     "title": "食品安全",
@@ -60,7 +72,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E9%A3%9F%E5%93%81%E5%AE%89%E5%85%A8.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Food safety",
+    "file_en": "en/6.html"
   },
   {
     "title": "微波炉",
@@ -69,7 +83,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%BE%AE%E6%B3%A2%E7%82%89.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Microwaves",
+    "file_en": "en/7.html"
   },
   {
     "title": "学习焯水",
@@ -78,7 +94,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E7%84%AF%E6%B0%B4.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Blanching",
+    "file_en": "en/8.html"
   },
   {
     "title": "学习炒与煎",
@@ -87,7 +105,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E7%82%92%E4%B8%8E%E7%85%8E.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Stir-frying and pan-frying",
+    "file_en": "en/9.html"
   },
   {
     "title": "学习凉拌",
@@ -96,7 +116,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E5%87%89%E6%8B%8C.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Cold dishes",
+    "file_en": "en/10.html"
   },
   {
     "title": "学习腌",
@@ -105,7 +127,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E8%85%8C.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Marinating",
+    "file_en": "en/11.html"
   },
   {
     "title": "学习用刀",
@@ -114,7 +138,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E7%94%A8%E5%88%80.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Knife skills",
+    "file_en": "en/12.html"
   },
   {
     "title": "学习蒸",
@@ -123,7 +149,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E8%92%B8.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Steaming",
+    "file_en": "en/13.html"
   },
   {
     "title": "学习煮",
@@ -132,7 +160,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/learn/%E5%AD%A6%E4%B9%A0%E7%85%AE.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Boiling",
+    "file_en": "en/14.html"
   },
   {
     "title": "辅料技巧",
@@ -141,7 +171,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/advanced/%E8%BE%85%E6%96%99%E6%8A%80%E5%B7%A7.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Seasoning basics",
+    "file_en": "en/15.html"
   },
   {
     "title": "高级专业术语",
@@ -150,7 +182,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/advanced/%E9%AB%98%E7%BA%A7%E4%B8%93%E4%B8%9A%E6%9C%AF%E8%AF%AD.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Advanced cooking terms",
+    "file_en": "en/16.html"
   },
   {
     "title": "糖色的炒制",
@@ -159,7 +193,9 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/advanced/%E7%B3%96%E8%89%B2%E7%9A%84%E7%82%92%E5%88%B6.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Making caramel",
+    "file_en": "en/17.html"
   },
   {
     "title": "油温判断技巧",
@@ -168,6 +204,8 @@
     "source": "https://github.com/Anduin2017/HowToCook/blob/308cc8b7dab1da84b20e7fafdf836a715437f582/tips/advanced/%E6%B2%B9%E6%B8%A9%E5%88%A4%E6%96%AD%E6%8A%80%E5%B7%A7.md",
     "revision": "308cc8b7dab1da84b20e7fafdf836a715437f582",
     "license": "Unlicense",
-    "language": "zh"
+    "language": "zh",
+    "title_en": "Oil temperatures",
+    "file_en": "en/18.html"
   }
 ]

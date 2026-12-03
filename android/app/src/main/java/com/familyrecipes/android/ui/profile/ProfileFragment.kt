@@ -324,7 +324,7 @@ class ProfileFragment : Fragment() {
             binding.etEmail.requestFocus()
             return
         }
-        com.familyrecipes.android.util.PasswordRules.registrationError(password)?.let { error ->
+        com.familyrecipes.android.util.PasswordRules.registrationError(requireContext(), password)?.let { error ->
             binding.etPassword.error = error
             binding.etPassword.requestFocus()
             return

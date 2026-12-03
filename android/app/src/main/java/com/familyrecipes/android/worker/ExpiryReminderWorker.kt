@@ -89,8 +89,8 @@ class ExpiryReminderWorker(
             FamilyRecipesApp.NOTIFICATION_CHANNEL_ID
         )
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("今明两天有食材要用")
-            .setContentText("有 $count 个食材快到期了，今晚顺手安排一道")
+            .setContentTitle(applicationContext.getString(R.string.expiry_notification_title))
+            .setContentText(applicationContext.getString(R.string.expiry_notification_body,count))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

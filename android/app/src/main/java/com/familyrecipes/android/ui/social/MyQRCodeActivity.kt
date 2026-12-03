@@ -135,7 +135,7 @@ class MyQRCodeActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            Toast.makeText(this, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, UiStrings.f(com.familyrecipes.android.R.string.qr_save_failed, e.message.orEmpty()), Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -13,6 +13,7 @@
 header{display:flex;align-items:center;gap:11px;padding:2px 4px 16px}
 .logo{width:42px;height:42px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}.logo img{width:100%;height:100%;display:block}
 .brand{font-weight:800;font-size:18px}.sub{color:var(--muted);font-size:13px}
+.lang{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--card);color:var(--accent-dark);border-radius:999px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer}
 .hero{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;margin-bottom:16px}
 .eyebrow{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.08em}
 h1{font-size:clamp(29px,8vw,42px);line-height:1.16;letter-spacing:-.8px;margin:8px 0 8px}
@@ -35,12 +36,37 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
 <div class="wrap">
   <header>
     <span class="logo"><img src="/app-logo.png" alt=""></span>
-    <div><div class="brand">Family Recipes</div><div class="sub">家里的厨房常用品</div></div>
+    <div><div class="brand">Family Recipes</div><div class="sub" id="sub"></div></div>
+    <button class="lang" id="lang" type="button"></button>
   </header>
-  <main id="content"><div class="hero"><div class="empty">正在打开这件常用品…</div></div></main>
-  <footer>来自 Family Recipes · 不用注册也能查看</footer>
+  <main id="content"><div class="hero"><div class="empty" id="loading"></div></div></main>
+  <footer id="footer"></footer>
 </div>
 <script>
+const copy={
+ zh:{sub:'家里的厨房常用品',eyebrow:'厨房常用品',fallbackName:'这件常用品',about:'关于这件常备品',
+  hint:'这是家里常备的食材或调料。点开图片可以长按保存，需要补货时再问家里人。',
+  footer:'来自 Family Recipes · 不用注册也能查看',loading:'正在打开这件常用品…',
+  errorTitle:'这件常用品打不开',incomplete:'这个分享链接不完整，请让家里人重新发一次。',
+  notFound:'常用品不存在',retry:'重新加载',translating:'正在翻译…',unavailable:'暂时无法提供翻译，先显示原文。'},
+ en:{sub:'Pantry staples from our kitchen',eyebrow:'KITCHEN STAPLE',fallbackName:'This staple',about:'About this staple',
+  hint:'A staple kept in our kitchen. Long-press a photo to save it, and ask the family when it needs restocking.',
+  footer:'From Family Recipes · No account needed',loading:'Opening this staple…',
+  errorTitle:'This staple can’t open',incomplete:'This share link is incomplete. Ask the family to send it again.',
+  notFound:'This staple was not found',retry:'Reload',translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.'}
+};
+const params=new URLSearchParams(location.search);
+const initial=params.get('lang')==='en'||params.get('lang')==='zh'?params.get('lang'):(navigator.language.toLowerCase().startsWith('zh')?'zh':'en');
+let lang=initial,current=null;
+const t=k=>copy[lang][k];
+document.documentElement.lang=lang==='en'?'en':'zh-CN';
+document.getElementById('sub').textContent=t('sub');
+document.getElementById('footer').textContent=t('footer');
+document.getElementById('loading').textContent=t('loading');
+const langButton=document.getElementById('lang');
+function updateLangButton(){langButton.textContent=lang==='en'?'中文':'English'}
+langButton.addEventListener('click',()=>{params.set('lang',lang==='en'?'zh':'en');location.search=params.toString()});
+updateLangButton();
 const token=(location.pathname.match(/\/s\/([0-9a-f]{32})/)||[])[1];
 const content=document.getElementById('content');
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
@@ -48,11 +74,19 @@ function image(url){
   const box=el('div','photo');const img=el('img');img.alt='';img.loading='lazy';
   img.src=url;img.addEventListener('error',()=>box.remove());box.appendChild(img);return box;
 }
+function translationStatuses(node,out){
+  if(!node||typeof node!=='object')return out;
+  for(const [key,value] of Object.entries(node)){
+    if(key==='translation_status'&&value&&typeof value==='object')out.push(...Object.values(value));
+    else if(value&&typeof value==='object')translationStatuses(value,out);
+  }
+  return out;
+}
 function render(data){
-  content.textContent='';
+  current=data;content.textContent='';
   const hero=el('section','hero');
-  hero.appendChild(el('div','eyebrow','厨房常用品'));
-  hero.appendChild(el('h1',null,data.name||'这件常用品'));
+  hero.appendChild(el('div','eyebrow',t('eyebrow')));
+  hero.appendChild(el('h1',null,data.name||t('fallbackName')));
   const meta=[data.brand,data.kitchenName||data.kitchen_name].filter(Boolean).join(' · ');
   if(meta)hero.appendChild(el('div','brandline',meta));
   const images=(data.images||[]).filter(Boolean);
@@ -69,30 +103,37 @@ function render(data){
   const notes=(data.notes||'').trim();
   if(notes){
     const card=el('section','card');
-    card.appendChild(el('h2',null,'关于这件常备品'));
+    card.appendChild(el('h2',null,t('about')));
     card.appendChild(el('div','notes',notes));
     content.appendChild(card);
   }
 
-  content.appendChild(el('div','hint','这是家里常备的食材或调料。点开图片可以长按保存，需要补货时再问家里人。'));
-  document.title=(data.name||'厨房常用品')+' · Family Recipes';
+  const statuses=translationStatuses(data,[]);
+  if(lang==='en'&&statuses.some(s=>s==='pending')){
+    content.appendChild(el('div','hint',t('translating')));
+    setTimeout(()=>load(true),2000);
+  }else if(lang==='en'&&statuses.some(s=>s==='unconfigured'||s==='missing')){
+    content.appendChild(el('div','hint',t('unavailable')));
+  }
+  content.appendChild(el('div','hint',t('hint')));
+  document.title=(data.name||t('fallbackName'))+' · Family Recipes';
 }
 function showError(message){
   content.textContent='';
   const box=el('div','error');
-  box.appendChild(el('h1',null,'这件常用品打不开'));
+  box.appendChild(el('h1',null,t('errorTitle')));
   box.appendChild(el('div',null,message));
-  const retry=el('a','retry','重新加载');retry.href='javascript:location.reload()';
+  const retry=el('a','retry',t('retry'));retry.href='javascript:location.reload()';
   box.appendChild(retry);content.appendChild(box);
 }
-async function load(){
-  if(!token){showError('这个分享链接不完整，请让家里人重新发一次。');return}
+async function load(quiet){
+  if(!token){showError(t('incomplete'));return}
   try{
-    const r=await fetch('/api/public/staples/'+token,{cache:'no-store'});
+    const r=await fetch('/api/public/staples/'+token,{cache:'no-store',headers:{'Accept-Language':lang}});
     const body=await r.json();
-    if(!r.ok||body.code!==200)throw new Error(body.message||'常用品不存在');
+    if(!r.ok||body.code!==200)throw new Error(body.message||t('notFound'));
     render(body.data);
-  }catch(e){showError(e.message||'常用品暂时打不开')}
+  }catch(e){if(!quiet)showError(e.message||t('notFound'))}
 }
 load();
 </script>

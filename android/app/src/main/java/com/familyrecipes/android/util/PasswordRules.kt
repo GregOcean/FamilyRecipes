@@ -1,10 +1,13 @@
 package com.familyrecipes.android.util
 
+import android.content.Context
+import com.familyrecipes.android.R
+
 object PasswordRules {
-    fun registrationError(password: String): String? = when {
-        password.isBlank() -> "请输入密码"
-        password.length < 8 -> "密码至少需要8个字符"
-        password.toByteArray(Charsets.UTF_8).size > 72 -> "密码过长，最多72字节（中文字符占多个字节）"
+    fun registrationError(context: Context, password: String): String? = when {
+        password.isBlank() -> context.getString(R.string.password_required)
+        password.length < 8 -> context.getString(R.string.password_too_short)
+        password.toByteArray(Charsets.UTF_8).size > 72 -> context.getString(R.string.password_too_long)
         else -> null
     }
 }

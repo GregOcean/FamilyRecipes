@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
             stateListAnimator = null
             elevation = 0f
         }
-        top.addView(kitchenLabel, LinearLayout.LayoutParams(96.dp(), -2))
+        top.addView(kitchenLabel, LinearLayout.LayoutParams(112.dp(), -2))
         recipeSearch=Ui.button(this,getString(R.string.recipe_search_short)){openRecipeSearch()}.apply {
             maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;textSize=14f
             setIconResource(R.drawable.ic_search);iconSize=18.dp();iconPadding=5.dp()
@@ -661,8 +661,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCurrentKitchen(name: String) {
         currentKitchenName = name
-        kitchenLabel.text = "$name ▾"
-        kitchenLabel.contentDescription=name
+        val display=UiStrings.kitchenName(name)
+        kitchenLabel.text = "$display ▾"
+        kitchenLabel.contentDescription=display
     }
 
     private fun showSwitchKitchenDialog() {
@@ -706,7 +707,7 @@ class MainActivity : AppCompatActivity() {
                             val words=Ui.box(context,0).apply {
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                 setPadding(12.dp(),0,8.dp(),0)
-                                addView(Ui.text(context,kitchen.name,18f,true).apply {setPadding(0,0,0,2.dp());setTextColor(Ui.blue)})
+                                addView(Ui.text(context,UiStrings.kitchenName(kitchen.name),18f,true).apply {setPadding(0,0,0,2.dp());setTextColor(Ui.blue)})
                                 addView(Ui.text(context,kitchen.groupName.orEmpty(),14f).apply {setPadding(0,0,0,0);setTextColor(Ui.muted)})
                             }
                             addView(words,LinearLayout.LayoutParams(0,-2,1f))

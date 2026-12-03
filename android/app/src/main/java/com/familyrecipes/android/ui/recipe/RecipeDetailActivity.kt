@@ -281,14 +281,14 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         
         if (recipe.difficulty != null) {
-            binding.tvDifficulty.text = UiStrings.domain(when (recipe.difficulty) {
-                1 -> "简单"
-                2 -> "较易"
-                3 -> "适中"
-                4 -> "较难"
-                5 -> "困难"
+            binding.tvDifficulty.text = when (recipe.difficulty) {
+                1 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d517acb6)
+                2 -> UiStrings.s(com.familyrecipes.android.R.string.enum_bee8c357)
+                3 -> UiStrings.s(com.familyrecipes.android.R.string.enum_24ebacb2)
+                4 -> UiStrings.s(com.familyrecipes.android.R.string.enum_de4d8ec4)
+                5 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d6f39fd5)
                 else -> UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b)
-            })
+            }
             binding.tvDifficulty.visibility = View.VISIBLE
         } else {
             binding.tvDifficulty.visibility = View.GONE

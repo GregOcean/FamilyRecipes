@@ -79,7 +79,7 @@
 <string name="staple_share_external">Share</string>
 <string name="meal_quick_more">Pick recipes / Edit</string>
 <string name="meal_share_family">Share</string>
-<string name="meal_share_family_message">%1$s\nFamily Recipes: open the link to check off the shopping list\n%2$s</string>
+<string name="meal_share_family_message">%1$s · Family Recipes\nOpen the link to check off the shopping list\n%2$s</string>
 <string name="meal_share_family_hint">Send the menu and shopping list to family. They can view and check items without creating an account.</string>
 <string name="meal_quick_empty">Write what you want first</string>
 <string name="meal_group_pick">Send to which group</string>
@@ -138,8 +138,8 @@ Steamed fish: sea bass, scallion, ginger</string>
     <string name="preference_add_avoid_ingredient">Avoid</string>
     <string name="preference_added_like">Added to likes</string>
     <string name="preference_added_avoid">Added to avoid</string>
-    <string name="staple_share_public_message">%1$s
-Family Recipes: open to see the brand, notes and photos
+    <string name="staple_share_public_message">%1$s · Family Recipes
+Open to see the brand, notes and photos
 %2$s</string>
     <string name="preferences_visibility_hint">Visible to members of your related family groups by default; recipe-linked notes stay inside that recipe’s group, so other families cannot see them.</string>
     <string name="shared_profile_title">Their profile</string>
@@ -198,7 +198,7 @@ Family Recipes: open to see the brand, notes and photos
     <string name="preference_share_hint">Only the items you select are shared. The link opens without signing in.</string>
     <string name="preference_share_action">Create share link</string>
     <string name="preference_share_subject">My taste profile</string>
-    <string name="preference_share_message">See my taste profile: %1$s</string>
+    <string name="preference_share_message">My taste profile · Family Recipes: %1$s</string>
     <string name="preference_select_all">Select all</string>
     <string name="preference_select_none">Clear all</string>
     <string name="preference_select_one">Choose at least one item</string>
@@ -216,4 +216,25 @@ Family Recipes: open to see the brand, notes and photos
     <string name="trash_group_staple">Kitchen staples</string>
     <string name="trash_group_image">Images</string>
     <string name="trash_restored">Restored</string>
+    <string name="search_count_both">Found %1$d recipes and %2$d ingredients</string>
+    <string name="search_count_recipes">Found %1$d recipes</string>
+    <string name="search_count_ingredients">Found %1$d ingredients (view them on the Ingredients page)</string>
+    <string name="fridge_reserved_for">Reserved for %1$s</string>
+    <string name="fridge_follow_catalog">Follow ingredient library: %1$s</string>
+    <string name="fridge_edit_title">Edit %1$s</string>
+    <string name="fridge_expired_count">%1$d items expired</string>
+    <string name="fridge_expiring_count">%1$d items expiring soon</string>
+    <string name="fridge_all_count">All (%1$d)</string>
+    <string name="fridge_item_count">%1$s\n%2$d items</string>
+    <string name="expiry_notification_title">Food to use in the next two days</string>
+    <string name="expiry_notification_body">%1$d items are nearing expiry. Plan a dish tonight.</string>
+    <string name="password_required">Enter a password</string>
+    <string name="password_too_short">Use at least 8 characters</string>
+    <string name="password_too_long">Password is too long; use at most 72 bytes (Chinese characters use several bytes each)</string>
+    <string name="qr_save_failed">Could not save: %1$s</string>
+    <string name="taste_tangy">Tangy</string>
+    <string name="taste_spicy_aromatic">Spicy &amp; aromatic</string>
+    <string name="taste_sweet_sour">Sweet &amp; sour</string>
+    <string name="taste_mala">Málà (numbing spicy)</string>
+    <string name="default_kitchen_name">Kitchen</string>
 </resources>

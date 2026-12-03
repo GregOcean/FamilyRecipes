@@ -91,12 +91,15 @@ class CategorySidebarAdapter(
         
         when (holder) {
             is ParentViewHolder -> {
+                val context=holder.itemView.context
                 if (item.isAll) {
-                    holder.bind("全部 ($total)", null, selectedCategoryId == null)
+                    holder.bind(context.getString(R.string.fridge_all_count,total), null, selectedCategoryId == null)
                 } else {
                     val isExpanded = item.category?.let { expandedCategories.contains(it.id) } ?: false
                     holder.bind(
-                        "${item.category?.icon.orEmpty()} ${item.category?.name}\n${counts[item.category?.id] ?: 0} 项",
+                        context.getString(R.string.fridge_item_count,
+                            "${item.category?.icon.orEmpty()} ${item.category?.name}",
+                            counts[item.category?.id] ?: 0),
                         item.category?.id,
                         selectedCategoryId == item.category?.id
                     )

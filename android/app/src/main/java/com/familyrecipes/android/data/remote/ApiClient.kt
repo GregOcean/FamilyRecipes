@@ -91,6 +91,15 @@ object ApiClient {
         return if (locale.language == "en") "en" else "zh"
     }
 
+    /** Public web pages live on the API host without the `api.` prefix. */
+    fun publicShareUrl(path: String): String {
+        var base = PreferenceManager.baseUrl.trimEnd('/')
+        if (base.endsWith("/api")) base = base.dropLast(4)
+        base = base.replace("://api.", "://")
+        val separator = if (path.contains("?")) "&" else "?"
+        return base + path + separator + "lang=" + contentLanguage()
+    }
+
     fun getService(): ApiService = apiService
     fun getVisionService(): ApiService = visionService
 }

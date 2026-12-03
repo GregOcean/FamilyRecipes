@@ -160,14 +160,14 @@ class RecommendFragment : Fragment(), SearchableFragment {
                         val ingredientCount = searchResult?.ingredientCount ?: 0
                         
                         if (totalCount > 0) {
-                            val message = if (recipeCount > 0 && ingredientCount > 0) {
-                                "找到 ${recipeCount} 个菜谱, ${ingredientCount} 个食材"
-                            } else if (recipeCount > 0) {
-                                "找到 ${recipeCount} 个菜谱"
-                            } else if (ingredientCount > 0) {
-                                "找到 ${ingredientCount} 个食材（可在食材页面查看）"
-                            } else {
-                                UiStrings.s(com.familyrecipes.android.R.string.ui_14254561ee)
+                            val message = when {
+                                recipeCount > 0 && ingredientCount > 0 ->
+                                    UiStrings.f(com.familyrecipes.android.R.string.search_count_both, recipeCount, ingredientCount)
+                                recipeCount > 0 ->
+                                    UiStrings.f(com.familyrecipes.android.R.string.search_count_recipes, recipeCount)
+                                ingredientCount > 0 ->
+                                    UiStrings.f(com.familyrecipes.android.R.string.search_count_ingredients, ingredientCount)
+                                else -> UiStrings.s(com.familyrecipes.android.R.string.ui_14254561ee)
                             }
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }

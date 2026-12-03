@@ -79,7 +79,7 @@
 <string name="staple_share_external">分享</string>
 <string name="meal_quick_more">选菜谱 / 详细编辑</string>
 <string name="meal_share_family">分享</string>
-<string name="meal_share_family_message">%1$s\n家肴:直接打开勾选采购清单\n%2$s</string>
+<string name="meal_share_family_message">%1$s\n家肴 Family Recipes：直接打开勾选采购清单\n%2$s</string>
 <string name="meal_share_family_hint">把菜单和采购清单发给家人，对方不用注册就能查看和勾选。</string>
 <string name="meal_quick_empty">先写点想吃的再发送吧</string>
 <string name="meal_group_pick">发到哪个群</string>
@@ -139,7 +139,7 @@
     <string name="preference_added_like">已加入喜欢</string>
     <string name="preference_added_avoid">已加入忌口</string>
     <string name="staple_share_public_message">%1$s
-家肴：打开查看品牌、说明和照片
+家肴 Family Recipes：打开查看品牌、说明和照片
 %2$s</string>
     <string name="preferences_visibility_hint">默认对相关家庭群的成员可见；关联菜谱的备注只对该菜谱所在群可见，其他家庭看不到。</string>
     <string name="shared_profile_title">TA 的主页</string>
@@ -198,7 +198,7 @@
     <string name="preference_share_hint">只分享你勾选的内容，对方打开链接即可查看，不需要登录。</string>
     <string name="preference_share_action">生成分享链接</string>
     <string name="preference_share_subject">我的口味偏好</string>
-    <string name="preference_share_message">看看我的口味偏好：%1$s</string>
+    <string name="preference_share_message">家肴 Family Recipes · 看看我的口味偏好：%1$s</string>
     <string name="preference_select_all">全选</string>
     <string name="preference_select_none">取消全选</string>
     <string name="preference_select_one">请至少选择一项</string>
@@ -216,4 +216,25 @@
     <string name="trash_group_staple">厨房常用品</string>
     <string name="trash_group_image">图片</string>
     <string name="trash_restored">已恢复</string>
+    <string name="search_count_both">找到 %1$d 个菜谱，%2$d 个食材</string>
+    <string name="search_count_recipes">找到 %1$d 个菜谱</string>
+    <string name="search_count_ingredients">找到 %1$d 个食材（可在食材页面查看）</string>
+    <string name="fridge_reserved_for">预留给 %1$s</string>
+    <string name="fridge_follow_catalog">跟随食材库：%1$s</string>
+    <string name="fridge_edit_title">编辑 %1$s</string>
+    <string name="fridge_expired_count">%1$d个库存已过期</string>
+    <string name="fridge_expiring_count">%1$d个库存即将过期</string>
+    <string name="fridge_all_count">全部 (%1$d)</string>
+    <string name="fridge_item_count">%1$s\n%2$d 项</string>
+    <string name="expiry_notification_title">今明两天有食材要用</string>
+    <string name="expiry_notification_body">有 %1$d 个食材快到期了，今晚顺手安排一道</string>
+    <string name="password_required">请输入密码</string>
+    <string name="password_too_short">密码至少需要8个字符</string>
+    <string name="password_too_long">密码过长，最多72字节（中文字符占多个字节）</string>
+    <string name="qr_save_failed">保存失败：%1$s</string>
+    <string name="taste_tangy">酸爽</string>
+    <string name="taste_spicy_aromatic">香辣</string>
+    <string name="taste_sweet_sour">酸甜</string>
+    <string name="taste_mala">麻辣</string>
+    <string name="default_kitchen_name">我的厨房</string>
 </resources>

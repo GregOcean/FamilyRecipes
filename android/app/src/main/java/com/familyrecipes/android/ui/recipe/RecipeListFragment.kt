@@ -216,7 +216,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 }catch(e:CancellationException){throw e}catch(_:Exception){}
             }
         }
-        val tasteChoices=listOf("酸","甜","苦","辣","鲜香","清淡","麻","咸","臭").map{it to UiStrings.domain(it)}
+        val tasteChoices=listOf("酸","甜","苦","辣","酸辣","酸爽","香辣","酸甜","麻辣","鲜香","清淡","麻","咸","臭").map{it to UiStrings.domain(it)}
         filter(com.familyrecipes.android.R.string.filter_taste,summary(taste,tasteChoices)) { button ->
             chooseMany(button,com.familyrecipes.android.R.string.filter_taste,tasteChoices,taste){taste=it}
         }

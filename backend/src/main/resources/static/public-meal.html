@@ -12,6 +12,7 @@
 header{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .logo{width:44px;height:44px;border-radius:14px;overflow:hidden;background:#FFF0E1}.logo img{width:100%;height:100%;display:block}
 .brand{font-weight:800;font-size:19px}.sub{color:var(--muted);font-size:13px}
+.lang{margin-left:auto;flex:none;border:1px solid var(--line);background:#fff;color:var(--accent);border-radius:999px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer}
 .hero{padding:28px 0 8px}.eyebrow{color:var(--accent);font-weight:700;font-size:14px;letter-spacing:.04em}
 h1{font-size:clamp(30px,8vw,46px);line-height:1.18;letter-spacing:-1px;margin:8px 0 10px}
 .when{color:var(--muted);font-size:15px}
@@ -35,41 +36,77 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
 <div class="wrap">
   <header>
     <span class="logo"><img src="/app-logo.png" alt=""></span>
-    <div><div class="brand">Family Recipes</div><div class="sub">家里的菜单，不用注册也能看</div></div>
+    <div><div class="brand">Family Recipes</div><div class="sub" id="sub"></div></div>
+    <button class="lang" id="lang" type="button"></button>
   </header>
-  <main id="content"><div class="card"><div class="empty">正在打开菜单…</div></div></main>
-  <footer>来自 Family Recipes · 采购项勾选会同步给家里</footer>
+  <main id="content"><div class="card"><div class="empty" id="loading"></div></div></main>
+  <footer id="footer"></footer>
 </div>
 <script>
+const copy={
+ zh:{sub:'家里的菜单，不用注册也能看',prep:'备菜清单',order:'点菜清单',fallbackTitle:'家里的菜单',
+  dishes:'这次想吃的',needs:'需要：',noDishes:'还没有写菜名',shopping:'要买的东西',
+  left:n=>'还差 '+n+' 项',allDone:'都买齐了',noItems:'暂时没有采购项',
+  hint:'你不需要注册账号：直接勾选已经买到的东西，家里会看到最新状态。',
+  footer:'来自 Family Recipes · 采购项勾选会同步给家里',loading:'正在打开菜单…',
+  errorTitle:'菜单打不开',incomplete:'这个菜单链接不完整，请让家里人重新发一次。',notFound:'菜单不存在',
+  retry:'重新加载',translating:'正在翻译…',unavailable:'暂时无法提供翻译，先显示原文。',saveFailed:'没有保存成功，请检查网络后重试'},
+ en:{sub:'Our family menu. No account needed.',prep:'Prep list',order:'Order list',fallbackTitle:'Our family menu',
+  dishes:'What we want to eat',needs:'Needs: ',noDishes:'No dishes added yet',shopping:'Shopping list',
+  left:n=>n+' item'+(n===1?'':'s')+' left',allDone:'Everything checked',noItems:'Nothing to buy yet',
+  hint:'No account needed: check off what you have bought and the family sees the latest list.',
+  footer:'From Family Recipes · Checked items sync back to the family',loading:'Opening the menu…',
+  errorTitle:'This menu can’t open',incomplete:'This menu link is incomplete. Ask the family to send it again.',notFound:'This menu was not found',
+  retry:'Reload',translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.',saveFailed:'Could not save. Check your connection and try again.'}
+};
+const params=new URLSearchParams(location.search);
+const initial=params.get('lang')==='en'||params.get('lang')==='zh'?params.get('lang'):(navigator.language.toLowerCase().startsWith('zh')?'zh':'en');
+let lang=initial,busy=false;
+const t=k=>copy[lang][k];
+document.documentElement.lang=lang==='en'?'en':'zh-CN';
+document.getElementById('sub').textContent=t('sub');
+document.getElementById('footer').textContent=t('footer');
+document.getElementById('loading').textContent=t('loading');
+const langButton=document.getElementById('lang');
+function updateLangButton(){langButton.textContent=lang==='en'?'中文':'English'}
+langButton.addEventListener('click',()=>{params.set('lang',lang==='en'?'zh':'en');location.search=params.toString()});
+updateLangButton();
 const token=(location.pathname.match(/\/m\/([0-9a-f]{32})/)||[])[1];
 const content=document.getElementById('content');
-let current=null,busy=false;
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function translationStatuses(node,out){
+  if(!node||typeof node!=='object')return out;
+  for(const [key,value] of Object.entries(node)){
+    if(key==='translation_status'&&value&&typeof value==='object')out.push(...Object.values(value));
+    else if(value&&typeof value==='object')translationStatuses(value,out);
+  }
+  return out;
+}
 function render(data){
-  current=data;content.textContent='';
+  content.textContent='';
   const hero=el('section','hero');
-  hero.appendChild(el('div','eyebrow',data.kind==='prep'?'备菜清单':'点菜清单'));
-  hero.appendChild(el('h1',null,data.title||'家里的菜单'));
+  hero.appendChild(el('div','eyebrow',data.kind==='prep'?t('prep'):t('order')));
+  hero.appendChild(el('h1',null,data.title||t('fallbackTitle')));
   const when=[data.mealDate,data.meal].filter(Boolean).join(' · ');
   if(when)hero.appendChild(el('div','when',when));
   content.appendChild(hero);
 
   const dishes=el('section','card');
-  dishes.appendChild(el('h2',null,'这次想吃的'));
+  dishes.appendChild(el('h2',null,t('dishes')));
   if((data.dishes||[]).length){
     const grid=el('div','dishes');
     data.dishes.forEach(d=>{
       const item=el('div','dish');item.appendChild(el('strong',null,d.name||''));
-      if((d.ingredients||[]).length)item.appendChild(el('span',null,'需要：'+d.ingredients.join('、')));
+      if((d.ingredients||[]).length)item.appendChild(el('span',null,t('needs')+d.ingredients.join(lang==='en'?', ':'、')));
       grid.appendChild(item);
     });
     dishes.appendChild(grid);
-  }else dishes.appendChild(el('div','empty','还没有写菜名'));
+  }else dishes.appendChild(el('div','empty',t('noDishes')));
   content.appendChild(dishes);
 
   const shopping=el('section','card');
-  shopping.appendChild(el('h2',null,'要买的东西'));
+  shopping.appendChild(el('h2',null,t('shopping')));
   const items=data.shopping||[];
   if(items.length){
     const list=el('div','list');
@@ -82,47 +119,53 @@ function render(data){
     });
     shopping.appendChild(list);
     const left=items.filter(x=>!x.done).length;
-    shopping.appendChild(el('div','count',left?('还差 '+left+' 项'):'都买齐了'));
-  }else shopping.appendChild(el('div','empty','暂时没有采购项'));
+    shopping.appendChild(el('div','count',left?t('left')(left):t('allDone')));
+  }else shopping.appendChild(el('div','empty',t('noItems')));
   content.appendChild(shopping);
 
-  const hint=el('div','hint','你不需要注册账号：直接勾选已经买到的东西，家里会看到最新状态。');
-  content.appendChild(hint);
+  const statuses=translationStatuses(data,[]);
+  if(lang==='en'&&statuses.some(s=>s==='pending')){
+    content.appendChild(el('div','hint',t('translating')));
+    setTimeout(()=>load(true),2000);
+  }else if(lang==='en'&&statuses.some(s=>s==='unconfigured'||s==='missing')){
+    content.appendChild(el('div','hint',t('unavailable')));
+  }
+  content.appendChild(el('div','hint',t('hint')));
 }
-async function load(){
-  if(!token){showError('这个菜单链接不完整，请让家里人重新发一次。');return}
+async function load(quiet){
+  if(!token){showError(t('incomplete'));return}
   try{
-    const r=await fetch('/api/public/meals/'+token,{cache:'no-store'});
+    const r=await fetch('/api/public/meals/'+token,{cache:'no-store',headers:{'Accept-Language':lang}});
     const body=await r.json();
-    if(!r.ok||body.code!==200)throw new Error(body.message||'菜单不存在');
+    if(!r.ok||body.code!==200)throw new Error(body.message||t('notFound'));
     render(body.data);
-  }catch(e){showError(e.message||'菜单暂时打不开')}
+  }catch(e){if(!quiet)showError(e.message||t('notFound'))}
 }
 async function toggle(index,box){
   if(busy)return;busy=true;box.disabled=true;
   const value=box.checked;
   try{
     const r=await fetch('/api/public/meals/'+token+'/check',{
-      method:'POST',headers:{'Content-Type':'application/json'},
+      method:'POST',headers:{'Content-Type':'application/json','Accept-Language':lang},
       body:JSON.stringify({index:index,done:value})
     });
     const body=await r.json();
-    if(!r.ok||body.code!==200)throw new Error(body.message||'保存失败');
+    if(!r.ok||body.code!==200)throw new Error(body.message||t('saveFailed'));
     busy=false;
     render(body.data);
   }catch(e){
-    box.checked=!value;alert('没有保存成功，请检查网络后重试');
+    box.checked=!value;alert(t('saveFailed'));
   }finally{busy=false}
 }
 function showError(message){
   content.textContent='';
   const box=el('div','error');
-  box.appendChild(el('h1',null,'菜单打不开'));
+  box.appendChild(el('h1',null,t('errorTitle')));
   box.appendChild(el('div',null,message));
-  const retry=el('a','retry','重新加载');retry.href='javascript:location.reload()';
+  const retry=el('a','retry',t('retry'));retry.href='javascript:location.reload()';
   box.appendChild(retry);content.appendChild(box);
 }
 load();
-setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load()},20000);
+setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load(true)},20000);
 </script>
 </body></html>

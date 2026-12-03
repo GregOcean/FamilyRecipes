@@ -77,13 +77,12 @@ class SearchResultAdapter(
             }
 
             // 显示难度和时间
-            val difficultyText = when (item.difficulty) {
-                "easy" -> "简单"
-                "medium" -> "中等"
-                "hard" -> "困难"
+            binding.tvDifficulty.text = when (item.difficulty) {
+                "easy" -> UiStrings.s(com.familyrecipes.android.R.string.enum_d517acb6)
+                "medium" -> UiStrings.s(com.familyrecipes.android.R.string.enum_24ebacb2)
+                "hard" -> UiStrings.s(com.familyrecipes.android.R.string.enum_d6f39fd5)
                 else -> UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b)
             }
-            binding.tvDifficulty.text = UiStrings.domain(difficultyText)
             binding.tvCookTime.text = item.cookTime?.let { UiStrings.f(com.familyrecipes.android.R.string.minutes_value, it) } ?: UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b)
 
             binding.root.setOnClickListener { onClick(item) }

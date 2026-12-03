@@ -487,7 +487,7 @@ class PreferencesActivity : AppCompatActivity() {
     }
 
     private fun sharePublicLink(path: String) {
-        val url = publicWebUrl() + path
+        val url = ApiClient.publicShareUrl(path)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, getString(R.string.preference_share_subject))
@@ -497,11 +497,6 @@ class PreferencesActivity : AppCompatActivity() {
     }
 
     /** Production API is api.familyrecipes.live; public pages live on familyrecipes.live. */
-    private fun publicWebUrl(): String {
-        var base = PreferenceManager.baseUrl.trimEnd('/')
-        if (base.endsWith("/api")) base = base.dropLast(4)
-        return base.replace("://api.", "://")
-    }
 
     private fun confirmDelete(preference: UserPreference) {
         AlertDialog.Builder(this)
