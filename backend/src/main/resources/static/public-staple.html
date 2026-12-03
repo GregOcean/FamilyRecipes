@@ -56,7 +56,16 @@ const copy={
   notFound:'This staple was not found',retry:'Reload',translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.'}
 };
 const params=new URLSearchParams(location.search);
-const initial=params.get('lang')==='en'||params.get('lang')==='zh'?params.get('lang'):(navigator.language.toLowerCase().startsWith('zh')?'zh':'en');
+function detectLang(){
+  const q=params.get('lang');
+  if(params.get('manual')==='1'&&(q==='en'||q==='zh')) return q;
+  const langs=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language]).filter(Boolean);
+  const first=(langs[0]||'').toLowerCase();
+  if(first.startsWith('zh')) return 'zh';
+  if(first) return 'en';
+  return 'zh';
+}
+const initial=detectLang();
 let lang=initial,current=null;
 const t=k=>copy[lang][k];
 document.documentElement.lang=lang==='en'?'en':'zh-CN';
@@ -65,7 +74,7 @@ document.getElementById('footer').textContent=t('footer');
 document.getElementById('loading').textContent=t('loading');
 const langButton=document.getElementById('lang');
 function updateLangButton(){langButton.textContent=lang==='en'?'中文':'English'}
-langButton.addEventListener('click',()=>{params.set('lang',lang==='en'?'zh':'en');location.search=params.toString()});
+langButton.addEventListener('click',()=>{params.set('lang',lang==='en'?'zh':'en');params.set('manual','1');location.search=params.toString()});
 updateLangButton();
 const token=(location.pathname.match(/\/s\/([0-9a-f]{32})/)||[])[1];
 const content=document.getElementById('content');

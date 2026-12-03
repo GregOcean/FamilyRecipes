@@ -96,8 +96,7 @@ object ApiClient {
         var base = PreferenceManager.baseUrl.trimEnd('/')
         if (base.endsWith("/api")) base = base.dropLast(4)
         base = base.replace("://api.", "://")
-        val separator = if (path.contains("?")) "&" else "?"
-        return base + path + separator + "lang=" + contentLanguage()
+        return base + path
     }
 
     fun getService(): ApiService = apiService
