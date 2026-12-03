@@ -34,7 +34,13 @@ fi
 bash android/gradlew -p android :app:assembleRelease --console=plain
 mkdir -p "$fr_bundle"
 cp backend/target/backend-1.0.0.jar "$fr_bundle/"
-cp android/app/build/outputs/apk/release/app-release.apk "$fr_bundle/FamilyRecipes-$fr_version.apk"
+# Release 只发布 arm64-v8a split（见 android/app/build.gradle），必要时回落到通用包。
+if [ -f android/app/build/outputs/apk/release/app-arm64-v8a-release.apk ]; then
+    fr_apk=android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+else
+    fr_apk=android/app/build/outputs/apk/release/app-release.apk
+fi
+cp "$fr_apk" "$fr_bundle/FamilyRecipes-$fr_version.apk"
 cp scripts/deploy-current-server.sh "$fr_bundle/"
 cp backend/scripts/seed/clean_imported_text.py backend/scripts/seed/recipe_text.py "$fr_bundle/"
 for fr_migration in 2026-11-08-translations.sql 2026-11-08-recommendation-signals.sql 2026-11-08-receipt-import.sql 2026-11-08-public-recipes.sql 2026-11-09-recipe-classification.sql 2026-11-10-cuisine-refinement.sql 2026-11-11-discovery.sql 2026-11-15-admin-and-reset.sql 2026-11-19-inventory-resolution.sql 2026-11-21-recipe-comments.sql 2026-11-23-public-meal-share.sql 2026-11-26-ai-providers.sql 2026-11-26-public-recipe-image-guard.sql 2026-11-28-kitchen-staples.sql 2026-11-30-user-preferences.sql 2026-11-30-user-tags.sql 2026-11-30-staple-public-share.sql 2026-11-30-tag-notification.sql 2026-12-01-trash-and-preference-share.sql; do

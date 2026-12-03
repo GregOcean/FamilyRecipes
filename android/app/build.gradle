@@ -48,6 +48,20 @@ android {
         }
     }
 
+    // Release 只打进 arm64-v8a：真机足够，且能把 ML Kit 端侧模型的体积减掉约三分之二。
+    // debug 保持全架构，模拟器（x86_64）仍可直接安装。
+    def buildingRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+    if (buildingRelease) {
+        splits {
+            abi {
+                enable true
+                reset()
+                include 'arm64-v8a'
+                universalApk false
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 开发环境 - 本地服务器
