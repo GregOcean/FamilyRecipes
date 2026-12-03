@@ -3,6 +3,7 @@ package com.familyrecipes.translation;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.core.MethodParameter;
+import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.*;
@@ -30,6 +31,7 @@ public class ContentTranslationAdvice implements ResponseBodyAdvice<Object> {
     public boolean supports(MethodParameter p,Class<? extends HttpMessageConverter<?>> c) {return true;}
     public Object beforeBodyWrite(Object body,MethodParameter p,MediaType t,Class<? extends HttpMessageConverter<?>> c,ServerHttpRequest req,ServerHttpResponse res) {
         String path=req.getURI().getPath();
+        if(body instanceof Resource || body instanceof byte[]) return body;
         if(path.equals("/api/recipes/cuisines/tree")) return body;
         if(body==null || !supported(path)) return body;
         JsonNode tree=json.valueToTree(body);

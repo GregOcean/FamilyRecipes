@@ -8,6 +8,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import java.nio.file.Path;
 
 @RestController
 @RequestMapping("/api")
@@ -17,6 +23,16 @@ class PublicStapleRestController {
   @GetMapping("/public/staples/{token}")
   public Result<PublicStapleService.PublicStaple> view(@PathVariable String token) {
     return Result.success(service.view(token));
+  }
+
+  @GetMapping("/public/staples/{token}/images/{index}")
+  public ResponseEntity<Resource> image(@PathVariable String token, @PathVariable int index) {
+    Path path = service.image(token, index);
+    return ResponseEntity.ok()
+        .contentType(MediaType.IMAGE_PNG)
+        .header("X-Content-Type-Options", "nosniff")
+        .cacheControl(CacheControl.noStore())
+        .body(new FileSystemResource(path));
   }
 }
 

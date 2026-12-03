@@ -54,6 +54,18 @@ public class MediaService {
         if (!Files.isRegularFile(path)) throw new ApiException(404, "图片不存在");
         return path;
     }
+    /** Public staples are addressed by an unguessable share token, so their images need no login. */
+    public Path readPublicUrl(String url) {
+        if (url == null) throw new ApiException(404, "图片不存在或不可访问");
+        int marker = url.indexOf("/api/upload/files/");
+        if (marker < 0) throw new ApiException(404, "图片不存在或不可访问");
+        String filename = url.substring(marker + "/api/upload/files/".length());
+        if (!filename.matches("[a-f0-9-]{36}\\.png")) throw new ApiException(404, "图片不存在或不可访问");
+        Path path = Path.of(directory).toAbsolutePath().normalize().resolve(filename);
+        if (!Files.isRegularFile(path)) throw new ApiException(404, "图片不存在或不可访问");
+        return path;
+    }
+
     public String copyForOwner(String url,Long userId) {
         if(url==null || !url.startsWith(baseUrl)) return url;
         String filename=url.substring(baseUrl.length());

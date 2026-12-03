@@ -2,6 +2,7 @@ package com.familyrecipes.service;
 
 import com.familyrecipes.common.ApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -19,6 +20,7 @@ public class PublicStapleService {
   @Autowired JdbcTemplate db;
   @Autowired ObjectMapper json;
   @Autowired StapleService staples;
+  @Autowired MediaService media;
 
   public static class PublicShare {
     public String token;
@@ -76,12 +78,38 @@ public class PublicStapleService {
               view.brand = rs.getString("brand");
               view.notes = rs.getString("notes");
               view.kitchenName = rs.getString("kitchen_name");
-              view.images = readImages(rs.getString("images"));
+              view.images = publicImages(token, readImages(rs.getString("images")));
               return view;
             },
             token);
     if (rows.isEmpty()) throw new ApiException(404, "分享链接不存在或已失效");
     return rows.get(0);
+  }
+
+
+  public Path image(String token, int index) {
+    var raw =
+        db.query(
+            "SELECT images FROM kitchen_staple WHERE public_token=? AND deleted=FALSE",
+            (rs, n) -> rs.getString(1),
+            token);
+    if (raw.isEmpty()) throw new ApiException(404, "分享链接不存在或已失效");
+    var images = readImages(raw.get(0));
+    if (index < 0 || index >= images.size()) throw new ApiException(404, "图片不存在");
+    return media.readPublicUrl(images.get(index));
+  }
+
+  private List<String> publicImages(String token, List<String> raw) {
+    return java.util.stream.IntStream.range(0, raw.size())
+        .mapToObj(
+            i -> {
+              var url = raw.get(i);
+              if (url != null && url.contains("/api/upload/files/")) {
+                return "/api/public/staples/" + token + "/images/" + i;
+              }
+              return url;
+            })
+        .toList();
   }
 
   private List<String> readImages(String raw) {
