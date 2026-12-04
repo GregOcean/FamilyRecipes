@@ -481,7 +481,28 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             topMargin = c.dp(8); marginEnd = c.dp(8)
                         })
                 card.addView(header, LinearLayout.LayoutParams(-1, headerHeight))
-                card.addView(Ui.text(c, r.name, 17f, true).apply { setPadding(c.dp(10),c.dp(8),c.dp(10),c.dp(2));maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END })
+                val titleRow = Ui.row(c).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(c.dp(10), c.dp(8), c.dp(4), c.dp(2))
+                }
+                titleRow.addView(
+                    Ui.text(c, r.name, 17f, true).apply {
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                if (!selecting && !picking) {
+                    val more = AppCompatImageButton(c).apply {
+                        setImageResource(com.familyrecipes.android.R.drawable.ic_more_vert)
+                        imageTintList = android.content.res.ColorStateList.valueOf(Ui.muted)
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setPadding(c.dp(6), c.dp(4), c.dp(6), c.dp(4))
+                        contentDescription = getString(com.familyrecipes.android.R.string.recipe_more)
+                        setOnClickListener { recipeActions(r) }
+                    }
+                    titleRow.addView(more, LinearLayout.LayoutParams(c.dp(32), c.dp(32)).apply { marginStart = c.dp(2) })
+                }
+                card.addView(titleRow, LinearLayout.LayoutParams(-1, -2))
                 card.addView(
                     Ui.text(
                         c,
@@ -494,21 +515,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                 if (r.isFavorite == true) UiStrings.s(com.familyrecipes.android.R.string.ui_934ebd87e6) else null)
                             .joinToString(" · "),
                         14f).apply { setPadding(c.dp(10),c.dp(2),c.dp(10),c.dp(8));setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END })
-                if (!selecting && !picking) {
-                    val more = AppCompatImageButton(c).apply {
-                        setImageResource(com.familyrecipes.android.R.drawable.ic_more_vert)
-                        imageTintList = android.content.res.ColorStateList.valueOf(Ui.muted)
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setPadding(c.dp(8), c.dp(7), c.dp(8), c.dp(7))
-                        contentDescription = getString(com.familyrecipes.android.R.string.recipe_more)
-                        setOnClickListener { recipeActions(r) }
-                    }
-                    card.addView(Ui.row(c).apply {
-                        gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                        setPadding(0, 0, c.dp(6), c.dp(2))
-                        addView(more, LinearLayout.LayoutParams(c.dp(34), c.dp(32)))
-                    }, LinearLayout.LayoutParams(-1, -2))
-                }
                 card.setOnLongClickListener{
                     if(!selecting){selecting=true;selectedRecipes.clear()}
                     r.id?.let{id->if(!selectedRecipes.remove(id))selectedRecipes.add(id)}
