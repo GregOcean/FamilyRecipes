@@ -3,8 +3,10 @@ package com.familyrecipes.android.ui
 import com.familyrecipes.android.ui.design.UiStrings
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.widget.*
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingSources: String? = null
     private var kitchenJob: Job? = null
     private var selected = "recipes"
+    private var lastBackAt = 0L
     private var mealTab = "prep"
     private var currentKitchenName = UiStrings.s(com.familyrecipes.android.R.string.ui_056b3fdd26)
 
@@ -394,6 +397,42 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (drawer.isDrawerOpen(GravityCompat.START)) {
+                    drawer.closeDrawer(GravityCompat.START)
+                    lastBackAt = SystemClock.elapsedRealtime()
+                    return
+                }
+                if (currentFocus is EditText) {
+                    hideKeyboard()
+                    return
+                }
+                val recipe = supportFragmentManager.findFragmentByTag("main:recipes") as? RecipeListFragment
+                if (recipe?.exitSelection() == true) {
+                    lastBackAt = SystemClock.elapsedRealtime()
+                    return
+                }
+                val fridge = supportFragmentManager.findFragmentByTag("main:stock") as? FridgeFragment
+                if (fridge?.exitSelection() == true) {
+                    lastBackAt = SystemClock.elapsedRealtime()
+                    return
+                }
+                if (selected != "recipes") {
+                    showPage("recipes")
+                    lastBackAt = SystemClock.elapsedRealtime()
+                    return
+                }
+                val now = SystemClock.elapsedRealtime()
+                if (lastBackAt > 0 && now - lastBackAt <= 2000) {
+                    lastBackAt = 0
+                    moveTaskToBack(true)
+                } else {
+                    lastBackAt = now
+                    Toast.makeText(this@MainActivity, R.string.back_again_home, Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -420,7 +459,7 @@ class MainActivity : AppCompatActivity() {
         setRecipeSearchQuery(query)
     }
 
-    override fun onResume(){super.onResume();if(::kitchenLabel.isInitialized)initializeKitchen()}
+    override fun onResume(){super.onResume();lastBackAt=0;if(::kitchenLabel.isInitialized)initializeKitchen()}
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
@@ -458,6 +497,10 @@ class MainActivity : AppCompatActivity() {
         val tag = "main:$page"
         val transaction = supportFragmentManager.beginTransaction()
         supportFragmentManager.fragments.forEach { transaction.hide(it);transaction.setMaxLifecycle(it,Lifecycle.State.STARTED) }
+        supportFragmentManager.fragments.filter { it.tag != tag }.forEach {
+            (it as? RecipeListFragment)?.exitSelection()
+            (it as? FridgeFragment)?.exitSelection()
+        }
         val found = supportFragmentManager.findFragmentByTag(tag)
         if (found == null) transaction.add(container.id, fragment, tag) else transaction.show(found)
         transaction.setMaxLifecycle(found ?: fragment,Lifecycle.State.RESUMED)

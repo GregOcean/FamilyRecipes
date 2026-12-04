@@ -52,7 +52,6 @@ class FridgeFragment : Fragment(), SearchableFragment {
     private var externalQuery: String = "" // 来自顶部搜索栏的查询
     private var selecting = false
     private val selectedIds = linkedSetOf<Long>()
-    private lateinit var selectChip: TextView
     private lateinit var selectionBar: LinearLayout
     private lateinit var selectionCount: TextView
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
@@ -344,12 +343,20 @@ class FridgeFragment : Fragment(), SearchableFragment {
     }
 
     private fun setupSelection() {
-        selectChip = Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_select)) { toggleSelection() }
-        binding.inventoryFilters.addView(selectChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
         selectionBar = Ui.row(requireContext()).apply {
             visibility = View.GONE
             setPadding(0, dp(2), 0, dp(4))
+            gravity = android.view.Gravity.CENTER_VERTICAL
         }
+        val close = androidx.appcompat.widget.AppCompatImageButton(requireContext()).apply {
+            setImageResource(R.drawable.ic_close)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.muted)
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            contentDescription = UiStrings.s(R.string.batch_cancel)
+            setOnClickListener { exitSelection() }
+        }
+        selectionBar.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(2) })
         selectionCount = Ui.text(requireContext(), "", 13f, true).apply { setPadding(0, 0, dp(8), 0) }
         selectionBar.addView(selectionCount, LinearLayout.LayoutParams(0, -2, 1f))
         selectionBar.addView(Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_select_all)) { toggleSelectAll() },
@@ -362,10 +369,12 @@ class FridgeFragment : Fragment(), SearchableFragment {
         binding.root.addView(selectionBar, 2, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun toggleSelection() {
-        selecting = !selecting
+    fun exitSelection(): Boolean {
+        if (!selecting) return false
+        selecting = false
         selectedIds.clear()
         refreshSelection()
+        return true
     }
 
     private fun enterSelection(item: FridgeItem) {
@@ -389,7 +398,6 @@ class FridgeFragment : Fragment(), SearchableFragment {
 
     private fun refreshSelection() {
         if (!::fridgeAdapter.isInitialized) return
-        selectChip.text = UiStrings.s(if (selecting) R.string.batch_cancel else R.string.batch_select)
         selectionBar.visibility = if (selecting) View.VISIBLE else View.GONE
         selectionCount.text = UiStrings.f(R.string.batch_selected, selectedIds.size)
         fridgeAdapter.selecting = selecting

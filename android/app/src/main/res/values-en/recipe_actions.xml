@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipe_action_share">Share in app</string>
+    <string name="recipe_action_edit">Edit recipe</string>
+    <string name="recipe_action_delete">Delete recipe</string>
+    <string name="recipe_delete_confirm">Delete “%1$s”? This can’t be undone.</string>
+    <string name="recipe_more">Recipe actions</string>
+    <string name="back_again_home">Swipe back again to go home</string>
+</resources>

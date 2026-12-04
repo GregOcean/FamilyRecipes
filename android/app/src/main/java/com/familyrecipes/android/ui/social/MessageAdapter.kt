@@ -159,7 +159,7 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         }
         column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
         val plain=ChatContent.plain(message.content)
-        val translatable=message.id!=null && message.messageType=="text" && link==null &&
+        val translatable=message.id!=null && !sent && message.messageType=="text" && link==null &&
             plain.isNotBlank() && needsTranslation(plain)
         if(translatable && translationText==null){
             val busy=message.id in translating

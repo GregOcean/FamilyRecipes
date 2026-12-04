@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipe_action_share">应用内分享</string>
+    <string name="recipe_action_edit">编辑菜谱</string>
+    <string name="recipe_action_delete">删除菜谱</string>
+    <string name="recipe_delete_confirm">删除菜谱「%1$s」？此操作不可撤销。</string>
+    <string name="recipe_more">菜谱操作</string>
+    <string name="back_again_home">再滑一次返回桌面</string>
+</resources>
