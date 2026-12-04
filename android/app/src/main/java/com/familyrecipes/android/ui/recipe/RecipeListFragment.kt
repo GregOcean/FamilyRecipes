@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import android.widget.*
-import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -481,28 +480,12 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             topMargin = c.dp(8); marginEnd = c.dp(8)
                         })
                 card.addView(header, LinearLayout.LayoutParams(-1, headerHeight))
-                val titleRow = Ui.row(c).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(c.dp(10), c.dp(8), c.dp(4), c.dp(2))
-                }
-                titleRow.addView(
+                card.addView(
                     Ui.text(c, r.name, 17f, true).apply {
+                        setPadding(c.dp(10), c.dp(8), c.dp(10), c.dp(2))
                         maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
-                    },
-                    LinearLayout.LayoutParams(0, -2, 1f))
-                if (!selecting && !picking) {
-                    val more = AppCompatImageButton(c).apply {
-                        setImageResource(com.familyrecipes.android.R.drawable.ic_more_vert)
-                        imageTintList = android.content.res.ColorStateList.valueOf(Ui.muted)
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setPadding(c.dp(6), c.dp(4), c.dp(6), c.dp(4))
-                        contentDescription = getString(com.familyrecipes.android.R.string.recipe_more)
-                        setOnClickListener { recipeActions(r) }
-                    }
-                    titleRow.addView(more, LinearLayout.LayoutParams(c.dp(32), c.dp(32)).apply { marginStart = c.dp(2) })
-                }
-                card.addView(titleRow, LinearLayout.LayoutParams(-1, -2))
+                    })
                 card.addView(
                     Ui.text(
                         c,
@@ -579,37 +562,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     }
 
     private fun selectedRows() = rows.filter { it.id != null && selectedRecipes.contains(it.id) }
-
-    private fun recipeActions(r: Recipe) {
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        actions.add(getString(com.familyrecipes.android.R.string.recipe_action_share) to { shareRecipes(listOf(r), false) })
-        if (r.creatorId == PreferenceManager.userId && r.id != null) {
-            actions.add(getString(com.familyrecipes.android.R.string.recipe_action_edit) to {
-                detail.launch(Intent(requireContext(), EditRecipeActivity::class.java).putExtra("recipe_id", r.id))
-            })
-            actions.add(getString(com.familyrecipes.android.R.string.recipe_action_delete) to { confirmDeleteRecipe(r) })
-        }
-        androidx.appcompat.app.AlertDialog.Builder(requireContext())
-            .setTitle(r.name)
-            .setItems(actions.map { it.first }.toTypedArray()) { _, index -> actions[index].second() }
-            .show()
-    }
-
-    private fun confirmDeleteRecipe(r: Recipe) {
-        androidx.appcompat.app.AlertDialog.Builder(requireContext())
-            .setMessage(getString(com.familyrecipes.android.R.string.recipe_delete_confirm, r.name))
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    runCatching { Ui.ok(ApiClient.getService().deleteRecipe(requireNotNull(r.id))) }
-                        .onSuccess {
-                            Toast.makeText(requireContext(), getString(com.familyrecipes.android.R.string.batch_done_count, 1), Toast.LENGTH_SHORT).show()
-                            load()
-                        }
-                        .onFailure { Ui.toast(requireContext(), it) }
-                }
-            }.show()
-    }
 
     private fun shareSelected() {
         shareRecipes(selectedRows(), true)
