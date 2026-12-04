@@ -47,4 +47,6 @@
     <string name="chat_translation_copy">Copy translation</string>
     <string name="chat_translation_done">Translation</string>
     <string name="chat_copied">Copied</string>
+    <string name="chat_translating">Translating…</string>
+    <string name="chat_translation_unavailable">This message can’t be translated right now</string>
 </resources>

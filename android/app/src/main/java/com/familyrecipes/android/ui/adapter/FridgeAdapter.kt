@@ -14,8 +14,11 @@ class FridgeAdapter(
     private val onConsumeClick: (FridgeItem) -> Unit,
     private val onDeleteClick: (FridgeItem) -> Unit,
     private val onItemClick: (FridgeItem) -> Unit = {},
-    private val onManage: (FridgeItem) -> Unit = {}
+    private val onManage: (FridgeItem) -> Unit = {},
+    private val onToggleSelect: (FridgeItem) -> Unit = {}
 ) : RecyclerView.Adapter<FridgeAdapter.ViewHolder>() {
+    var selecting = false
+    var selectedIds: Set<Long> = emptySet()
 
     inner class ViewHolder(val binding: ItemFridgeBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: FridgeItem) {
@@ -60,11 +63,14 @@ class FridgeAdapter(
                         android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             )
 
-            binding.btnMore.setOnClickListener { onManage(item) }
-            binding.root.setOnLongClickListener { onManage(item);true }
-            // 点击食材卡片，跳转到相关菜谱
+            binding.cbSelect.visibility = if (selecting) android.view.View.VISIBLE else android.view.View.GONE
+            binding.cbSelect.isChecked = item.id != null && selectedIds.contains(item.id)
+            binding.btnMore.visibility = if (selecting) android.view.View.INVISIBLE else android.view.View.VISIBLE
+            binding.btnMore.setOnClickListener { if (!selecting) onManage(item) }
+            binding.root.setOnLongClickListener { onToggleSelect(item); true }
+            // 点击食材卡片：选择模式下切换勾选，否则跳转到相关菜谱
             binding.root.setOnClickListener {
-                onItemClick(item)
+                if (selecting) onToggleSelect(item) else onItemClick(item)
             }
         }
     }

@@ -11,7 +11,7 @@
 <string name="staple_required">请填写名称并添加照片</string>
 <string name="staple_empty">保存常买的品牌与照片，下次照着买</string>
 <string name="staple_stock">添加到库存</string>
-<string name="staple_share">群内分享</string>
+<string name="staple_share">应用内分享</string>
 <string name="staple_copy">存到当前厨房</string>
 <string name="staple_edit">编辑常用品</string>
 <string name="staple_delete">删除常用品</string>

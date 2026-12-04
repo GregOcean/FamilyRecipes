@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
@@ -25,6 +27,7 @@ import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.databinding.FragmentFridgeBinding
 import com.familyrecipes.android.ui.SearchableFragment
 import com.familyrecipes.android.ui.adapter.FridgeAdapter
+import com.familyrecipes.android.ui.design.Ui
 import com.familyrecipes.android.R
 
 import kotlinx.coroutines.launch
@@ -47,6 +50,12 @@ class FridgeFragment : Fragment(), SearchableFragment {
     private var currentTab = TAB_CURRENT  // 默认不限，需要时可切到快过期或最近购买
     private var selectedCategoryId: Long? = null // 当前选中的分类ID
     private var externalQuery: String = "" // 来自顶部搜索栏的查询
+    private var selecting = false
+    private val selectedIds = linkedSetOf<Long>()
+    private lateinit var selectChip: TextView
+    private lateinit var selectionBar: LinearLayout
+    private lateinit var selectionCount: TextView
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     
     companion object {
         private const val TAB_CURRENT = 0    // 当前库存
@@ -96,6 +105,7 @@ class FridgeFragment : Fragment(), SearchableFragment {
         setupCategoryFilter()
         setupRecyclerView()
         setupStatusFilter()
+        setupSelection()
         setupListeners()
         loadCategories()
         loadData()
@@ -160,11 +170,13 @@ class FridgeFragment : Fragment(), SearchableFragment {
         val searched = allItems.filter { when(currentTab){TAB_RECENT-> isRecentPurchase(it);2->it.status==FridgeItem.STATUS_EXPIRING;3->it.status==FridgeItem.STATUS_EXPIRED;4->it.status!=FridgeItem.STATUS_EXPIRING && it.status!=FridgeItem.STATUS_EXPIRED;else->true} }.filter { query.isEmpty() || it.displayName?.contains(query, ignoreCase=true) == true || it.storageLocation?.contains(query, ignoreCase=true) == true || it.originalContent?.values?.any{value->value.contains(query,ignoreCase=true)}==true || it.ingredient?.name?.contains(query, ignoreCase=true) == true || it.ingredient?.aliases?.contains(query, ignoreCase=true) == true || it.categoryOverrideName?.contains(query, ignoreCase=true) == true }
         val ids = selectedCategoryId?.let { com.familyrecipes.android.util.InventoryCategories.descendants(it, categories) }
         items.addAll(searched.filter { ids == null || (it.categoryOverrideId ?: it.ingredient?.categoryId) in ids })
+        if(selecting) selectedIds.retainAll(items.mapNotNull{it.id}.toSet())
         binding.tvInventoryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         binding.tvInventoryEmpty.text = if (query.isNotEmpty()) UiStrings.s(com.familyrecipes.android.R.string.ui_4a04af28b2)
             else UiStrings.s(com.familyrecipes.android.R.string.ui_9762b17785)
 
         fridgeAdapter.notifyDataSetChanged()
+        if(selecting) refreshSelection()
         
         // 更新适配器选中状态
 
@@ -182,7 +194,8 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 // 点击食材，跳转到相关菜谱列表
                 navigateToRecipesByIngredient(item)
             },
-            onManage = { showItemActions(it) }
+            onManage = { showItemActions(it) },
+            onToggleSelect = { if (selecting) toggleItem(it) else enterSelection(it) }
         )
         
         binding.recyclerView.apply {
@@ -203,6 +216,7 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder
             ): Int {
+                if (selecting) return makeMovementFlags(0, 0)
                 // 根据当前tab决定允许的滑动方向
                 val swipeFlags = if (currentTab == TAB_CONSUMED) {
                     // 消耗历史：只允许左滑删除
@@ -326,6 +340,86 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 }
                 show()
             }
+        }
+    }
+
+    private fun setupSelection() {
+        selectChip = Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_select)) { toggleSelection() }
+        binding.inventoryFilters.addView(selectChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
+        selectionBar = Ui.row(requireContext()).apply {
+            visibility = View.GONE
+            setPadding(0, dp(2), 0, dp(4))
+        }
+        selectionCount = Ui.text(requireContext(), "", 13f, true).apply { setPadding(0, 0, dp(8), 0) }
+        selectionBar.addView(selectionCount, LinearLayout.LayoutParams(0, -2, 1f))
+        selectionBar.addView(Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_select_all)) { toggleSelectAll() },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        selectionBar.addView(Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_mark_consumed)) { batchChange("consumed") },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        selectionBar.addView(Ui.pillButton(requireContext(), UiStrings.s(R.string.batch_delete)) { confirmBatchDelete() }.apply {
+            setTextColor(android.graphics.Color.rgb(179, 38, 30))
+        })
+        binding.root.addView(selectionBar, 2, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun toggleSelection() {
+        selecting = !selecting
+        selectedIds.clear()
+        refreshSelection()
+    }
+
+    private fun enterSelection(item: FridgeItem) {
+        selecting = true
+        item.id?.let { selectedIds.add(it) }
+        refreshSelection()
+    }
+
+    private fun toggleItem(item: FridgeItem) {
+        val id = item.id ?: return
+        if (!selectedIds.remove(id)) selectedIds.add(id)
+        refreshSelection()
+    }
+
+    private fun toggleSelectAll() {
+        val ids = items.mapNotNull { it.id }
+        if (ids.isNotEmpty() && ids.all { selectedIds.contains(it) }) selectedIds.clear()
+        else selectedIds.addAll(ids)
+        refreshSelection()
+    }
+
+    private fun refreshSelection() {
+        if (!::fridgeAdapter.isInitialized) return
+        selectChip.text = UiStrings.s(if (selecting) R.string.batch_cancel else R.string.batch_select)
+        selectionBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        selectionCount.text = UiStrings.f(R.string.batch_selected, selectedIds.size)
+        fridgeAdapter.selecting = selecting
+        fridgeAdapter.selectedIds = selectedIds.toSet()
+        fridgeAdapter.notifyDataSetChanged()
+    }
+
+    private fun confirmBatchDelete() {
+        if (selectedIds.isEmpty()) { Toast.makeText(requireContext(), R.string.batch_nothing_selected, Toast.LENGTH_SHORT).show(); return }
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setMessage(getString(R.string.batch_delete_confirm, selectedIds.size))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> batchChange("deleted") }
+            .show()
+    }
+
+    private fun batchChange(status: String) {
+        if (selectedIds.isEmpty()) { Toast.makeText(requireContext(), R.string.batch_nothing_selected, Toast.LENGTH_SHORT).show(); return }
+        val ids = selectedIds.toList()
+        viewLifecycleOwner.lifecycleScope.launch {
+            var ok = 0; var fail = 0
+            ids.forEach { id ->
+                runCatching { Ui.ok(ApiClient.getService().changeStockStatus(id, mapOf("status" to status))) }
+                    .onSuccess { ok++ }.onFailure { fail++ }
+            }
+            selecting = false; selectedIds.clear()
+            loadData()
+            refreshSelection()
+            val count = if (fail == 0) ok else fail
+            Toast.makeText(requireContext(), getString(if (fail == 0) R.string.batch_done_count else R.string.batch_failed_count, count), Toast.LENGTH_SHORT).show()
         }
     }
 

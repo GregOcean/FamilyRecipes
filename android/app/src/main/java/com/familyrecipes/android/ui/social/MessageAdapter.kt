@@ -1,7 +1,5 @@
 package com.familyrecipes.android.ui.social
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -10,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
 import android.text.style.ForegroundColorSpan
+import android.text.style.URLSpan
 import android.text.util.Linkify
 import android.view.Gravity
 import android.view.View
@@ -20,6 +19,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.signature.ObjectKey
 import com.familyrecipes.android.R
 import com.familyrecipes.android.data.local.PreferenceManager
+import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.data.model.*
 import com.familyrecipes.android.ui.design.UserAvatar
 import com.familyrecipes.android.ui.design.Ui
@@ -31,6 +31,7 @@ import com.familyrecipes.android.util.ChatTime
 class MessageAdapter(private val messages:List<Message>,private val currentUserId:Long,
     private val pendingAction:(Message)->Unit,private val translateAction:(Message)->Unit):RecyclerView.Adapter<MessageAdapter.Holder>(){
     var members:List<GroupMember> = emptyList()
+    var translating:Set<Long> = emptySet()
     class Holder(val root:LinearLayout):RecyclerView.ViewHolder(root)
     override fun onCreateViewHolder(parent:ViewGroup,type:Int)=Holder(Ui.box(parent.context,0).apply{layoutParams=RecyclerView.LayoutParams(-1,-2)})
     override fun getItemCount()=messages.size
@@ -139,10 +140,15 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             val styled=ChatMentions.decode(message.content)
             styled.getSpans(0,styled.length,MentionSpan::class.java).forEach{span->styled.setSpan(ForegroundColorSpan(if(sent)Ui.onBlue else Ui.blue),styled.getSpanStart(span),styled.getSpanEnd(span),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
             val text=Ui.text(c,"",17f).apply{setPadding(0,0,0,0);setTextColor(foreground);setLinkTextColor(if(sent)Ui.onBlue else Ui.blue);setLineSpacing(dp(3).toFloat(),1f);this.text=styled}
-            Linkify.addLinks(text,Linkify.WEB_URLS);text.movementMethod=LinkMovementMethod.getInstance();bubble.addView(text)
-            text.setOnLongClickListener{copyOrRetry(c,message);true}
+            Linkify.addLinks(text,Linkify.WEB_URLS)
+            text.setTextIsSelectable(true)
+            text.isLongClickable=true
+            // LinkMovementMethod would swallow the long-press needed for system text selection.
+            if(styled.getSpans(0,styled.length,URLSpan::class.java).isNotEmpty())text.movementMethod=LinkMovementMethod.getInstance()
+            bubble.addView(text)
         }
-        message.translation?.takeIf{it.status=="ready" && it.language==com.familyrecipes.android.data.remote.ApiClient.contentLanguage()}?.text?.takeIf{it.isNotBlank()}?.let{translation->
+        val translationText=message.translation?.takeIf{it.status=="ready" && it.language==com.familyrecipes.android.data.remote.ApiClient.contentLanguage()}?.text?.takeIf{it.isNotBlank()}
+        translationText?.let{translation->
             val block=Ui.text(c,"",14f).apply{
                 text=ChatMentions.decode(translation)
                 setTextColor(if(sent)Ui.onBlue else Ui.ink)
@@ -151,7 +157,25 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             }
             bubble.addView(block,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         }
-        bubble.setOnLongClickListener{copyOrRetry(c,message);true};column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
+        column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
+        val plain=ChatContent.plain(message.content)
+        val translatable=message.id!=null && message.messageType=="text" && link==null &&
+            plain.isNotBlank() && needsTranslation(plain)
+        if(translatable && translationText==null){
+            val busy=message.id in translating
+            val button=Ui.pillButton(c,c.getString(if(busy)R.string.chat_translating else R.string.chat_translate)){
+                if(!busy)translateAction(message)
+            }.apply{
+                isEnabled=!busy;alpha=if(busy)0.6f else 1f
+                textSize=11f;minHeight=dp(26);minimumHeight=dp(26)
+                setPadding(dp(8),dp(1),dp(8),dp(1))
+            }
+            column.addView(Ui.row(c).apply{
+                gravity=if(sent)Gravity.END else Gravity.START
+                setPadding(0,dp(2),0,0)
+                addView(button,LinearLayout.LayoutParams(-2,-2))
+            },LinearLayout.LayoutParams(-1,-2))
+        }
         if(ChatContent.mentions(message.content,currentUserId) && !sent)column.addView(Ui.text(c,c.getString(R.string.chat_mentioned),13f,true).apply{setTextColor(Ui.blue);setPadding(0,dp(4),0,0)})
         if(message.id==null){
             column.addView(Ui.text(c,(if(message.localError==null)"◷ " else "❗ ")+c.getString(if(message.localError==null)R.string.chat_pending else R.string.chat_retry),13f).apply{
@@ -164,13 +188,11 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         if(sent)row.addView(avatar,LinearLayout.LayoutParams(dp(36),dp(36)))
         root.addView(row)
     }
-    private fun copyOrRetry(c:Context,message:Message){
-        if(message.id==null){pendingAction(message);return}
-        val copy=c.getString(R.string.social_copy)
-        val canTranslate=message.messageType!="sticker" && message.messageType!="image" && ChatContent.plain(message.content).isNotBlank()
-        androidx.appcompat.app.AlertDialog.Builder(c).setItems(if(canTranslate)arrayOf(copy,c.getString(R.string.chat_translate))else arrayOf(copy)){_,which->
-            if(which==0) (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("",ChatContent.plain(message.content)))
-            else translateAction(message)
-        }.show()
+
+    /** Only offer translation when the text is not already in the reader's language. */
+    private fun needsTranslation(text:String):Boolean{
+        val hasCjk=text.any{it.code in 0x4E00..0x9FFF}
+        val hasLatin=text.any{it in 'a'..'z' || it in 'A'..'Z'}
+        return if(ApiClient.contentLanguage()=="en")hasCjk else hasLatin && !hasCjk
     }
 }

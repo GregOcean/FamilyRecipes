@@ -186,4 +186,17 @@ object ChatRepository {
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){}
     }
+
+    /** Translate one message on demand and persist the result with the local message. */
+    suspend fun translate(account:String,groupId:Long,messageId:Long):ChatTranslation? {
+        checkAccount(account)
+        val response=ApiClient.getAccountService(account).chatTranslations(ChatTranslationRequest(groupId,listOf(messageId)))
+        checkAccount(account)
+        if(!response.isSuccessful || response.body()?.code!=200)return null
+        val translation=response.body()?.data?.get(messageId.toString())?:return null
+        val raw=dao.get(account,"chat:$groupId",messageId.toString())?:return translation
+        val message=json.fromJson(raw,Message::class.java)
+        if(message.translation!=translation)dao.updateJson(account,"chat:$groupId",messageId.toString(),json.toJson(message.copy(translation=translation)))
+        return translation
+    }
 }

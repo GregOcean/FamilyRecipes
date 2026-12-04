@@ -1,0 +1,17 @@
+<resources>
+<string name="batch_select">Select</string>
+<string name="batch_cancel">Cancel</string>
+<string name="batch_selected">%1$d selected</string>
+<string name="batch_select_all">Select all</string>
+<string name="batch_clear_all">Clear all</string>
+<string name="batch_delete">Delete</string>
+<string name="batch_share">Share</string>
+<string name="batch_mark_consumed">Used up</string>
+<string name="batch_delete_confirm">Delete the %1$d selected item(s)? This cannot be undone.</string>
+<string name="batch_share_confirm">Share the %1$d selected item(s) in the app?</string>
+<string name="batch_delete_skipped">%1$d recipes created by others were skipped</string>
+<string name="batch_done_count">%1$d done</string>
+<string name="batch_failed_count">%1$d failed</string>
+<string name="batch_nothing_selected">Choose at least one item</string>
+<string name="batch_more">More actions</string>
+</resources>

@@ -49,6 +49,11 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private var generation = 0
     private var scrollPosition = 0
     private var loadedContext: String? = null
+    private var selecting = false
+    private val selectedRecipes = linkedSetOf<Long>()
+    private lateinit var selectChip: TextView
+    private lateinit var selectionBar: LinearLayout
+    private lateinit var selectionCount: TextView
     private val contextKey get() = "${LocalStore.account}:${PreferenceManager.currentKitchenId}:${ApiClient.contentLanguage()}"
     private val detail = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if(result.resultCode == Activity.RESULT_OK) {
@@ -238,7 +243,21 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         },LinearLayout.LayoutParams(-1,-2))
         status = Ui.text(ctx, UiStrings.s(com.familyrecipes.android.R.string.ui_37dc7bfce2), 13f).apply { setPadding(0,ctx.dp(2),0,ctx.dp(2)) }
         status.visibility=View.GONE
-        root.addView(status)
+        selectChip=Ui.pillButton(ctx,UiStrings.s(com.familyrecipes.android.R.string.batch_select)){toggleSelection()}
+        root.addView(Ui.row(ctx).apply{
+            gravity=Gravity.END or Gravity.CENTER_VERTICAL
+            addView(status,LinearLayout.LayoutParams(0,-2,1f))
+            addView(selectChip,LinearLayout.LayoutParams(-2,-2).apply{marginStart=ctx.dp(6)})
+        },LinearLayout.LayoutParams(-1,-2))
+        selectionBar=Ui.row(ctx).apply{visibility=View.GONE;setPadding(0,ctx.dp(2),0,ctx.dp(4))}
+        selectionCount=Ui.text(ctx,"",13f,true).apply{setPadding(0,0,ctx.dp(8),0)}
+        selectionBar.addView(selectionCount,LinearLayout.LayoutParams(0,-2,1f))
+        selectionBar.addView(Ui.pillButton(ctx,UiStrings.s(com.familyrecipes.android.R.string.batch_select_all)){toggleSelectAll()},
+            LinearLayout.LayoutParams(-2,-2).apply{marginEnd=ctx.dp(6)})
+        selectionBar.addView(Ui.pillButton(ctx,UiStrings.s(com.familyrecipes.android.R.string.batch_share)){shareSelected()},
+            LinearLayout.LayoutParams(-2,-2).apply{marginEnd=ctx.dp(6)})
+        selectionBar.addView(Ui.pillButton(ctx,UiStrings.s(com.familyrecipes.android.R.string.batch_delete)){deleteSelected()}.apply{setTextColor(android.graphics.Color.rgb(179,38,30))})
+        root.addView(selectionBar,LinearLayout.LayoutParams(-1,-2))
         list = Ui.box(ctx, 0)
         scroll=com.familyrecipes.android.ui.design.LoadMoreScrollView(ctx).apply {
             addView(list)
@@ -399,6 +418,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             val line = Ui.row(c)
             pair.forEach { r ->
                 val card = Ui.card(c).apply { setPadding(0,0,0,0); clipToOutline=true }
+                val headerHeight = (100 * resources.displayMetrics.density).toInt()
+                val header = FrameLayout(c)
                 val image =
                     ImageView(c).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -423,19 +444,36 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                 gravity = android.view.Gravity.CENTER
                                 setBackgroundColor(listOf(Ui.pale,Ui.warm,Ui.green,Ui.warm)[(r.id?:0L).rem(4).toInt()])
                             }
-                    card.addView(
+                    header.addView(
                         art,
-                        LinearLayout.LayoutParams(
-                            -1, (100 * resources.displayMetrics.density).toInt()))
+                        FrameLayout.LayoutParams(
+                            -1, headerHeight))
                 } else {
-                    card.addView(
+                    header.addView(
                         image,
-                        LinearLayout.LayoutParams(
-                            -1, (100 * resources.displayMetrics.density).toInt()))
+                        FrameLayout.LayoutParams(
+                            -1, headerHeight))
                     com.bumptech.glide.Glide.with(this)
                         .load(com.familyrecipes.android.util.MediaImages.model(r.coverImage))
                         .into(image)
                 }
+                if (selecting)
+                    header.addView(
+                        CheckBox(c).apply {
+                            text = ""
+                            isClickable = false
+                            isFocusable = false
+                            isChecked = r.id != null && selectedRecipes.contains(r.id)
+                            gravity = android.view.Gravity.CENTER
+                            setPadding(c.dp(8), c.dp(8), c.dp(8), c.dp(8))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(0xE6FFFFFF.toInt()); cornerRadius = c.dp(20).toFloat()
+                            }
+                        },
+                        FrameLayout.LayoutParams(c.dp(40), c.dp(40), android.view.Gravity.TOP or android.view.Gravity.END).apply {
+                            topMargin = c.dp(8); marginEnd = c.dp(8)
+                        })
+                card.addView(header, LinearLayout.LayoutParams(-1, headerHeight))
                 card.addView(Ui.text(c, r.name, 17f, true).apply { setPadding(c.dp(10),c.dp(8),c.dp(10),c.dp(2));maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END })
                 card.addView(
                     Ui.text(
@@ -449,7 +487,13 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                 if (r.isFavorite == true) UiStrings.s(com.familyrecipes.android.R.string.ui_934ebd87e6) else null)
                             .joinToString(" · "),
                         14f).apply { setPadding(c.dp(10),c.dp(2),c.dp(10),c.dp(8));setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END })
+                card.setOnLongClickListener{
+                    if(!selecting){selecting=true;selectedRecipes.clear()}
+                    r.id?.let{id->if(!selectedRecipes.remove(id))selectedRecipes.add(id)}
+                    refreshSelection();true
+                }
                 card.setOnClickListener {
+                    if(selecting){r.id?.let{id->if(!selectedRecipes.remove(id))selectedRecipes.add(id)};refreshSelection();return@setOnClickListener}
                     if (pickSingle) {
                         requireActivity().setResult(
                             Activity.RESULT_OK,
@@ -482,6 +526,89 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         more.text=getString(com.familyrecipes.android.R.string.feed_swipe_more)
         more.visibility = if (rows.size < total) View.VISIBLE else View.GONE
         scroll.post {if(isAdded){scroll.scrollTo(0,previousScroll);scrollPosition=previousScroll}}
+    }
+
+    private fun toggleSelection() {
+        selecting = !selecting
+        selectedRecipes.clear()
+        refreshSelection()
+    }
+
+    private fun toggleSelectAll() {
+        val ids = rows.mapNotNull { it.id }
+        if (ids.isNotEmpty() && ids.all { selectedRecipes.contains(it) }) selectedRecipes.clear()
+        else selectedRecipes.addAll(ids)
+        refreshSelection()
+    }
+
+    private fun refreshSelection() {
+        if (!::selectChip.isInitialized) return
+        selectChip.text = UiStrings.s(if (selecting) com.familyrecipes.android.R.string.batch_cancel else com.familyrecipes.android.R.string.batch_select)
+        selectionBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        selectionCount.text = UiStrings.f(com.familyrecipes.android.R.string.batch_selected, selectedRecipes.size)
+        draw()
+    }
+
+    private fun selectedRows() = rows.filter { it.id != null && selectedRecipes.contains(it.id) }
+
+    private fun shareSelected() {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) { Toast.makeText(requireContext(), com.familyrecipes.android.R.string.batch_nothing_selected, Toast.LENGTH_SHORT).show(); return }
+        if (!com.familyrecipes.android.util.AuthUtil.requireLogin(requireContext())) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val groups = Ui.data(ApiClient.getAccountService(LocalStore.account).getGroupsList())
+                if (groups.isEmpty()) { Toast.makeText(requireContext(), com.familyrecipes.android.R.string.staple_no_group, Toast.LENGTH_SHORT).show(); return@launch }
+                selectionDialog?.dismiss()
+                selectionDialog = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle(getString(com.familyrecipes.android.R.string.batch_share_confirm, chosen.size))
+                    .setItems(groups.map { it.name }.toTypedArray()) { _, index ->
+                        val groupId = groups[index].id ?: return@setItems
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            var ok = 0; var fail = 0
+                            chosen.forEach { recipe ->
+                                runCatching {
+                                    Ui.data(ApiClient.getAccountService(LocalStore.account).shareRecipeChat(
+                                        requireNotNull(recipe.id),
+                                        ChatShareRequest(groupId, java.util.UUID.randomUUID().toString())))
+                                }.onSuccess { ok++ }.onFailure { fail++ }
+                            }
+                            val count = if (fail == 0) ok else fail
+                            Toast.makeText(requireContext(), getString(if (fail == 0) com.familyrecipes.android.R.string.batch_done_count else com.familyrecipes.android.R.string.batch_failed_count, count), Toast.LENGTH_SHORT).show()
+                            selecting = false; selectedRecipes.clear(); refreshSelection()
+                        }
+                    }.show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Ui.toast(requireContext(), e)
+            }
+        }
+    }
+
+    private fun deleteSelected() {
+        val chosen = selectedRows()
+        if (chosen.isEmpty()) { Toast.makeText(requireContext(), com.familyrecipes.android.R.string.batch_nothing_selected, Toast.LENGTH_SHORT).show(); return }
+        val owned = chosen.filter { it.creatorId == PreferenceManager.userId && it.id != null }
+        val skipped = chosen.size - owned.size
+        if (owned.isEmpty()) { Toast.makeText(requireContext(), getString(com.familyrecipes.android.R.string.batch_delete_skipped, skipped), Toast.LENGTH_SHORT).show(); return }
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setMessage(getString(com.familyrecipes.android.R.string.batch_delete_confirm, owned.size))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    var ok = 0; var fail = 0
+                    owned.forEach { recipe ->
+                        runCatching { Ui.ok(ApiClient.getService().deleteRecipe(requireNotNull(recipe.id))) }
+                            .onSuccess { ok++ }.onFailure { fail++ }
+                    }
+                    selecting = false; selectedRecipes.clear()
+                    val count = if (fail == 0) ok else fail
+                    Toast.makeText(requireContext(), getString(if (fail == 0) com.familyrecipes.android.R.string.batch_done_count else com.familyrecipes.android.R.string.batch_failed_count, count), Toast.LENGTH_SHORT).show()
+                    if (skipped > 0) Toast.makeText(requireContext(), getString(com.familyrecipes.android.R.string.batch_delete_skipped, skipped), Toast.LENGTH_LONG).show()
+                    refreshSelection(); load()
+                }
+            }.show()
     }
 
     fun currentQuery():String=keyword

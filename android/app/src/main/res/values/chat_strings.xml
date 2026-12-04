@@ -47,4 +47,6 @@
     <string name="chat_translation_copy">复制译文</string>
     <string name="chat_translation_done">译文</string>
     <string name="chat_copied">已复制</string>
+    <string name="chat_translating">翻译中…</string>
+    <string name="chat_translation_unavailable">暂时无法翻译这条消息，请稍后再试</string>
 </resources>

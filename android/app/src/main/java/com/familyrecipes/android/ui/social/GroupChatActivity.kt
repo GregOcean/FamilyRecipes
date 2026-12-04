@@ -47,7 +47,7 @@ class GroupChatActivity : AppCompatActivity() {
     private var draftRevision = 0
     private var choosingMembers = false
     private var syncJob: Job? = null
-    private var translationJob:Job?=null
+    private val translatingIds=mutableSetOf<Long>()
     private var readJob:Job?=null
     private val window=MutableStateFlow(100)
     private val beforeWindow=MutableStateFlow(Long.MAX_VALUE)
@@ -229,7 +229,6 @@ class GroupChatActivity : AppCompatActivity() {
                 ChatRepository.sync(account, groupId)
                 binding.tvSync.visibility = View.GONE
                 if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))ws.connect(groupId,userId)
-                if(translationJob?.isActive!=true)translationJob=lifecycleScope.launch{ChatRepository.translateRecent(account,groupId)}
             } catch(e: CancellationException) { throw e }
               catch(e: Exception) {
                 blockedStatus=(e as? ChatSyncException)?.status?.takeIf{it in listOf(401,403,404)}
@@ -538,43 +537,31 @@ class GroupChatActivity : AppCompatActivity() {
                 catch(e:Exception) { Ui.toast(this@GroupChatActivity,e) }
             } }.show()
     }
-    /** Per-message offline translation; no backend or LLM request. */
+    /** Translate one message on demand; the result stays in the bubble once ready. */
     private fun translateMessage(message: Message) {
-        val plain = ChatContent.plain(message.content).replace(ChatContent.linkPattern, "").trim()
-        if (plain.isBlank()) return
-        val body = Ui.text(this, getString(R.string.chat_translation_loading), 15f).apply {
-            setTextColor(Ui.muted)
-            setPadding(dp(22), dp(12), dp(22), dp(4))
-        }
-        val scroll = ScrollView(this).apply { addView(body) }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.chat_translation_title)
-            .setView(scroll)
-            .setNegativeButton(R.string.chat_cancel, null)
-            .setNeutralButton(R.string.chat_translation_copy, null)
-            .create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE }
-        dialog.show()
+        val id = message.id ?: return
+        if (translatingIds.contains(id)) return
+        translatingIds.add(id)
+        adapter.translating = translatingIds.toSet()
+        adapter.notifyDataSetChanged()
         lifecycleScope.launch {
             try {
-                val translated = com.familyrecipes.android.util.OnDeviceTranslator.translate(plain).first
-                body.text = translated
-                body.setTextColor(Ui.ink)
-                dialog.setTitle(R.string.chat_translation_done)
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
-                    visibility = View.VISIBLE
-                    setOnClickListener {
-                        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                            .setPrimaryClip(android.content.ClipData.newPlainText("", translated))
-                        Toast.makeText(this@GroupChatActivity, R.string.chat_copied, Toast.LENGTH_SHORT).show()
-                    }
+                var translation = ChatRepository.translate(account, groupId, id)
+                var tries = 0
+                while (translation?.status == "pending" && tries < 4) {
+                    delay(1500); tries++
+                    translation = ChatRepository.translate(account, groupId, id)
                 }
+                if (translation?.status != "ready" || translation.text.isNullOrBlank())
+                    Toast.makeText(this@GroupChatActivity, R.string.chat_translation_unavailable, Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                body.text = getString(R.string.chat_translation_failed)
-                body.setTextColor(android.graphics.Color.rgb(179,38,30))
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE
+                Toast.makeText(this@GroupChatActivity, R.string.chat_translation_unavailable, Toast.LENGTH_SHORT).show()
+            } finally {
+                translatingIds.remove(id)
+                adapter.translating = translatingIds.toSet()
+                adapter.notifyDataSetChanged()
             }
         }
     }
