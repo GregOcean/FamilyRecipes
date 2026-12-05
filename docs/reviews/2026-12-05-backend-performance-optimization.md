@@ -96,7 +96,7 @@ curl -sf 'http://127.0.0.1:8081/api/recipes/search?pageNum=1&pageSize=5'
 
 先说明执行位置：`deploy-current.command` 和 `prepare-release.sh` 都在本机 Mac 上执行，负责编译后端、构建签名 APK、生成发布包；`publish-release.sh` 再通过 SSH 把发布包上传到 `root@152.42.242.92`，由服务器上的 `deploy-current-server.sh` 执行备份、迁移、重启和健康检查。不是直接在服务器上跑前两条命令。
 
-当前版本仍是 `1.0.54 / versionCode 55`。如果这次要作为正式 App 版本发布，先递增 `android/app/build.gradle` 的 `versionCode` 和 `versionName`；只更新后端则可以继续用当前版本。
+当前版本为 `1.0.55 / versionCode 56`。这次已经递增版本号，可以直接作为正式 App 版本发布；只更新后端时版本号也必须与 `build.gradle` 一致。
 
 ```bash
 cd /Users/wangyang/Documents/personal_projects/FamilyRecipes
@@ -133,7 +133,7 @@ bash deploy-current.command
 发布前确认发布包完整：
 
 ```bash
-cd familyrecipes-release/1.0.54
+cd familyrecipes-release/1.0.55
 shasum -a 256 -c SHA256SUMS
 ```
 
