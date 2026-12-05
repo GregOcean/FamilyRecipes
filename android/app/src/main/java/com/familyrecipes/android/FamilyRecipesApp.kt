@@ -50,6 +50,7 @@ class FamilyRecipesApp : Application() {
         
         // 创建通知渠道
         createNotificationChannel()
+        com.familyrecipes.android.timer.CookingTimerScheduler.createChannels(this)
         
         // 启动定时检查任务
         scheduleExpiryCheck()
