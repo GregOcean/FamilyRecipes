@@ -55,6 +55,13 @@
                     AND user_id = #{cookedByUserId}
                 )
             </if>
+            <if test="likedByUserId != null">
+                AND EXISTS (
+                    SELECT 1 FROM user_recipe_like
+                    WHERE recipe_id = r.id
+                    AND user_id = #{likedByUserId}
+                )
+            </if>
             <if test="creatorUsername != null and creatorUsername != ''">
                 AND u.username LIKE CONCAT('%', #{creatorUsername}, '%')
             </if>
@@ -127,6 +134,13 @@
                     SELECT 1 FROM recipe_cook
                     WHERE recipe_id = r.id
                     AND user_id = #{cookedByUserId}
+                )
+            </if>
+            <if test="likedByUserId != null">
+                AND EXISTS (
+                    SELECT 1 FROM user_recipe_like
+                    WHERE recipe_id = r.id
+                    AND user_id = #{likedByUserId}
                 )
             </if>
             <if test="creatorUsername != null and creatorUsername != ''">

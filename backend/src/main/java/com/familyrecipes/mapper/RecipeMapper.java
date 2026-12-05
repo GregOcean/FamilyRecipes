@@ -27,6 +27,27 @@ public interface RecipeMapper {
         + " ORDER BY d.created_at DESC,d.id DESC LIMIT 50")
     List<Recipe> findDislikesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
 
+    @Select("SELECT r.* FROM user_recipe_like l JOIN recipe r ON r.id=l.recipe_id "
+        + "WHERE l.user_id=#{userId} AND " + VISIBLE
+        + " ORDER BY l.created_at DESC,l.id DESC LIMIT 100")
+    List<Recipe> findLikesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
+
+    @Select("SELECT r.* FROM user_recipe_like l JOIN recipe r ON r.id=l.recipe_id "
+        + "WHERE l.user_id=#{userId} AND " + VISIBLE
+        + " ORDER BY l.created_at DESC,l.id DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Recipe> findLikesVisibleToPage(@Param("userId") Long userId, @Param("viewerId") Long viewerId,
+                                        @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM user_recipe_like l JOIN recipe r ON r.id=l.recipe_id "
+        + "WHERE l.user_id=#{userId} AND " + VISIBLE)
+    long countLikesVisibleTo(@Param("userId") Long userId, @Param("viewerId") Long viewerId);
+
+    @Update("UPDATE recipe SET like_count = like_count + 1 WHERE id = #{id}")
+    int incrementLikeCount(Long id);
+
+    @Update("UPDATE recipe SET like_count = GREATEST(like_count - 1, 0) WHERE id = #{id}")
+    int decrementLikeCount(Long id);
+
     @Select("SELECT * FROM recipe WHERE id = #{id} AND deleted_at IS NULL FOR UPDATE")
     Recipe lockById(Long id);
 

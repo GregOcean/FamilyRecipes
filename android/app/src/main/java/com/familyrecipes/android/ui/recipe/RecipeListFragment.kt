@@ -3,6 +3,7 @@ package com.familyrecipes.android.ui.recipe
 import com.familyrecipes.android.ui.design.UiStrings
 import android.app.Activity
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.*
 import android.widget.*
@@ -41,6 +42,10 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private var missing: Int? = null
     private var known = false
     private var keyword = ""
+    private var likedByUserId: Long? = null
+    private var likeMembers: List<GroupLikeMember> = emptyList()
+    private var memberBar: LinearLayout? = null
+    private var sessionBar: LinearLayout? = null
     private var seed = "0"
     private var page = 1
     private var total = 0L
@@ -79,7 +84,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         val cuisine: String? = null,
         val sources: String? = null,
         val times: String? = null,
-        val stocks: String? = null
+        val stocks: String? = null,
+        val likedByUserId: Long? = null
     )
 
     private data class BrowserCache(
@@ -90,7 +96,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     )
 
     private fun params() =
-        BrowserParams(scope, origin, keyword, taste, minutes, missing, known, seed, cuisine, sources, times, stocks)
+        BrowserParams(scope, origin, keyword, taste, minutes, missing, known, seed, cuisine, sources, times, stocks, likedByUserId)
 
     private val cacheKey
         get() = "${PreferenceManager.currentKitchenId}:${if(picking)"picker" else "main"}:${ApiClient.contentLanguage()}"
@@ -116,6 +122,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         times=state?.getString("times") ?: minutes?.toString().orEmpty()
         stocks=state?.getString("stocks") ?: missing?.toString().orEmpty()
         seed = state?.getString("seed") ?: "0"
+        likedByUserId = state?.getLong("liked_by_user_id", 0L)?.takeIf { it > 0L }
         scrollPosition=state?.getInt("scroll_y") ?: 0
         sources=state?.getString("sources") ?: arguments?.getString("sources") ?: RecipeSources.fromLegacy(scope,origin,known)
         if (state == null && arguments == null) {
@@ -151,6 +158,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         out.putString("times",times)
         out.putString("stocks",stocks)
         out.putString("sources",sources)
+        out.putLong("liked_by_user_id", likedByUserId ?: 0L)
         out.putString("scope", scope)
         out.putString("origin", origin)
         out.putString("cuisine", cuisine)
@@ -233,7 +241,36 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         filter(com.familyrecipes.android.R.string.filter_stock,summary(stocks,stockChoices)) { button ->
             if(com.familyrecipes.android.util.AuthUtil.requireLogin(ctx))chooseMany(button,com.familyrecipes.android.R.string.filter_stock,stockChoices,stocks){stocks=it}
         }
-        root.addView(filters,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=ctx.dp(10)})
+        root.addView(filters,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=ctx.dp(6)})
+        val sessionBarView = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(ctx.dp(12), ctx.dp(9), ctx.dp(12), ctx.dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = ctx.dp(16).toFloat()
+                setColor(Ui.pale)
+                setStroke(ctx.dp(1), Ui.outlineSoft)
+            }
+            setOnClickListener {
+                startActivity(Intent(ctx, CookingModeActivity::class.java))
+            }
+        }
+        sessionBar = sessionBarView
+        root.addView(sessionBarView, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dp(8) })
+        val memberBarView = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        memberBar = memberBarView
+        root.addView(
+            HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                addView(memberBarView)
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dp(8) })
         status = Ui.text(ctx, UiStrings.s(com.familyrecipes.android.R.string.ui_37dc7bfce2), 13f).apply { setPadding(0,ctx.dp(2),0,ctx.dp(2)) }
         status.visibility=View.GONE
         root.addView(Ui.row(ctx).apply {
@@ -320,6 +357,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             } finally {
                 cacheReady = true
                 if(rows.isEmpty())load()
+                loadLikeMembers()
             }
         }
     }
@@ -334,7 +372,116 @@ class RecipeListFragment : Fragment(), SearchableFragment {
 
     override fun onResume() {
         super.onResume()
-        if (::list.isInitialized && cacheReady && loadedContext!=contextKey) load()
+        refreshSessionBar()
+        if (::list.isInitialized && cacheReady) {
+            // 从详情页喜欢/收藏回来时，列表和成员喜欢数都可能变化。
+            if (loadedContext != contextKey) load() else loadLikeMembers()
+        }
+    }
+
+    private fun loadLikeMembers() {
+        if (!isAdded || !PreferenceManager.isLoggedIn()) return
+        val account = LocalStore.account
+        val kitchen = PreferenceManager.currentKitchenId ?: return
+        val requestContext = contextKey
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val list = Ui.data(
+                    ApiClient.getAccountService(account).groupLikeMembers(kitchen))
+                if (!isAdded || requestContext != contextKey) return@launch
+                likeMembers = list
+                val hadFilter = likedByUserId
+                if (hadFilter != null && list.none { it.id == hadFilter }) {
+                    likedByUserId = null
+                    renderMemberFilters()
+                    // 被筛选成员已经没有任何可见喜欢，回到“全部”并重新拉列表，避免标题与内容不一致。
+                    if (::list.isInitialized) load()
+                    return@launch
+                }
+                renderMemberFilters()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (!isAdded) return@launch
+                likeMembers = emptyList()
+                renderMemberFilters()
+            }
+        }
+    }
+
+    private fun refreshSessionBar() {
+        val bar = sessionBar ?: return
+        val ctx = context ?: return
+        val items = CookingSessionStore.items(ctx)
+        if (items.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        bar.removeAllViews()
+        val selected = items.firstOrNull { it.recipeId == CookingSessionStore.selectedId(ctx) } ?: items.last()
+        bar.addView(Ui.text(ctx, "🍳", 22f, true).apply {
+            setPadding(0, 0, ctx.dp(10), 0)
+        })
+        val copy = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        copy.addView(Ui.text(
+            ctx,
+            UiStrings.f(com.familyrecipes.android.R.string.cooking_session_resume_n, items.size),
+            15f,
+            true
+        ).apply { setTextColor(Ui.primaryDark) })
+        copy.addView(Ui.text(ctx, selected.recipeName, 12f).apply {
+            setTextColor(Ui.muted)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        bar.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(Ui.text(ctx, "→", 20f, true).apply {
+            setTextColor(Ui.primaryDark)
+            gravity = Gravity.CENTER
+            setPadding(ctx.dp(8), 0, 0, 0)
+        })
+    }
+
+    private fun renderMemberFilters() {
+        val bar = memberBar ?: return
+        val ctx = requireContext()
+        bar.removeAllViews()
+        if (likeMembers.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        fun chip(label: String, selected: Boolean, onClick: () -> Unit) {
+            val tv = Ui.text(ctx, label, 13f, selected).apply {
+                setPadding(ctx.dp(12), ctx.dp(7), ctx.dp(12), ctx.dp(7))
+                setTextColor(if (selected) android.graphics.Color.WHITE else Ui.ink)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = ctx.dp(18).toFloat()
+                    setColor(if (selected) Ui.primaryDark else Ui.pale)
+                    if (!selected) setStroke(ctx.dp(1), Ui.outlineSoft)
+                }
+                setOnClickListener { onClick() }
+            }
+            bar.addView(tv, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dp(7) })
+        }
+        chip(getString(com.familyrecipes.android.R.string.recipe_like_filter_all), likedByUserId == null) {
+            if (likedByUserId != null) {
+                likedByUserId = null
+                scrollPosition = 0
+                renderMemberFilters()
+                load()
+            }
+        }
+        likeMembers.forEach { member ->
+            val label = "${member.displayName}  ${getString(com.familyrecipes.android.R.string.recipe_like_count_compact, member.likeCount)}"
+            chip(label, likedByUserId == member.id) {
+                likedByUserId = member.id
+                scrollPosition = 0
+                renderMemberFilters()
+                load()
+            }
+        }
     }
 
     private fun load(append: Boolean = false) {
@@ -368,7 +515,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                     null,
                                     scope == "mine" && known,
                                     seed,
-                                    next, "", sources, taste, cuisine, times, stocks))
+                                    next, "", sources, taste, cuisine, times, stocks, likedByUserId))
                     if (revision != generation || requestContext!=contextKey)
                         return@launch
                     if (!append) rows.clear()
@@ -494,6 +641,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                         c,
                         listOfNotNull(
                                 r.cookingTime?.let { UiStrings.f(com.familyrecipes.android.R.string.minutes_value, it) },
+                                r.likeCount?.takeIf { it > 0 }?.let { UiStrings.f(com.familyrecipes.android.R.string.recipe_like_count_compact, it) },
                                 r.tags
                                     ?.filter { it.tagType == "taste" }
                                     ?.distinctBy{it.displayValue ?: it.tagValue}?.take(2)?.joinToString(" · ") { UiStrings.domain(it.displayValue ?: it.tagValue) }

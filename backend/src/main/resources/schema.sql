@@ -30,6 +30,7 @@ CREATE TABLE `recipe` (
     `shared_group_ids` JSON,
     `owner_group_id` BIGINT,
     `favorite_count` INT DEFAULT 0 COMMENT '收藏次数',
+    `like_count` INT NOT NULL DEFAULT 0 COMMENT '喜欢次数',
     `recently_cooked_count` INT DEFAULT 0 COMMENT '最近烹饪次数',
     `last_cooked_at` TIMESTAMP NULL COMMENT '最后烹饪时间',
     `deleted_at` DATETIME NULL,
@@ -128,6 +129,19 @@ CREATE TABLE `user_favorite` (
     UNIQUE KEY uk_user_recipe (`user_id`, `recipe_id`),
     INDEX idx_recipe (`recipe_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏表';
+
+-- 用户对菜谱的“喜欢”（区别于五角星收藏）
+CREATE TABLE `user_recipe_like` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+    `user_id` BIGINT NOT NULL COMMENT '用户ID',
+    `recipe_id` BIGINT NOT NULL COMMENT '菜谱ID',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '喜欢时间',
+    FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`recipe_id`) REFERENCES `recipe`(`id`) ON DELETE CASCADE,
+    UNIQUE KEY uk_user_recipe (`user_id`, `recipe_id`),
+    INDEX idx_recipe (`recipe_id`),
+    INDEX idx_user_created (`user_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户喜欢菜谱表';
 
 -- 冰箱食材表
 CREATE TABLE `fridge_item` (

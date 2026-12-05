@@ -1,0 +1,10 @@
+<resources>
+  <string name="recipe_like_filter_all">All</string>
+  <string name="recipe_like_short">Like</string>
+  <string name="recipe_liked_short">Liked</string>
+  <string name="recipe_likes_compact">%1$d likes</string>
+  <string name="recipe_like_count_compact">♥ %1$d</string>
+  <string name="recipe_favorite_count_compact">★ %1$d</string>
+  <string name="recipe_liked_recipes">Liked recipes</string>
+  <string name="recipe_liked_recipes_empty">No liked recipes yet</string>
+</resources>

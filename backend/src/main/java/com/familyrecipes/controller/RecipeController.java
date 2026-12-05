@@ -26,6 +26,7 @@ public class RecipeController {
 
     @Autowired
     private RecipeService recipeService;
+    @Autowired private com.familyrecipes.service.RecipeLikeService recipeLikeService;
     
     @Autowired
     private ExternalLinkParseService externalLinkParseService;
@@ -148,6 +149,7 @@ public class RecipeController {
             @RequestParam(required = false) Long creatorId,
             @RequestParam(required = false) String creatorUsername,
             @RequestParam(required = false) String orderBy,
+            @RequestParam(required = false) Long likedByUserId,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "20") Integer pageSize,
             HttpServletRequest request) {
@@ -155,7 +157,7 @@ public class RecipeController {
         Long userId = (Long) request.getAttribute("userId");
         PageResult<Recipe> result = recipeService.searchRecipes(
             keyword, tagType, tagValue, ingredientIds, creatorId,
-            null, null, creatorUsername, orderBy, pageNum, pageSize, userId, kitchenId
+            null, null, creatorUsername, orderBy, pageNum, pageSize, userId, kitchenId, likedByUserId
         );
         return Result.success(result);
     }
@@ -192,6 +194,31 @@ public class RecipeController {
             userId, null, null, null, pageNum, pageSize, userId
         );
         return Result.success(result);
+    }
+
+    /** 我喜欢的菜谱（heart，不是五角星收藏）。 */
+    @GetMapping("/my-likes")
+    public Result<PageResult<Recipe>> getMyLikes(
+            @RequestParam(defaultValue="1") Integer pageNum,
+            @RequestParam(defaultValue="20") Integer pageSize,
+            HttpServletRequest request) {
+        Long userId=(Long)request.getAttribute("userId");
+        return Result.success(recipeLikeService.myLikes(userId,pageNum,pageSize));
+    }
+
+    /** 当前厨房所在家庭群里，有可见喜欢菜谱的成员。 */
+    @GetMapping("/group-likes")
+    public Result<List<com.familyrecipes.service.RecipeLikeService.GroupLikeMember>> groupLikes(
+            @RequestParam Long kitchenId, HttpServletRequest request) {
+        Long userId=(Long)request.getAttribute("userId");
+        return Result.success(recipeLikeService.groupMembers(kitchenId,userId));
+    }
+
+    /** 喜欢/取消喜欢（heart）。 */
+    @PostMapping("/{id}/like")
+    public Result<Boolean> toggleLike(@PathVariable Long id, HttpServletRequest request) {
+        Long userId=(Long)request.getAttribute("userId");
+        return Result.success(recipeLikeService.toggle(userId,id));
     }
 
     /**

@@ -64,4 +64,16 @@
     <string name="cooking_records_no_notes">No notes</string>
     <string name="cooking_records_recipe_missing">Recipe unavailable</string>
     <string name="cooking_records_login">Sign in to see your cooking records</string>
+    <string name="cooking_mode_progress">%1$d / %2$d</string>
+    <string name="cooking_session_title">Cooking together</string>
+    <string name="cooking_session_hint">Tap a recipe at the top to switch. Steps still swipe left and right, and each dish remembers its step.</string>
+    <string name="cooking_session_manage">Manage cooking</string>
+    <string name="cooking_session_add_recipe">Add a dish</string>
+    <string name="cooking_session_end_one">Finish</string>
+    <string name="cooking_session_end_all">Finish all cooking</string>
+    <string name="cooking_session_limit">You can cook up to 5 dishes at once. Finish one first.</string>
+    <string name="cooking_session_full_hint">5 dishes is the limit. Finish one to add another.</string>
+    <string name="cooking_session_resume">Keep cooking</string>
+    <string name="cooking_session_add">Add to cooking</string>
+    <string name="cooking_session_resume_n">Keep cooking · %1$d dishes</string>
 </resources>

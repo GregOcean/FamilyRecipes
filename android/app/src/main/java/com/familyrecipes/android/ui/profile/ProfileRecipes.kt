@@ -10,16 +10,24 @@ import com.familyrecipes.android.ui.design.Ui
 import com.familyrecipes.android.ui.design.Ui.dp
 import com.familyrecipes.android.ui.recipe.RecipeDetailActivity
 
-/** 收藏 / 踩过的菜谱，个人主页和“我的偏好”共用。 */
+/** 喜欢 / 收藏 / 踩过的菜谱，个人主页和“我的偏好”共用。 */
 object ProfileRecipes {
     fun render(activity: Activity, parent: LinearLayout, reactions: SharedReactions) {
         section(
             activity,
             parent,
+            activity.getString(R.string.recipe_liked_recipes),
+            reactions.liked,
+            R.drawable.ic_heart_filled,
+            Ui.primaryDark,
+            activity.getString(R.string.recipe_liked_recipes_empty))
+        section(
+            activity,
+            parent,
             activity.getString(R.string.profile_reactions_favorites),
             reactions.favorites,
-            R.drawable.ic_favorite_filled,
-            Ui.warm,
+            R.drawable.ic_star_filled,
+            activity.getColor(R.color.warning),
             activity.getString(R.string.profile_reactions_empty_favorites))
         section(
             activity,

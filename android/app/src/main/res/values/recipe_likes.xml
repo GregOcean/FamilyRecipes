@@ -1,0 +1,10 @@
+<resources>
+  <string name="recipe_like_filter_all">全部</string>
+  <string name="recipe_like_short">喜欢</string>
+  <string name="recipe_liked_short">已喜欢</string>
+  <string name="recipe_likes_compact">%1$d 人喜欢</string>
+  <string name="recipe_like_count_compact">♥ %1$d</string>
+  <string name="recipe_favorite_count_compact">★ %1$d</string>
+  <string name="recipe_liked_recipes">喜欢的菜谱</string>
+  <string name="recipe_liked_recipes_empty">还没有喜欢的菜谱</string>
+</resources>

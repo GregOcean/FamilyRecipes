@@ -45,7 +45,7 @@ public class PreferenceService {
 
   public record SharedRecipe(Long id, String name, String coverImage, String reaction) {}
 
-  public record SharedReactions(List<SharedRecipe> favorites, List<SharedRecipe> disliked) {}
+  public record SharedReactions(List<SharedRecipe> favorites, List<SharedRecipe> disliked, List<SharedRecipe> liked) {}
 
   public record SharedProfile(
       SharedUser user,
@@ -344,7 +344,11 @@ public class PreferenceService {
         recipes.findDislikesVisibleTo(targetUserId, viewerId).stream()
             .map(r -> new SharedRecipe(r.getId(), r.getName(), r.getCoverImage(), "DISLIKE"))
             .toList();
-    return new SharedReactions(favorites, disliked);
+    List<SharedRecipe> liked =
+        recipes.findLikesVisibleTo(targetUserId, viewerId).stream()
+            .map(r -> new SharedRecipe(r.getId(), r.getName(), r.getCoverImage(), "LIKE"))
+            .toList();
+    return new SharedReactions(favorites, disliked, liked);
   }
 
   private List<SharedTag> tagsFor(Long targetUserId, Set<Long> groups, Long viewerId) {

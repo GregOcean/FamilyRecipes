@@ -49,7 +49,7 @@ interface ApiService {
     @POST("/api/messages/translations")
     suspend fun chatTranslations(@Body request: ChatTranslationRequest): Response<ApiResponse<Map<String, ChatTranslation>>>
 
-    @GET("/api/recipes/browse") suspend fun browseRecipes(@Query("kitchenId") kitchenId:Long?,@Query("scope") scope:String="discovery",@Query("origin") origin:String="all",@Query("keyword") keyword:String="",@Query("taste") taste:String="",@Query("minutes") minutes:Int?=null,@Query("missing") missing:Int?=null,@Query("known") known:Boolean=false,@Query("seed") seed:String="0",@Query("page") page:Int=1,@Query("cuisine") cuisine:String="",@Query("sources") sources:String="",@Query("tastes") tastes:String="",@Query("cuisines") cuisines:String="",@Query("times") times:String="",@Query("stocks") stocks:String=""):Response<ApiResponse<PageResult<Recipe>>>
+    @GET("/api/recipes/browse") suspend fun browseRecipes(@Query("kitchenId") kitchenId:Long?,@Query("scope") scope:String="discovery",@Query("origin") origin:String="all",@Query("keyword") keyword:String="",@Query("taste") taste:String="",@Query("minutes") minutes:Int?=null,@Query("missing") missing:Int?=null,@Query("known") known:Boolean=false,@Query("seed") seed:String="0",@Query("page") page:Int=1,@Query("cuisine") cuisine:String="",@Query("sources") sources:String="",@Query("tastes") tastes:String="",@Query("cuisines") cuisines:String="",@Query("times") times:String="",@Query("stocks") stocks:String="", @Query("likedByUserId") likedByUserId:Long?=null):Response<ApiResponse<PageResult<Recipe>>>
     @POST("/api/recipes/{id}/adapt") suspend fun adaptRecipe(@Path("id") id:Long,@Body body:Map<String,Long>):Response<ApiResponse<Recipe>>
     @PUT("/api/recipes/{id}/known") suspend fun setKnown(@Path("id") id:Long,@Body body:Map<String,Boolean>):Response<ApiResponse<Unit>>
     @GET("/api/recipes/{id}/records") suspend fun cookingRecords(@Path("id") id:Long):Response<ApiResponse<List<CookingRecord>>>
@@ -167,6 +167,20 @@ interface ApiService {
 
     @POST("/api/recipes/{id}/favorite")
     suspend fun toggleFavorite(@Path("id") id: Long): Response<ApiResponse<Boolean>>
+
+    @POST("/api/recipes/{id}/like")
+    suspend fun toggleLike(@Path("id") id: Long): Response<ApiResponse<Boolean>>
+
+    @GET("/api/recipes/my-likes")
+    suspend fun getMyLikes(
+        @Query("pageNum") pageNum: Int = 1,
+        @Query("pageSize") pageSize: Int = 50
+    ): Response<ApiResponse<PageResult<Recipe>>>
+
+    @GET("/api/recipes/group-likes")
+    suspend fun groupLikeMembers(
+        @Query("kitchenId") kitchenId: Long? = com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId
+    ): Response<ApiResponse<List<GroupLikeMember>>>
     
     @POST("/api/recipes/{id}/dislike")
     suspend fun toggleDislike(@Path("id") id: Long): Response<ApiResponse<Boolean>>

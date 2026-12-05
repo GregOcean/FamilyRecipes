@@ -64,4 +64,16 @@
     <string name="cooking_records_no_notes">没有写心得</string>
     <string name="cooking_records_recipe_missing">菜谱已不可用</string>
     <string name="cooking_records_login">登录后查看做菜记录</string>
+    <string name="cooking_mode_progress">%1$d / %2$d</string>
+    <string name="cooking_session_title">一起做这几道</string>
+    <string name="cooking_session_hint">点顶部菜谱切换，步骤仍然左右滑；每道菜会记住做到第几步。</string>
+    <string name="cooking_session_manage">管理做菜</string>
+    <string name="cooking_session_add_recipe">加一道菜</string>
+    <string name="cooking_session_end_one">结束</string>
+    <string name="cooking_session_end_all">结束全部做菜</string>
+    <string name="cooking_session_limit">最多同时做 5 道菜，先结束一道吧</string>
+    <string name="cooking_session_full_hint">已满 5 道，结束一道后可再加。</string>
+    <string name="cooking_session_resume">继续做菜</string>
+    <string name="cooking_session_add">加入做菜</string>
+    <string name="cooking_session_resume_n">继续做菜 · %1$d 道</string>
 </resources>

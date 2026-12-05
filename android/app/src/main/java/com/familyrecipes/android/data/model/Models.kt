@@ -58,6 +58,7 @@ data class Recipe(
     @SerializedName("creator_id") val creatorId: Long?,
     @SerializedName("view_count") val viewCount: Int?,
     @SerializedName("favorite_count") val favoriteCount: Int?,
+    @SerializedName("like_count") val likeCount: Int? = null,
     @SerializedName("dislike_count") val dislikeCount: Int?,
     @SerializedName("recently_cooked_count") val recentlyCookedCount: Int?,
     @SerializedName("created_at") val createdAt: String?,
@@ -77,6 +78,7 @@ data class Recipe(
     @SerializedName("external_recipes") val externalRecipes: List<ExternalRecipe>?,
     val cooks: List<User>?,
     @SerializedName("is_favorite") val isFavorite: Boolean?,
+    @SerializedName("is_liked") val isLiked: Boolean? = null,
     @SerializedName("is_disliked") val isDisliked: Boolean?
 )
 
@@ -383,8 +385,18 @@ data class SharedReactionRecipe(
 )
 data class SharedReactions(
     val favorites:List<SharedReactionRecipe> = emptyList(),
-    val disliked:List<SharedReactionRecipe> = emptyList()
+    val disliked:List<SharedReactionRecipe> = emptyList(),
+    val liked:List<SharedReactionRecipe> = emptyList()
 )
+data class GroupLikeMember(
+    val id:Long,
+    val username:String="",
+    val avatar:String?=null,
+    val nickname:String?=null,
+    @SerializedName("like_count") val likeCount:Long=0
+) {
+    val displayName:String get()=nickname?.takeIf{it.isNotBlank()} ?: username
+}
 data class ProfileExtras(
     val reactions:SharedReactions = SharedReactions(),
     val tags:List<SharedTag> = emptyList(),

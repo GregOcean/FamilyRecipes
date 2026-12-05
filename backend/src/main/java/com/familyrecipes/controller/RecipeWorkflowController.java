@@ -31,6 +31,7 @@ public class RecipeWorkflowController {
       @RequestParam(defaultValue = "false") boolean known,
       @RequestParam(defaultValue = "0") String seed,
       @RequestParam(defaultValue = "1") int page,
+      @RequestParam(required = false) Long likedByUserId,
       HttpServletRequest r) {
     return Result.success(
         service.browse(
@@ -44,7 +45,7 @@ public class RecipeWorkflowController {
             missing,
             known,
             seed,
-            page, cuisine, sources, tastes, cuisines, times, stocks));
+            page, cuisine, sources, tastes, cuisines, times, stocks, likedByUserId));
   }
 
   @PostMapping("/{id}/adapt")

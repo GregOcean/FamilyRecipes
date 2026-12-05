@@ -50,6 +50,7 @@ public class RecipeService {
     @Autowired
     private RecipeAccessService access;
     @Autowired private MediaService media;
+    @Autowired private RecipeLikeService likeService;
     @Autowired private KitchenService kitchens;
     @Autowired private RecipeImageMapper images;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate db;
@@ -312,6 +313,7 @@ public class RecipeService {
             boolean isFavorite = userFavoriteMapper.existsByUserAndRecipe(currentUserId, recipeId) > 0;
             recipe.setIsFavorite(isFavorite);
             recipe.setIsDisliked(userDislikeMapper.existsByUserAndRecipe(currentUserId, recipeId) > 0);
+            recipe.setIsLiked(likeService.isLiked(currentUserId, recipeId));
         }
 
 
@@ -335,11 +337,16 @@ public class RecipeService {
                                            Long favoritedByUserId, Long cookedByUserId,
                                            String creatorUsername, String orderBy,
                                            Integer pageNum, Integer pageSize, Long viewerId) {
-        return searchRecipes(keyword,tagType,tagValue,ingredientIds,creatorId,favoritedByUserId,cookedByUserId,creatorUsername,orderBy,pageNum,pageSize,viewerId,null);
+        return searchRecipes(keyword,tagType,tagValue,ingredientIds,creatorId,favoritedByUserId,cookedByUserId,creatorUsername,orderBy,pageNum,pageSize,viewerId,null,null);
     }
     public PageResult<Recipe> searchRecipes(String keyword,String tagType,String tagValue,List<Long> ingredientIds,Long creatorId,
         Long favoritedByUserId,Long cookedByUserId,String creatorUsername,String orderBy,Integer pageNum,Integer pageSize,Long viewerId,Long kitchenId) {
+        return searchRecipes(keyword,tagType,tagValue,ingredientIds,creatorId,favoritedByUserId,cookedByUserId,creatorUsername,orderBy,pageNum,pageSize,viewerId,kitchenId,null);
+    }
+    public PageResult<Recipe> searchRecipes(String keyword,String tagType,String tagValue,List<Long> ingredientIds,Long creatorId,
+        Long favoritedByUserId,Long cookedByUserId,String creatorUsername,String orderBy,Integer pageNum,Integer pageSize,Long viewerId,Long kitchenId,Long likedByUserId) {
         if(kitchenId!=null) kitchens.requireMember(kitchenId,viewerId);
+        likeService.validateLikedBy(kitchenId,likedByUserId,viewerId);
 
         // “#标签”作为关键词时按标签搜索
         if (keyword != null && keyword.trim().startsWith("#")) {
@@ -363,6 +370,7 @@ public class RecipeService {
         params.put("creatorId", creatorId);
         params.put("favoritedByUserId", favoritedByUserId);
         params.put("cookedByUserId", cookedByUserId);
+        params.put("likedByUserId", likedByUserId);
         params.put("creatorUsername", creatorUsername);
         params.put("orderBy", orderBy);
         params.put("offset", (pageNum - 1) * pageSize);
@@ -370,6 +378,7 @@ public class RecipeService {
 
         List<Recipe> recipes = recipeMapper.search(params);
         Long total = recipeMapper.countSearch(params);
+        likeService.markLiked(recipes, viewerId);
 
         // 批量加载创建者和标签，避免一页 100 条产生 200 次查询。
         List<Long> creatorIds = recipes.stream()

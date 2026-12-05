@@ -34,7 +34,7 @@ class RecipeAdapter(
             }
             
             // 显示统计信息
-            binding.tvStats.text = "❤ ${recipe.favoriteCount ?: 0}  👎 ${recipe.dislikeCount ?: 0}  👁 ${recipe.viewCount ?: 0}"
+            binding.tvStats.text = "★ ${recipe.favoriteCount ?: 0}  ♥ ${recipe.likeCount ?: 0}  👎 ${recipe.dislikeCount ?: 0}  👁 ${recipe.viewCount ?: 0}"
             
             binding.root.setOnClickListener {
                 onItemClick(recipe)

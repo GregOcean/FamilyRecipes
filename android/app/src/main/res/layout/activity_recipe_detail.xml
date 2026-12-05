@@ -257,6 +257,8 @@
                 <TextView android:id="@+id/tv_view_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textColor="@color/text_secondary" android:textSize="14sp" android:layout_marginEnd="16dp" />
                 <TextView android:id="@+id/tv_favorite_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary" android:textSize="14sp" android:layout_marginEnd="16dp" />
+                <TextView android:id="@+id/tv_like_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textColor="@color/text_secondary" android:textSize="14sp" />
             </LinearLayout>
 
@@ -387,25 +389,32 @@
 
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Equal actions, compact spacing, accessible 48dp targets. -->
+    <!-- Heart like, star favorite, dislike and more: four equal 48dp actions. -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:paddingHorizontal="12dp" android:paddingVertical="0dp" android:orientation="horizontal">
-        <com.google.android.material.button.MaterialButton android:id="@+id/btn_favorite"
+        android:paddingHorizontal="8dp" android:paddingVertical="0dp" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_like"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_weight="1"
-            android:minWidth="0dp" android:paddingHorizontal="4dp" android:insetTop="6dp" android:insetBottom="6dp"
-            android:text="@string/ui_ae336cd047" android:textSize="14sp"
-            app:icon="@drawable/ic_favorite_border" app:iconGravity="textStart" />
+            android:minWidth="0dp" android:paddingHorizontal="2dp" android:insetTop="6dp" android:insetBottom="6dp"
+            android:text="@string/recipe_like_short" android:textSize="12sp"
+            app:icon="@drawable/ic_heart_border" app:iconGravity="textStart" app:iconSize="18dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_favorite"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_weight="1"
+            android:minWidth="0dp" android:paddingHorizontal="2dp" android:insetTop="6dp" android:insetBottom="6dp"
+            android:text="@string/ui_ae336cd047" android:textSize="12sp"
+            app:icon="@drawable/ic_star_border" app:iconGravity="textStart" app:iconSize="18dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_dislike"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_weight="1"
-            android:layout_marginHorizontal="6dp" android:minWidth="0dp" android:paddingHorizontal="4dp"
-            android:insetTop="6dp" android:insetBottom="6dp" android:text="@string/dislike_short" android:textSize="14sp"
-            app:icon="@drawable/ic_thumb_down_outline" app:iconGravity="textStart" />
+            android:minWidth="0dp" android:paddingHorizontal="2dp" android:insetTop="6dp" android:insetBottom="6dp"
+            android:text="@string/dislike_short" android:textSize="12sp"
+            app:icon="@drawable/ic_thumb_down_outline" app:iconGravity="textStart" app:iconSize="18dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_more"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_weight="1"
-            android:minWidth="0dp" android:paddingHorizontal="4dp" android:insetTop="6dp" android:insetBottom="6dp"
-            android:text="@string/recipe_more_short" android:textSize="14sp"
-            android:contentDescription="@string/recipe_more_actions" app:icon="@drawable/ic_more_vert" app:iconGravity="textStart" />
+            android:minWidth="0dp" android:paddingHorizontal="2dp" android:insetTop="6dp" android:insetBottom="6dp"
+            android:text="@string/recipe_more_short" android:textSize="12sp"
+            android:contentDescription="@string/recipe_more_actions" app:icon="@drawable/ic_more_vert" app:iconGravity="textStart" app:iconSize="18dp" />
     </LinearLayout>
 </LinearLayout>

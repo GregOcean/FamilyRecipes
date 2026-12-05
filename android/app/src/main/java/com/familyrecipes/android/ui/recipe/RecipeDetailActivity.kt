@@ -64,6 +64,7 @@ class RecipeDetailActivity : AppCompatActivity() {
 
     override fun onResume(){
         super.onResume()
+        updateStartCookingLabel()
         if(::binding.isInitialized && ((recipe!=null && loadedContext!=contextKey) || (pendingAction!=null && PreferenceManager.isLoggedIn()))) {
             if(loadedAccount!=com.familyrecipes.android.data.local.LocalStore.account){recipe=null;binding.contentLayout.visibility=View.GONE}
             loadRecipeDetail()
@@ -126,6 +127,18 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         sheet.setContentView(ui.scroll(this,content))
         sheet.show()
+    }
+
+    private fun updateStartCookingLabel() {
+        if (!::binding.isInitialized) return
+        val button = binding.gallery.findViewWithTag<android.widget.TextView>("start-cooking") ?: return
+        val id = recipe?.id ?: recipeId
+        val session = CookingSessionStore.items(this)
+        button.text = when {
+            session.any { it.recipeId == id } -> getString(R.string.cooking_session_resume)
+            session.isNotEmpty() -> getString(R.string.cooking_session_add)
+            else -> getString(R.string.cooking_mode_start)
+        }
     }
 
     private fun setupToolbar() {
@@ -264,9 +277,18 @@ class RecipeDetailActivity : AppCompatActivity() {
         binding.gallery.removeAllViews()
         val ui=com.familyrecipes.android.ui.design.Ui
         if(!recipe.steps.isNullOrEmpty()) {
-            binding.gallery.addView(Ui.button(this,getString(R.string.cooking_mode_start),true) {
+            val session = CookingSessionStore.items(this)
+            val alreadyCooking = session.any { it.recipeId == (recipe.id ?: recipeId) }
+            val startLabel = when {
+                alreadyCooking -> getString(R.string.cooking_session_resume)
+                session.isNotEmpty() -> getString(R.string.cooking_session_add)
+                else -> getString(R.string.cooking_mode_start)
+            }
+            val startButton = Ui.button(this,startLabel,true) {
                 startActivity(android.content.Intent(this,CookingModeActivity::class.java).putExtra("recipe_id",recipe.id ?: recipeId))
-            }, android.widget.LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10.dp()})
+            }
+            startButton.tag = "start-cooking"
+            binding.gallery.addView(startButton, android.widget.LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10.dp()})
         }
         val diaryEntry = Ui.entry(
             this,
@@ -311,7 +333,8 @@ class RecipeDetailActivity : AppCompatActivity() {
         // 做菜记录统一收进独立日历页，不再把详情堆在菜谱正文下面。
         // 设置统计信息
         binding.tvViewCount.text = getString(R.string.recipe_views_compact, recipe.viewCount ?: 0)
-        binding.tvFavoriteCount.text = getString(R.string.recipe_favorites_compact, recipe.favoriteCount ?: 0)
+        binding.tvFavoriteCount.text = getString(R.string.recipe_favorite_count_compact, recipe.favoriteCount ?: 0)
+        binding.tvLikeCount.text = getString(R.string.recipe_like_count_compact, recipe.likeCount ?: 0)
         
         // 设置烹饪时间和难度
         if (recipe.cookingTime != null) {
@@ -380,11 +403,11 @@ class RecipeDetailActivity : AppCompatActivity() {
         loadComments()
         loadFamilyPreferences()
 
-        // 设置收藏按钮
+        // 喜欢（heart）和收藏（star）是两个独立动作。
+        updateLikeButton(recipe.isLiked == true)
+        binding.btnLike.setOnClickListener { toggleLike() }
         updateFavoriteButton(recipe.isFavorite == true)
-        binding.btnFavorite.setOnClickListener {
-            toggleFavorite()
-        }
+        binding.btnFavorite.setOnClickListener { toggleFavorite() }
         
         // 设置差评按钮
         updateDislikeButton(recipe.isDisliked == true)
@@ -603,13 +626,19 @@ class RecipeDetailActivity : AppCompatActivity() {
         if(!caption.isNullOrBlank())binding.gallery.addView(Ui.text(this,caption,14f).apply{setTextColor(Ui.muted)})
     }
 
+    private fun updateLikeButton(isLiked: Boolean) {
+        binding.btnLike.text = getString(if (isLiked) R.string.recipe_liked_short else R.string.recipe_like_short)
+        binding.btnLike.setIconResource(if (isLiked) R.drawable.ic_heart_filled else R.drawable.ic_heart_border)
+        binding.btnLike.strokeColor = getColorStateList(if (isLiked) R.color.error else R.color.gray)
+    }
+
     private fun updateFavoriteButton(isFavorite: Boolean) {
         if (isFavorite) {
             binding.btnFavorite.text = UiStrings.s(com.familyrecipes.android.R.string.ui_934ebd87e6)
-            binding.btnFavorite.setIconResource(R.drawable.ic_favorite_filled)
+            binding.btnFavorite.setIconResource(R.drawable.ic_star_filled)
         } else {
             binding.btnFavorite.text = UiStrings.s(com.familyrecipes.android.R.string.ui_ae336cd047)
-            binding.btnFavorite.setIconResource(R.drawable.ic_favorite_border)
+            binding.btnFavorite.setIconResource(R.drawable.ic_star_border)
         }
     }
     
@@ -623,32 +652,48 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun toggleLike() = authenticated {
+        if(!reactionBusy) {
+            reactionBusy=true;binding.btnLike.isEnabled=false;binding.btnFavorite.isEnabled=false;binding.btnDislike.isEnabled=false
+            lifecycleScope.launch {
+                try {
+                    val liked=Ui.data(ApiClient.getService().toggleLike(recipeId))
+                    recipe=recipe?.let{it.copy(isLiked=liked,likeCount=((it.likeCount?:0)+if(liked)1 else -1).coerceAtLeast(0))}
+                    updateLikeButton(liked)
+                    binding.tvLikeCount.text=getString(R.string.recipe_like_count_compact,recipe?.likeCount?:0)
+                    returnUpdatedRecipe()
+                } catch(e:CancellationException){throw e} catch(e:Exception){Ui.toast(this@RecipeDetailActivity,e)}
+                finally{reactionBusy=false;binding.btnLike.isEnabled=true;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
+            }
+        }
+    }
+
     private fun toggleFavorite() = authenticated {
         if(!reactionBusy) {
-            reactionBusy=true;binding.btnFavorite.isEnabled=false;binding.btnDislike.isEnabled=false
+            reactionBusy=true;binding.btnLike.isEnabled=false;binding.btnFavorite.isEnabled=false;binding.btnDislike.isEnabled=false
             lifecycleScope.launch {
                 try {
                     val favorite=Ui.data(ApiClient.getService().toggleFavorite(recipeId))
                     recipe=recipe?.let{it.copy(isFavorite=favorite,favoriteCount=((it.favoriteCount?:0)+if(favorite)1 else -1).coerceAtLeast(0))}
                     updateFavoriteButton(favorite)
-                    binding.tvFavoriteCount.text=getString(R.string.recipe_favorites_compact,recipe?.favoriteCount?:0)
+                    binding.tvFavoriteCount.text=getString(R.string.recipe_favorite_count_compact,recipe?.favoriteCount?:0)
                     returnUpdatedRecipe()
                 } catch(e:CancellationException){throw e} catch(e:Exception){Ui.toast(this@RecipeDetailActivity,e)}
-                finally{reactionBusy=false;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
+                finally{reactionBusy=false;binding.btnLike.isEnabled=true;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
             }
         }
     }
 
     private fun toggleDislike() = authenticated {
         if(!reactionBusy) {
-            reactionBusy=true;binding.btnFavorite.isEnabled=false;binding.btnDislike.isEnabled=false
+            reactionBusy=true;binding.btnLike.isEnabled=false;binding.btnFavorite.isEnabled=false;binding.btnDislike.isEnabled=false
             lifecycleScope.launch {
                 try {
                     val disliked=Ui.data(ApiClient.getService().toggleDislike(recipeId))
                     recipe=recipe?.let{it.copy(isDisliked=disliked,dislikeCount=((it.dislikeCount?:0)+if(disliked)1 else -1).coerceAtLeast(0))}
                     updateDislikeButton(disliked);returnUpdatedRecipe()
                 } catch(e:CancellationException){throw e} catch(e:Exception){Ui.toast(this@RecipeDetailActivity,e)}
-                finally{reactionBusy=false;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
+                finally{reactionBusy=false;binding.btnLike.isEnabled=true;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
             }
         }
     }

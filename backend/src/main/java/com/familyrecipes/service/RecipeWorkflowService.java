@@ -18,6 +18,7 @@ public class RecipeWorkflowService {
   @Autowired KitchenService kitchens;
   @Autowired MediaService media;
   @Autowired ObjectMapper json;
+  @Autowired RecipeLikeService likes;
 
   public PageResult<Recipe> browse(
       Long user,
@@ -59,6 +60,14 @@ public class RecipeWorkflowService {
       Long user, Long kitchen, String scope, String origin, String keyword, String taste,
       Integer minutes, Integer missing, boolean known, String seed, int page, String cuisine,
       String sources, String tastes, String cuisines, String times, String stocks) {
+    return browse(user,kitchen,scope,origin,keyword,taste,minutes,missing,known,seed,page,cuisine,
+        sources,tastes,cuisines,times,stocks,null);
+  }
+
+  public PageResult<Recipe> browse(
+      Long user, Long kitchen, String scope, String origin, String keyword, String taste,
+      Integer minutes, Integer missing, boolean known, String seed, int page, String cuisine,
+      String sources, String tastes, String cuisines, String times, String stocks, Long likedByUserId) {
     // “#标签”前缀表示按标签搜索，标签本身不带 # 存储。
     boolean tagOnly = keyword != null && keyword.trim().startsWith("#");
     if (tagOnly) keyword = keyword.trim().substring(1).trim();
@@ -87,10 +96,15 @@ public class RecipeWorkflowService {
         || minutes != null && minutes < 1 && minutes != -60
         || missing != null && missing < -1) throw new ApiException(400, "筛选参数不合法");
     if (kitchen != null) kitchens.requireMember(kitchen, user);
+    likes.validateLikedBy(kitchen, likedByUserId, user);
     if ((missing != null || !stockValues.isEmpty()) && kitchen == null) throw new ApiException(400, "请先选择厨房");
     List<Object> args = new ArrayList<>();
     String where = " WHERE " + RecipeMapper.VISIBLE.replace("#{viewerId}", "?");
     for (int i=0; i<RecipeMapper.VISIBLE.split("#\\{viewerId\\}", -1).length-1; i++) args.add(user);
+    if (likedByUserId != null) {
+      where += " AND EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)";
+      args.add(likedByUserId);
+    }
     String mine =
         "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
             + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
@@ -236,7 +250,8 @@ public class RecipeWorkflowService {
   private List<Recipe> browseCards(List<Long> ids, Long user) {
     if(ids.isEmpty()) return List.of();
     String placeholders=String.join(",",Collections.nCopies(ids.size(),"?"));
-    var rows=db.query("SELECT r.id,r.name,r.cover_image,r.cooking_time,r.creator_id,r.visibility "
+    var rows=db.query("SELECT r.id,r.name,r.cover_image,r.cooking_time,r.creator_id,r.visibility,"
+        + "r.favorite_count,r.like_count,r.dislike_count,r.view_count "
         + "FROM recipe r WHERE r.id IN ("+placeholders+")",
         org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(Recipe.class),ids.toArray());
     var tags=db.query("SELECT * FROM recipe_tag WHERE recipe_id IN ("+placeholders+") ORDER BY id",
@@ -252,7 +267,9 @@ public class RecipeWorkflowService {
       recipe.setIsFavorite(favorites.contains(recipe.getId()));
       byId.put(recipe.getId(),recipe);
     }
-    return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    var result=ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    likes.markLiked(result,user);
+    return result;
   }
 
   @Transactional
