@@ -30,6 +30,7 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var loadedAccount=""
     private var commentsJob:Job?=null
     private var familyPreferencesJob:Job?=null
+    private var diaryJob:Job?=null
     private var pendingAction:(()->Unit)?=null
     private var reactionBusy=false
     private var externalLinkAdapter: ExternalLinkDetailAdapter? = null
@@ -73,6 +74,21 @@ class RecipeDetailActivity : AppCompatActivity() {
     }
     private fun returnUpdatedRecipe() {
         recipe?.let{setResult(RESULT_OK,android.content.Intent().putExtra("updated_recipe",com.google.gson.Gson().toJson(it)))}
+    }
+
+    private fun checkCookingDiary(entry: View) {
+        diaryJob?.cancel()
+        if (!PreferenceManager.isLoggedIn()) return
+        diaryJob = lifecycleScope.launch {
+            try {
+                val records = Ui.data(ApiClient.getService().allCookingRecords(recipeId))
+                entry.visibility = if (records.isNotEmpty()) View.VISIBLE else View.GONE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                entry.visibility = View.GONE
+            }
+        }
     }
 
     private fun showMoreActions(recipe:Recipe) {
@@ -250,7 +266,7 @@ class RecipeDetailActivity : AppCompatActivity() {
                 startActivity(android.content.Intent(this,CookingModeActivity::class.java).putExtra("recipe_id",recipe.id ?: recipeId))
             }, android.widget.LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10.dp()})
         }
-        binding.gallery.addView(Ui.entry(
+        val diaryEntry = Ui.entry(
             this,
             getString(R.string.cooking_records_entry),
             getString(R.string.cooking_records_entry_sub),
@@ -258,7 +274,9 @@ class RecipeDetailActivity : AppCompatActivity() {
         ) {
             startActivity(android.content.Intent(this,CookingRecordsActivity::class.java)
                 .putExtra("recipe_id",recipe.id ?: recipeId).putExtra("recipe_name",recipe.name))
-        })
+        }.apply { visibility = View.GONE }
+        binding.gallery.addView(diaryEntry)
+        checkCookingDiary(diaryEntry)
         recipe.sourceRecipeName?.let{binding.gallery.addView(ui.text(this,UiStrings.f(com.familyrecipes.android.R.string.adapted_value, it),15f))}
         if(!recipe.ingredients.isNullOrEmpty()) binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_ingredients),21f,true))
         recipe.ingredients.orEmpty().forEach{

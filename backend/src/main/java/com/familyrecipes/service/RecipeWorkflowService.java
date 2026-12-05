@@ -285,8 +285,9 @@ public class RecipeWorkflowService {
   public List<CookingHistory> records(Long id, Long user) {
     access.requireRead(id, user);
     return db.query(
-        "SELECT * FROM cooking_history WHERE recipe_id=? AND user_id=? ORDER BY cooked_at DESC,id"
-            + " DESC",
+        "SELECT *, DATE_FORMAT(cooked_at, '%Y-%m-%dT%H:%i:%s') AS cooked_at_text"
+            + " FROM cooking_history WHERE recipe_id=? AND user_id=?"
+            + " ORDER BY cooked_at DESC,id DESC",
         (r, n) -> {
           var h = new CookingHistory();
           h.setId(r.getLong("id"));
