@@ -179,6 +179,12 @@ class UserProfileActivity : AppCompatActivity() {
                         setPadding(0, 0, 0, 0)
                     })
                 }
+                if (preference.authorName.isNotBlank()) {
+                    words.addView(Ui.text(this, getString(R.string.member_preferences_recorded_by, preference.authorName), 11f).apply {
+                        setTextColor(Ui.muted)
+                        setPadding(0, dp(2), 0, 0)
+                    })
+                }
                 row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
                 card.addView(row)
             }

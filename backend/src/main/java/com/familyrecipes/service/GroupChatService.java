@@ -338,6 +338,11 @@ public class GroupChatService {
      */
     @Transactional
     public void updateGroup(Long groupId, Long operatorId, String name, String description) {
+        updateGroup(groupId, operatorId, name, description, null);
+    }
+
+    @Transactional
+    public void updateGroup(Long groupId, Long operatorId, String name, String description, Boolean allowMemberPreferences) {
         lockGroup(groupId);
         // 检查操作者权限（只有管理员可以修改）
         GroupMember operator = groupChatMapper.getGroupMember(groupId, operatorId);
@@ -352,6 +357,7 @@ public class GroupChatService {
         GroupChat group = groupChatMapper.getGroupById(groupId);
         group.setName(name.trim());
         group.setDescription(description);
+        if (allowMemberPreferences != null) group.setAllowMemberPreferences(allowMemberPreferences);
         groupChatMapper.updateGroup(group);
         
         log.info("用户{}更新了群组{}信息", operatorId, groupId);

@@ -175,7 +175,7 @@ public class GroupChatController {
                                     HttpServletRequest httpRequest) {
         try {
             Long userId = (Long) httpRequest.getAttribute("userId");
-            groupChatService.updateGroup(groupId, userId, request.getName(), request.getDescription());
+            groupChatService.updateGroup(groupId, userId, request.getName(), request.getDescription(), request.getAllowMemberPreferences());
             return Result.success(null);
         } catch (com.familyrecipes.common.ApiException e) {
             throw e;
@@ -223,6 +223,7 @@ public class GroupChatController {
     static class UpdateGroupRequest {
         private String name;
         private String description;
+        private Boolean allowMemberPreferences;
     }
 }
 

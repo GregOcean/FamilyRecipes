@@ -131,14 +131,7 @@ class RecipeDetailActivity : AppCompatActivity() {
 
     private fun updateStartCookingLabel() {
         if (!::binding.isInitialized) return
-        val button = binding.gallery.findViewWithTag<android.widget.TextView>("start-cooking") ?: return
-        val id = recipe?.id ?: recipeId
-        val session = CookingSessionStore.items(this)
-        button.text = when {
-            session.any { it.recipeId == id } -> getString(R.string.cooking_session_resume)
-            session.isNotEmpty() -> getString(R.string.cooking_session_add)
-            else -> getString(R.string.cooking_mode_start)
-        }
+        binding.btnStartCooking.text = getString(R.string.cooking_mode_start)
     }
 
     private fun setupToolbar() {
@@ -227,7 +220,7 @@ class RecipeDetailActivity : AppCompatActivity() {
         
         // 设置创建者信息
         val creatorName=recipe.creator?.username?.takeIf{it.isNotBlank()}
-        binding.tvCreator.visibility=if(creatorName==null) View.GONE else View.VISIBLE
+        binding.tvCreator.visibility=if(creatorName==null) View.INVISIBLE else View.VISIBLE
         if(creatorName!=null)binding.tvCreator.text=UiStrings.f(com.familyrecipes.android.R.string.creator_value,creatorName)
         
         // 设置标签
@@ -274,22 +267,13 @@ class RecipeDetailActivity : AppCompatActivity() {
             binding.btnExpandDescription.visibility=View.GONE
         }
         
+        val startId = recipe.id ?: recipeId
+        binding.btnStartCooking.visibility = if (!recipe.steps.isNullOrEmpty()) View.VISIBLE else View.GONE
+        binding.btnStartCooking.setOnClickListener {
+            startActivity(android.content.Intent(this, CookingModeActivity::class.java).putExtra("recipe_id", startId))
+        }
         binding.gallery.removeAllViews()
         val ui=com.familyrecipes.android.ui.design.Ui
-        if(!recipe.steps.isNullOrEmpty()) {
-            val session = CookingSessionStore.items(this)
-            val alreadyCooking = session.any { it.recipeId == (recipe.id ?: recipeId) }
-            val startLabel = when {
-                alreadyCooking -> getString(R.string.cooking_session_resume)
-                session.isNotEmpty() -> getString(R.string.cooking_session_add)
-                else -> getString(R.string.cooking_mode_start)
-            }
-            val startButton = Ui.button(this,startLabel,true) {
-                startActivity(android.content.Intent(this,CookingModeActivity::class.java).putExtra("recipe_id",recipe.id ?: recipeId))
-            }
-            startButton.tag = "start-cooking"
-            binding.gallery.addView(startButton, android.widget.LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10.dp()})
-        }
         val diaryEntry = Ui.entry(
             this,
             getString(R.string.cooking_records_entry),
@@ -524,6 +508,12 @@ class RecipeDetailActivity : AppCompatActivity() {
                         setTextColor(Ui.muted)
                         setPadding(0, 2.dp(), 0, 0)
                         setLineSpacing(2.dp().toFloat(), 1.05f)
+                    })
+                }
+                if (preference.authorName.isNotBlank()) {
+                    words.addView(Ui.text(this, getString(R.string.member_preferences_recorded_by, preference.authorName), 11f).apply {
+                        setTextColor(Ui.muted)
+                        setPadding(0, 2.dp(), 0, 0)
                     })
                 }
                 line.addView(words, android.widget.LinearLayout.LayoutParams(0, -2, 1f))

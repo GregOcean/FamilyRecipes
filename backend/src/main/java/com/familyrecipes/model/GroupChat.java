@@ -22,6 +22,7 @@ public class GroupChat {
     private Integer memberCount;
     private Integer maxMembers;  // 固定上限10人
     private String description;
+    private Boolean allowMemberPreferences;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     

@@ -15,4 +15,5 @@
 <string name="favorite_alert_text">%1$s saved your recipe “%2$s”</string>
 <string name="favorite_alert_empty">No favorite notifications yet</string>
 <string name="read_all">Mark as read</string>
+<string name="favorite_alerts_sub">See who saved your recipes</string>
 </resources>

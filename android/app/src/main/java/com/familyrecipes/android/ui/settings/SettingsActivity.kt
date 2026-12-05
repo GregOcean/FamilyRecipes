@@ -77,6 +77,24 @@ class SettingsActivity: AppCompatActivity(){
                 else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))
         }
         root.addView(notificationButton)
+        if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
+            root.addView(Ui.entry(
+                this,
+                getString(com.familyrecipes.android.R.string.tag_alerts),
+                getString(com.familyrecipes.android.R.string.tag_alerts_sub),
+                com.familyrecipes.android.R.drawable.ic_tag_note
+            ) {
+                startActivity(Intent(this, com.familyrecipes.android.ui.message.TagNotificationsActivity::class.java))
+            })
+            root.addView(Ui.entry(
+                this,
+                getString(com.familyrecipes.android.R.string.favorite_alerts),
+                getString(com.familyrecipes.android.R.string.favorite_alerts_sub),
+                com.familyrecipes.android.R.drawable.ic_favorite_border
+            ) {
+                startActivity(Intent(this, com.familyrecipes.android.ui.message.FavoriteNotificationsActivity::class.java))
+            })
+        }
         val aboutEntry = Ui.entry(
             this,
             getString(com.familyrecipes.android.R.string.about_title),

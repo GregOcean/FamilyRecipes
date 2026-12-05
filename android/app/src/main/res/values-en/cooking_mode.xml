@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cooking_mode_start">Start cooking</string>
+    <string name="cooking_mode_overview">Recipe overview</string>
+    <string name="cooking_mode_overview_sub">Ingredients, amounts and method at a glance</string>
+    <string name="cooking_mode_steps_title">Method</string>
+    <string name="cooking_mode_end">Finish cooking</string>
+    <string name="cooking_mode_end_confirm">Finish this dish? Your current step is saved, and you can resume from Keep cooking later.</string>
     <string name="cooking_mode_back">Back to recipe</string>
     <string name="cooking_mode_step">Step %1$d of %2$d</string>
     <string name="cooking_mode_step_short">Step %1$d</string>

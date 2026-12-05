@@ -72,4 +72,22 @@
     <string name="social_send">发送</string>
     <string name="social_new_order">新建点菜</string>
     <string name="social_new_prep">新建备菜</string>
+
+    <string name="group_allow_member_preferences">允许群主代成员记录喜好与忌口</string>
+    <string name="group_allow_member_preferences_hint">默认开启。适合帮小孩或不方便操作手机的家人记录；记录会标注是谁填的，成员本人也可以删除。</string>
+    <string name="group_record_preferences">记录喜好与忌口</string>
+    <string name="member_preferences_title">帮 %1$s 记录</string>
+    <string name="member_preferences_hint">这些内容会标注“由你记录”，其他群成员看到时也会知道是谁补充的。</string>
+    <string name="member_preferences_self_recorded">本人记录</string>
+    <string name="member_preferences_recorded_by">由 %1$s 记录</string>
+    <string name="member_preferences_add_like">加喜欢</string>
+    <string name="member_preferences_add_avoid">加忌口</string>
+    <string name="member_preferences_ingredient_hint">食材名称，例如：香菜</string>
+    <string name="member_preferences_note_hint">补充说明，例如：只吃一点点 / 过敏</string>
+    <string name="member_preferences_saved">已记录</string>
+    <string name="member_preferences_empty">还没有记录，点下面的按钮添加。</string>
+    <string name="member_preferences_only_owner">只有群主可以代成员记录</string>
+    <string name="member_preferences_disabled">群主已关闭代成员记录</string>
+    <string name="member_preferences_add_like_title">给 %1$s 加一条喜欢的食材</string>
+    <string name="member_preferences_add_avoid_title">给 %1$s 加一条忌口食材</string>
 </resources>

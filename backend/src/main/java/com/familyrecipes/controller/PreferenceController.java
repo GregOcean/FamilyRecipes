@@ -20,6 +20,43 @@ public class PreferenceController {
     return Result.success(service.list(user(request)));
   }
 
+  @GetMapping("/member/{userId}")
+  public Result<?> memberPreferences(
+      @PathVariable Long userId,
+      @RequestParam Long groupId,
+      HttpServletRequest request) {
+    return Result.success(service.memberPreferences(groupId, userId, user(request)));
+  }
+
+  @PostMapping("/member/{userId}")
+  public Result<?> createForMember(
+      @PathVariable Long userId,
+      @RequestParam Long groupId,
+      @RequestBody PreferenceService.Request body,
+      HttpServletRequest request) {
+    return Result.success(service.saveForMember(body, null, userId, groupId, user(request)));
+  }
+
+  @PutMapping("/member/{userId}/{id}")
+  public Result<?> updateForMember(
+      @PathVariable Long userId,
+      @PathVariable Long id,
+      @RequestParam Long groupId,
+      @RequestBody PreferenceService.Request body,
+      HttpServletRequest request) {
+    return Result.success(service.saveForMember(body, id, userId, groupId, user(request)));
+  }
+
+  @DeleteMapping("/member/{userId}/{id}")
+  public Result<?> deleteForMember(
+      @PathVariable Long userId,
+      @PathVariable Long id,
+      @RequestParam Long groupId,
+      HttpServletRequest request) {
+    service.deleteForMember(id, userId, groupId, user(request));
+    return Result.success();
+  }
+
   @GetMapping("/shared/{userId}")
   public Result<?> shared(@PathVariable Long userId, HttpServletRequest request) {
     return Result.success(service.sharedProfile(userId, user(request)));

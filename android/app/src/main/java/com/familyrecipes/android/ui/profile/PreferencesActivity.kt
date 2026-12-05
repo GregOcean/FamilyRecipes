@@ -254,6 +254,13 @@ class PreferencesActivity : AppCompatActivity() {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 })
         }
+        if (preference.authorName.isNotBlank()) {
+            body.addView(
+                Ui.text(this, getString(R.string.member_preferences_recorded_by, preference.authorName), 11f).apply {
+                    setTextColor(Ui.muted)
+                    setPadding(0, dp(3), 0, 0)
+                })
+        }
         row.addView(body, LinearLayout.LayoutParams(0, -2, 1f))
         val delete = androidx.appcompat.widget.AppCompatImageButton(this).apply {
             setImageResource(R.drawable.ic_close)

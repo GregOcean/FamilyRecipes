@@ -67,6 +67,11 @@ public class PreferenceService {
       String note,
       Long recipeId,
       String recipeName,
+      Long authorId,
+      String authorName,
+      Long groupId,
+      String groupName,
+      boolean canEdit,
       LocalDateTime createdAt) {}
 
   public record Preference(
@@ -77,6 +82,11 @@ public class PreferenceService {
       String note,
       Long recipeId,
       String recipeName,
+      Long authorId,
+      String authorName,
+      Long groupId,
+      String groupName,
+      boolean canEdit,
       LocalDateTime createdAt) {}
 
   public static class Request {
@@ -87,7 +97,9 @@ public class PreferenceService {
     public Long recipeId;
   }
 
-  private Preference row(java.sql.ResultSet r, int n) throws java.sql.SQLException {
+  private Preference row(java.sql.ResultSet r, int n, Long viewerId) throws java.sql.SQLException {
+    Long authorId = (Long) r.getObject("author_id");
+    Long groupId = (Long) r.getObject("group_id");
     return new Preference(
         r.getLong("id"),
         r.getString("kind"),
@@ -96,14 +108,25 @@ public class PreferenceService {
         r.getString("note"),
         (Long) r.getObject("recipe_id"),
         r.getString("recipe_name"),
+        authorId,
+        r.getString("author_name"),
+        groupId,
+        r.getString("group_name"),
+        authorId == null || authorId.equals(viewerId),
         r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime());
   }
 
   public List<Preference> list(Long userId) {
+    return list(userId, userId);
+  }
+
+  private List<Preference> list(Long userId, Long viewerId) {
     requireUser(userId);
     return db.query(
-        "SELECT * FROM user_preference WHERE user_id=? AND deleted_at IS NULL ORDER BY kind, updated_at DESC, id DESC",
-        this::row,
+        "SELECT p.*,u.username AS author_name,g.name AS group_name FROM user_preference p "
+            + "LEFT JOIN user u ON u.id=p.author_id LEFT JOIN group_chat g ON g.id=p.group_id "
+            + "WHERE p.user_id=? AND p.deleted_at IS NULL ORDER BY p.kind,p.updated_at DESC,p.id DESC",
+        (r, n) -> row(r, n, viewerId),
         userId);
   }
 
@@ -119,7 +142,7 @@ public class PreferenceService {
             (r, n) -> new SharedUser(r.getLong("id"), r.getString("username"), r.getString("avatar")),
             targetUserId);
     if (users.isEmpty()) throw new ApiException(404, "用户不存在");
-    List<Preference> preferences = list(targetUserId);
+    List<Preference> preferences = list(targetUserId, viewerId);
     Set<Long> recipeIds = new LinkedHashSet<>();
     for (Preference preference : preferences) {
       if (preference.recipeId() != null) {
@@ -224,17 +247,19 @@ public class PreferenceService {
     args.add(recipeId);
     return db.query(
         "SELECT p.id,p.user_id,u.username,u.avatar,p.kind,p.ingredient_id,p.ingredient_name,p.note,"
-            + "p.recipe_id,p.recipe_name,p.created_at "
+            + "p.recipe_id,p.recipe_name,p.author_id,au.username AS author_name,p.group_id,g.name AS group_name,p.created_at "
             + "FROM user_preference p JOIN user u ON u.id=p.user_id "
+            + "LEFT JOIN user au ON au.id=p.author_id LEFT JOIN group_chat g ON g.id=p.group_id "
             + "WHERE p.deleted_at IS NULL AND p.user_id IN (SELECT DISTINCT gm.user_id FROM group_member gm WHERE gm.group_id IN ("
             + placeholders
             + ")) AND (p.recipe_id IS NULL OR p.recipe_id=?) "
             + "ORDER BY (p.recipe_id IS NULL),p.kind,p.updated_at DESC,p.id DESC",
-        this::sharedRow,
+        (r, n) -> sharedRow(r, n, viewerId),
         args.toArray());
   }
 
-  private SharedPreference sharedRow(java.sql.ResultSet r, int n) throws java.sql.SQLException {
+  private SharedPreference sharedRow(java.sql.ResultSet r, int n, Long viewerId) throws java.sql.SQLException {
+    Long authorId = (Long) r.getObject("author_id");
     return new SharedPreference(
         r.getLong("id"),
         r.getLong("user_id"),
@@ -246,6 +271,11 @@ public class PreferenceService {
         r.getString("note"),
         (Long) r.getObject("recipe_id"),
         r.getString("recipe_name"),
+        authorId,
+        r.getString("author_name"),
+        (Long) r.getObject("group_id"),
+        r.getString("group_name"),
+        authorId != null && authorId.equals(viewerId),
         r.getTimestamp("created_at") == null
             ? null
             : r.getTimestamp("created_at").toLocalDateTime());
@@ -410,6 +440,47 @@ public class PreferenceService {
 
   @Transactional
   public Preference save(Request body, Long existingId, Long userId) {
+    return saveInternal(body, existingId, userId, null, null, false);
+  }
+
+  @Transactional
+  public Preference saveForMember(
+      Request body, Long existingId, Long targetUserId, Long groupId, Long managerId) {
+    requireManager(groupId, managerId);
+    requireMember(groupId, targetUserId);
+    Preference saved = saveInternal(body, existingId, targetUserId, managerId, groupId, true);
+    return new Preference(
+        saved.id(), saved.kind(), saved.ingredientId(), saved.ingredientName(), saved.note(),
+        saved.recipeId(), saved.recipeName(), saved.authorId(), saved.authorName(),
+        saved.groupId(), saved.groupName(), true, saved.createdAt());
+  }
+
+  public List<Preference> memberPreferences(Long groupId, Long targetUserId, Long managerId) {
+    requireManager(groupId, managerId);
+    requireMember(groupId, targetUserId);
+    return list(targetUserId, managerId);
+  }
+
+  @Transactional
+  public void deleteForMember(Long id, Long targetUserId, Long groupId, Long managerId) {
+    requireManager(groupId, managerId);
+    requireMember(groupId, targetUserId);
+    if (db.update(
+            "UPDATE user_preference SET deleted_at=NOW() WHERE id=? AND user_id=? AND author_id=? AND group_id=? AND deleted_at IS NULL",
+            id,
+            targetUserId,
+            managerId,
+            groupId)
+        != 1) throw new ApiException(404, "只能删除自己代记的偏好");
+  }
+
+  private Preference saveInternal(
+      Request body,
+      Long existingId,
+      Long userId,
+      Long authorId,
+      Long groupId,
+      boolean managerWrite) {
     requireUser(userId);
     if (body == null) throw new ApiException(400, "偏好内容不能为空");
     var kind = body.kind == null ? "" : body.kind.trim().toUpperCase(java.util.Locale.ROOT);
@@ -431,10 +502,11 @@ public class PreferenceService {
     String note = clean(body.note, 500);
     if (ingredientName.isBlank() && note.isBlank()) throw new ApiException(400, "请选择食材或填写说明");
 
+    Long actorId = authorId == null ? userId : authorId;
     Long recipeId = body.recipeId;
     String recipeName = "";
     if (recipeId != null) {
-      access.requireRead(recipeId, userId);
+      access.requireRead(recipeId, actorId);
       var names =
           db.query(
               "SELECT name FROM recipe WHERE id=?",
@@ -446,35 +518,62 @@ public class PreferenceService {
 
     if (existingId != null) {
       var owned =
-          db.queryForObject(
-              "SELECT COUNT(*) FROM user_preference WHERE id=? AND user_id=? AND deleted_at IS NULL",
-              Integer.class,
-              existingId,
-              userId);
+          managerWrite
+              ? db.queryForObject(
+                  "SELECT COUNT(*) FROM user_preference WHERE id=? AND user_id=? AND author_id=? AND group_id=? AND deleted_at IS NULL",
+                  Integer.class,
+                  existingId,
+                  userId,
+                  authorId,
+                  groupId)
+              : db.queryForObject(
+                  "SELECT COUNT(*) FROM user_preference WHERE id=? AND user_id=? AND deleted_at IS NULL",
+                  Integer.class,
+                  existingId,
+                  userId);
       if (owned == null || owned == 0) throw new ApiException(404, "偏好不存在");
-      db.update(
-          "UPDATE user_preference SET kind=?,ingredient_id=?,ingredient_name=?,note=?,recipe_id=?,recipe_name=?,deleted_at=NULL WHERE id=? AND user_id=?",
-          kind,
-          ingredientId,
-          ingredientName,
-          note,
-          recipeId,
-          recipeName,
-          existingId,
-          userId);
+      if (managerWrite) {
+        db.update(
+            "UPDATE user_preference SET kind=?,ingredient_id=?,ingredient_name=?,note=?,recipe_id=?,recipe_name=?,author_id=?,group_id=?,deleted_at=NULL WHERE id=? AND user_id=?",
+            kind,
+            ingredientId,
+            ingredientName,
+            note,
+            recipeId,
+            recipeName,
+            authorId,
+            groupId,
+            existingId,
+            userId);
+      } else {
+        db.update(
+            "UPDATE user_preference SET kind=?,ingredient_id=?,ingredient_name=?,note=?,recipe_id=?,recipe_name=?,author_id=NULL,group_id=NULL,deleted_at=NULL WHERE id=? AND user_id=?",
+            kind,
+            ingredientId,
+            ingredientName,
+            note,
+            recipeId,
+            recipeName,
+            existingId,
+            userId);
+      }
       return find(existingId, userId);
     }
 
-    // 同一食材 + 同一菜谱只保留一条，重复添加视为补充说明。
+    // 同一记录人 + 同一食材 + 同一菜谱只保留一条，重复添加视为补充说明。
     if (!ingredientName.isBlank()) {
       var duplicate =
           db.queryForList(
-              "SELECT id FROM user_preference WHERE user_id=? AND kind=? AND COALESCE(ingredient_id,0)=? AND COALESCE(recipe_id,0)=? AND deleted_at IS NULL AND (ingredient_id IS NOT NULL OR LOWER(TRIM(ingredient_name))=?) LIMIT 1",
+              "SELECT id FROM user_preference WHERE user_id=? AND kind=? AND COALESCE(ingredient_id,0)=? AND COALESCE(recipe_id,0)=? "
+                  + "AND COALESCE(author_id,0)=? AND COALESCE(group_id,0)=? AND deleted_at IS NULL "
+                  + "AND (ingredient_id IS NOT NULL OR LOWER(TRIM(ingredient_name))=?) LIMIT 1",
               Long.class,
               userId,
               kind,
               ingredientId == null ? 0L : ingredientId,
               recipeId == null ? 0L : recipeId,
+              authorId == null ? 0L : authorId,
+              groupId == null ? 0L : groupId,
               ingredientName.toLowerCase(java.util.Locale.ROOT));
       if (!duplicate.isEmpty()) {
         db.update(
@@ -492,19 +591,51 @@ public class PreferenceService {
         c -> {
           var ps =
               c.prepareStatement(
-                  "INSERT INTO user_preference(user_id,kind,ingredient_id,ingredient_name,note,recipe_id,recipe_name) VALUES(?,?,?,?,?,?,?)",
+                  "INSERT INTO user_preference(user_id,author_id,group_id,kind,ingredient_id,ingredient_name,note,recipe_id,recipe_name) VALUES(?,?,?,?,?,?,?,?,?)",
                   java.sql.Statement.RETURN_GENERATED_KEYS);
           ps.setLong(1, userId);
-          ps.setString(2, kind);
-          ps.setObject(3, ingredientId);
-          ps.setString(4, savedIngredientName);
-          ps.setString(5, note);
-          ps.setObject(6, recipeId);
-          ps.setString(7, savedRecipeName);
+          ps.setObject(2, authorId);
+          ps.setObject(3, groupId);
+          ps.setString(4, kind);
+          ps.setObject(5, ingredientId);
+          ps.setString(6, savedIngredientName);
+          ps.setString(7, note);
+          ps.setObject(8, recipeId);
+          ps.setString(9, savedRecipeName);
           return ps;
         },
         key);
     return find(key.getKey().longValue(), userId);
+  }
+
+  private void requireManager(Long groupId, Long managerId) {
+    requireUser(managerId);
+    if (groupId == null) throw new ApiException(400, "请选择群组");
+    var rows =
+        db.queryForList(
+            "SELECT manager_id,allow_member_preferences FROM group_chat WHERE id=?", groupId);
+    if (rows.isEmpty()) throw new ApiException(404, "群组不存在");
+    Number manager = (Number) rows.get(0).get("manager_id");
+    if (manager == null || manager.longValue() != managerId.longValue())
+      throw new ApiException(403, "只有群主可以代成员记录");
+    Object allow = rows.get(0).get("allow_member_preferences");
+    boolean enabled =
+        allow == null
+            || (allow instanceof Boolean
+                ? (Boolean) allow
+                : ((Number) allow).intValue() != 0);
+    if (!enabled) throw new ApiException(403, "群主已关闭代成员记录");
+  }
+
+  private void requireMember(Long groupId, Long userId) {
+    if (userId == null) throw new ApiException(400, "请选择群成员");
+    int count =
+        db.queryForObject(
+            "SELECT COUNT(*) FROM group_member WHERE group_id=? AND user_id=?",
+            Integer.class,
+            groupId,
+            userId);
+    if (count == 0) throw new ApiException(404, "该用户不在群组中");
   }
 
   @Transactional
@@ -516,7 +647,12 @@ public class PreferenceService {
 
   private Preference find(Long id, Long userId) {
     return db.query(
-            "SELECT * FROM user_preference WHERE id=? AND user_id=? AND deleted_at IS NULL", this::row, id, userId)
+            "SELECT p.*,u.username AS author_name,g.name AS group_name FROM user_preference p "
+                + "LEFT JOIN user u ON u.id=p.author_id LEFT JOIN group_chat g ON g.id=p.group_id "
+                + "WHERE p.id=? AND p.user_id=? AND p.deleted_at IS NULL",
+            (r, n) -> row(r, n, userId),
+            id,
+            userId)
         .stream()
         .findFirst()
         .orElseThrow(() -> new ApiException(404, "偏好不存在"));

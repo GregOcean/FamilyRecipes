@@ -72,4 +72,21 @@
     <string name="social_send">Send</string>
     <string name="social_new_order">New meal request</string>
     <string name="social_new_prep">New meal plan</string>
+    <string name="group_allow_member_preferences">Let the group owner record preferences for members</string>
+    <string name="group_allow_member_preferences_hint">On by default. Useful for children or family members who cannot use a phone. Records show who added them, and the member can delete them.</string>
+    <string name="group_record_preferences">Record preferences</string>
+    <string name="member_preferences_title">Record for %1$s</string>
+    <string name="member_preferences_hint">These entries are marked “Recorded by you”, so other members can see who added them.</string>
+    <string name="member_preferences_self_recorded">Recorded by member</string>
+    <string name="member_preferences_recorded_by">Recorded by %1$s</string>
+    <string name="member_preferences_add_like">Add like</string>
+    <string name="member_preferences_add_avoid">Add avoid</string>
+    <string name="member_preferences_ingredient_hint">Ingredient, e.g. cilantro</string>
+    <string name="member_preferences_note_hint">Note, e.g. only a little / allergy</string>
+    <string name="member_preferences_saved">Saved</string>
+    <string name="member_preferences_empty">No entries yet. Use the button above to add one.</string>
+    <string name="member_preferences_only_owner">Only the group owner can record for members</string>
+    <string name="member_preferences_disabled">The group owner turned this off</string>
+    <string name="member_preferences_add_like_title">Add a liked ingredient for %1$s</string>
+    <string name="member_preferences_add_avoid_title">Add an avoided ingredient for %1$s</string>
 </resources>

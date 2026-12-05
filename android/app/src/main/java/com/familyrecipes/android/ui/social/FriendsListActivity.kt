@@ -29,6 +29,36 @@ class FriendsListActivity:AppCompatActivity(){
         if(!PreferenceManager.isLoggedIn() || intent.getStringExtra("invitation_account")?.let{it!=account}==true){Toast.makeText(this,getString(R.string.social_account_changed),Toast.LENGTH_LONG).show();finish();return}
         val root=Ui.box(this);val top=Ui.row(this)
         top.addView(Ui.back(this){finish()});top.addView(Ui.text(this,getString(R.string.friends_title),22f,true));root.addView(top)
+        val inviteUrl = "https://familyrecipes.live/?invite=${PreferenceManager.userId}"
+        val invite = Ui.card(this)
+        invite.addView(Ui.text(this, getString(R.string.friends_invite_title), 18f, true))
+        invite.addView(Ui.text(this, getString(R.string.friends_invite_hint), 13f).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, dp(3), 0, dp(6))
+        })
+        invite.addView(Ui.text(this, inviteUrl, 14f).apply {
+            setTextColor(Ui.primaryDark)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = with(Ui) { paperCard(Ui.pale, 12) }
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val inviteActions = Ui.row(this).apply { setPadding(0, dp(8), 0, 0) }
+        inviteActions.addView(Ui.button(this, getString(R.string.friends_invite_copy), false) {
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.friends_invite_title), inviteUrl))
+            Toast.makeText(this, getString(R.string.friends_invite_copied), Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        inviteActions.addView(Ui.button(this, getString(R.string.friends_invite_share), true) {
+            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_SUBJECT, getString(R.string.friends_invite_title))
+                putExtra(android.content.Intent.EXTRA_TEXT, getString(R.string.friends_invite_message, inviteUrl))
+            }
+            startActivity(android.content.Intent.createChooser(share, getString(R.string.friends_invite_share)))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+        invite.addView(inviteActions)
+        root.addView(invite)
         val searchRow=Ui.row(this).apply{gravity=android.view.Gravity.CENTER_VERTICAL}
         input=Ui.field(this,getString(R.string.friend_search_hint)).apply{imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}
         val search=Ui.button(this,getString(R.string.friend_search)){search()}

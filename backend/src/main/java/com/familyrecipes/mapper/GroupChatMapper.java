@@ -42,7 +42,7 @@ public interface GroupChatMapper {
      * 更新群组信息
      */
     @Update("UPDATE group_chat SET name = #{name}, avatar = #{avatar}, " +
-            "description = #{description} WHERE id = #{id}")
+            "description = #{description}, allow_member_preferences = #{allowMemberPreferences} WHERE id = #{id}")
     int updateGroup(GroupChat group);
     
     /**

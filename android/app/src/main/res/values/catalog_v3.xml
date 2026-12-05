@@ -11,6 +11,7 @@
 <string name="messages_groups">群聊</string>
 <string name="messages_alerts">通知</string>
 <string name="favorite_alerts">收藏通知</string>
+<string name="favorite_alerts_sub">查看谁收藏了你的菜谱</string>
 <string name="favorite_alert_count">%1$d 条未读收藏通知</string>
 <string name="favorite_alert_text">%1$s 收藏了你的菜谱「%2$s」</string>
 <string name="favorite_alert_empty">暂时没有收藏通知</string>

@@ -239,4 +239,5 @@ Open to see the brand, notes and photos
     <string name="taste_mala">Málà (numbing spicy)</string>
     <string name="default_kitchen_name">Kitchen</string>
     <string name="settings_reminders">Reminders</string>
+<string name="tag_alerts_sub">See tags your family added</string>
 </resources>

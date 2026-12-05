@@ -135,9 +135,22 @@ class GroupSettingsActivity:AppCompatActivity(){
             val about=Ui.field(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_group_about),savedAbout?:group.description.orEmpty()).apply{isEnabled=manager}
             editName=name;editAbout=about;savedName=null;savedAbout=null
             if(manager || !group.description.isNullOrBlank())root.addView(about)
+            val allowMemberPreferences = CheckBox(this@GroupSettingsActivity).apply {
+                text = s(com.familyrecipes.android.R.string.group_allow_member_preferences)
+                isChecked = group.allowMemberPreferences != false
+                minHeight = dp(48)
+                buttonTintList = android.content.res.ColorStateList.valueOf(Ui.blue)
+            }
+            if (manager) {
+                root.addView(allowMemberPreferences)
+                root.addView(Ui.text(this@GroupSettingsActivity, s(com.familyrecipes.android.R.string.group_allow_member_preferences_hint), 13f).apply {
+                    setTextColor(Ui.muted)
+                    setPadding(0, 0, 0, dp(4))
+                })
+            }
             if(manager)root.addView(Ui.button(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_save),true){
                 if(name.text.isNullOrBlank() || name.text.toString().trim().length>100){name.error=s(com.familyrecipes.android.R.string.social_name_invalid);return@button}
-                action{Ui.ok(ApiClient.getAccountService(account).updateGroup(groupId,mapOf("name" to name.text.toString().trim(),"description" to about.text.toString().trim())))}
+                action{Ui.ok(ApiClient.getAccountService(account).updateGroup(groupId,com.familyrecipes.android.data.model.GroupUpdateRequest(name.text.toString().trim(),about.text.toString().trim(),allowMemberPreferences.isChecked)))}
             })
             val mine=group.members.orEmpty().firstOrNull{it.userId==PreferenceManager.userId}
             root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
@@ -169,11 +182,16 @@ class GroupSettingsActivity:AppCompatActivity(){
                     }
                 }
                 if(manager && user!=PreferenceManager.userId)row.addView(Ui.button(this@GroupSettingsActivity,"⋮"){
-                    Ui.chooseSheet(this@GroupSettingsActivity,label,listOf(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_remove_member))){picked->
+                    Ui.chooseSheet(this@GroupSettingsActivity,label,listOf(
+                        s(com.familyrecipes.android.R.string.group_record_preferences),
+                        s(com.familyrecipes.android.R.string.social_transfer),
+                        s(com.familyrecipes.android.R.string.social_remove_member))){picked->
                         when(picked.firstOrNull()){
-                            0->confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
+                            0->startActivity(Intent(this@GroupSettingsActivity,com.familyrecipes.android.ui.profile.MemberPreferencesActivity::class.java)
+                                .putExtra("group_id",groupId).putExtra("user_id",user).putExtra("user_name",label))
+                            1->confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).transferGroup(groupId,mapOf("userId" to user)))}
-                            1->confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
+                            2->confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).removeGroupMember(groupId,user))}
                         }
                     }

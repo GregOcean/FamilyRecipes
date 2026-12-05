@@ -37,7 +37,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private var scope = "discovery"
     private var origin = "all"
     private var taste = ""
-    private var cuisine = ""
     private var minutes: Int? = null
     private var missing: Int? = null
     private var known = false
@@ -81,7 +80,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         val missing: Int?,
         val known: Boolean,
         val seed: String,
-        val cuisine: String? = null,
         val sources: String? = null,
         val times: String? = null,
         val stocks: String? = null,
@@ -96,7 +94,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     )
 
     private fun params() =
-        BrowserParams(scope, origin, keyword, taste, minutes, missing, known, seed, cuisine, sources, times, stocks, likedByUserId)
+        BrowserParams(scope, origin, keyword, taste, minutes, missing, known, seed, sources, times, stocks, likedByUserId)
 
     private val cacheKey
         get() = "${PreferenceManager.currentKitchenId}:${if(picking)"picker" else "main"}:${ApiClient.contentLanguage()}"
@@ -116,7 +114,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         known = state?.getBoolean("known") ?: arguments?.getBoolean("known") ?: false
         keyword = state?.getString("query").orEmpty()
         taste = state?.getString("taste").orEmpty()
-        cuisine = state?.getString("cuisine").orEmpty()
         minutes = state?.getInt("minutes")?.takeIf { it > 0 || it == -60 }
         missing = state?.getInt("missing", -999)?.takeIf { it >= -1 }
         times=state?.getString("times") ?: minutes?.toString().orEmpty()
@@ -138,7 +135,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                     sources=p.sources ?: RecipeSources.fromLegacy(p.scope,p.origin,p.known)
                     keyword = p.keyword
                     taste = p.taste.orEmpty()
-                    cuisine = p.cuisine.orEmpty()
                     times = p.times ?: p.minutes?.toString().orEmpty()
                     stocks = p.stocks ?: p.missing?.toString().orEmpty()
                     known = p.known
@@ -161,7 +157,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         out.putLong("liked_by_user_id", likedByUserId ?: 0L)
         out.putString("scope", scope)
         out.putString("origin", origin)
-        out.putString("cuisine", cuisine)
         out.putString("query", keyword)
         out.putString("taste", taste)
         out.putInt("minutes", minutes ?: 0)
@@ -208,27 +203,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             if(com.familyrecipes.android.util.AuthUtil.requireLogin(ctx))chooseMany(button,com.familyrecipes.android.R.string.filter_source,sourceChoices,sources,all){sources=it}
         }
         sourceLabel={value->summary(value,sourceChoices,all)}
-        var cuisineTree:List<com.familyrecipes.android.data.model.CuisineOption>?=null
-        fun cuisineChoices(nodes:List<com.familyrecipes.android.data.model.CuisineOption>,depth:Int=0):List<Pair<String,String>> =
-            nodes.flatMap{listOf(it.value to ("　".repeat(depth)+it.name))+cuisineChoices(it.children,depth+1)}
-        val cuisineButton=filter(com.familyrecipes.android.R.string.filter_cuisine,if(cuisine.isBlank())getString(com.familyrecipes.android.R.string.filter_any) else if(cuisine.contains(","))getString(com.familyrecipes.android.R.string.source_selected_count,cuisine.split(",").size) else UiStrings.domain(cuisine)) { button ->
-            viewLifecycleOwner.lifecycleScope.launch {
-                button.isEnabled=false
-                try {
-                    val tree=cuisineTree ?: Ui.data(ApiClient.getService().getCuisineTree()).also{cuisineTree=it}
-                    chooseMany(button,com.familyrecipes.android.R.string.filter_cuisine,cuisineChoices(tree),cuisine){cuisine=it}
-                }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(ctx,e)}finally{button.isEnabled=true}
-            }
-        }
-        if(cuisine.isNotBlank())root.post {
-            if(view!==root)return@post
-            viewLifecycleOwner.lifecycleScope.launch {
-                try {
-                    val tree=Ui.data(ApiClient.getService().getCuisineTree());cuisineTree=tree
-                    cuisineButton.setValue(summary(cuisine,cuisineChoices(tree)))
-                }catch(e:CancellationException){throw e}catch(_:Exception){}
-            }
-        }
         val tasteChoices=listOf("酸","甜","苦","辣","酸辣","酸爽","香辣","酸甜","麻辣","鲜香","清淡","麻","咸","臭").map{it to UiStrings.domain(it)}
         filter(com.familyrecipes.android.R.string.filter_taste,summary(taste,tasteChoices)) { button ->
             chooseMany(button,com.familyrecipes.android.R.string.filter_taste,tasteChoices,taste){taste=it}
@@ -515,7 +489,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                     null,
                                     scope == "mine" && known,
                                     seed,
-                                    next, "", sources, taste, cuisine, times, stocks, likedByUserId))
+                                    next, "", sources, taste, "", times, stocks, likedByUserId))
                     if (revision != generation || requestContext!=contextKey)
                         return@launch
                     if (!append) rows.clear()

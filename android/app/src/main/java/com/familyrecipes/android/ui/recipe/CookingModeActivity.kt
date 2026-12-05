@@ -61,6 +61,7 @@ class CookingModeActivity : AppCompatActivity() {
     private var switchingRecipe = false
     private var suppressPageSave = false
     private lateinit var titleView: TextView
+    private lateinit var timerButton: TextView
     private lateinit var recipeTabs: LinearLayout
     private lateinit var recipeTabsScroll: HorizontalScrollView
     private lateinit var progressFill: View
@@ -83,6 +84,7 @@ class CookingModeActivity : AppCompatActivity() {
     private val timerTick = object : Runnable {
         override fun run() {
             updateVisibleTimerCard()
+            updateTimerButton()
             timerHandler.postDelayed(this, 1_000L)
         }
     }
@@ -230,6 +232,20 @@ class CookingModeActivity : AppCompatActivity() {
         stripBar.addView(progressBar(), LinearLayout.LayoutParams(-1, dp(22)).apply {
             topMargin = dp(10)
         })
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val overview = Ui.button(this, getString(R.string.cooking_mode_overview), false) { showIngredients() }
+        overview.textSize = 14f
+        val end = Ui.button(this, getString(R.string.cooking_mode_end), false) { endCooking() }
+        end.textSize = 14f
+        end.setTextColor(getColor(R.color.error))
+        end.strokeColor = android.content.res.ColorStateList.valueOf(getColor(R.color.error))
+        actionRow.addView(overview, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+        actionRow.addView(end, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) })
+        stripBar.addView(actionRow, LinearLayout.LayoutParams(-1, -2))
         root.addView(stripBar)
         setContentView(root)
         currentStep = initialStep.coerceIn(0, (steps.size - 1).coerceAtLeast(0))
@@ -921,6 +937,7 @@ class CookingModeActivity : AppCompatActivity() {
 
     private fun updateChrome(position: Int) {
         currentStep = position
+        updateTimerButton()
         leftArrow.visibility = if (position > 0) View.VISIBLE else View.INVISIBLE
         rightArrow.visibility = if (position < steps.lastIndex) View.VISIBLE else View.INVISIBLE
         if (position < steps.lastIndex) {
@@ -939,6 +956,32 @@ class CookingModeActivity : AppCompatActivity() {
         return if (clean.length > 38) clean.take(38).trimEnd() + "…" else clean
     }
 
+    private fun updateTimerButton() {
+        if (!::timerButton.isInitialized) return
+        val active = CookingTimerScheduler.timer(this, recipe?.id ?: 0L, currentStep)
+        timerButton.text = if (active == null) "⏱" else {
+            val remaining = active.endAt - System.currentTimeMillis()
+            if (remaining <= 0L) "⏱ ✓" else "⏱ " + formatRemaining(remaining)
+        }
+        timerButton.contentDescription = getString(R.string.cooking_mode_timer)
+    }
+
+    private fun endCooking() {
+        val list = CookingSessionStore.items(this)
+        if (list.size <= 1) {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage(R.string.cooking_mode_end_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.cooking_mode_end) { _, _ ->
+                    CookingSessionStore.remove(this, currentRecipeId)
+                    finish()
+                }
+                .show()
+        } else {
+            showSessionSheet(null)
+        }
+    }
+
     private fun topBar(recipe: Recipe): LinearLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -954,6 +997,15 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(dp(2), 0, dp(8), 0)
         }
         bar.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+        timerButton = Ui.pillButton(this, "⏱", action = { showTimerSheet(currentStep) }).apply {
+            minimumHeight = dp(40)
+            minHeight = dp(40)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(10), 0)
+            contentDescription = getString(R.string.cooking_mode_timer)
+        }
+        updateTimerButton()
+        bar.addView(timerButton, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(4) })
         bar.addView(Ui.text(this, "⋯", 22f, true).apply {
             gravity = Gravity.CENTER
             setTextColor(Ui.primaryDark)
@@ -962,7 +1014,6 @@ class CookingModeActivity : AppCompatActivity() {
             contentDescription = getString(R.string.cooking_session_manage)
             setOnClickListener { showSessionSheet(null) }
         }, LinearLayout.LayoutParams(dp(34), dp(40)).apply { marginEnd = dp(2) })
-        bar.addView(Ui.pillButton(this, getString(R.string.cooking_mode_ingredients)) { showIngredients() })
         return bar
     }
 
@@ -970,7 +1021,15 @@ class CookingModeActivity : AppCompatActivity() {
         val recipe = recipe ?: return
         val sheet = BottomSheetDialog(this)
         val content = Ui.box(this)
-        content.addView(Ui.text(this, getString(R.string.cooking_mode_ingredients_title), 22f, true))
+        content.addView(Ui.text(this, getString(R.string.cooking_mode_overview), 22f, true))
+        content.addView(Ui.text(this, recipe.name, 15f, true).apply {
+            setTextColor(Ui.primaryDark)
+            setPadding(0, dp(2), 0, dp(2))
+        })
+        content.addView(Ui.text(this, getString(R.string.cooking_mode_overview_sub), 13f).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, 0, 0, dp(8))
+        })
         if (!recipe.coverImage.isNullOrBlank()) {
             val cover = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -987,6 +1046,9 @@ class CookingModeActivity : AppCompatActivity() {
             Glide.with(this).load(com.familyrecipes.android.util.MediaImages.model(recipe.coverImage))
                 .placeholder(R.drawable.placeholder_recipe).centerCrop().into(cover)
         }
+        content.addView(Ui.text(this, getString(R.string.cooking_mode_ingredients_title), 18f, true).apply {
+            setPadding(0, dp(8), 0, dp(2))
+        })
         val ingredients = recipe.ingredients.orEmpty()
         if (ingredients.isEmpty()) {
             content.addView(Ui.text(this, getString(R.string.cooking_mode_no_ingredients), 16f))
@@ -1014,6 +1076,27 @@ class CookingModeActivity : AppCompatActivity() {
                     setTextColor(Ui.muted)
                     setPadding(0, 0, 0, 0)
                 })
+                content.addView(row)
+            }
+        }
+        val overviewSteps = recipe.steps.orEmpty().sortedBy { it.stepNumber }
+        if (overviewSteps.isNotEmpty()) {
+            content.addView(Ui.text(this, getString(R.string.cooking_mode_steps_title), 18f, true).apply {
+                setPadding(0, dp(16), 0, dp(4))
+            })
+            overviewSteps.forEach { step ->
+                val row = Ui.row(this).apply { setPadding(0, dp(4), 0, dp(4)) }
+                row.addView(Ui.text(this, "${step.stepNumber}", 13f, true).apply {
+                    setTextColor(Ui.primaryDark)
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setColor(Ui.pale)
+                    }
+                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(10) })
+                row.addView(Ui.text(this, preview(step.description), 15f).apply {
+                    setTextColor(Ui.ink)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 content.addView(row)
             }
         }
@@ -1187,10 +1270,6 @@ class CookingModeActivity : AppCompatActivity() {
                     setPadding(0, dp(12), 0, 0)
                 })
             }
-            holder.body.addView(stepTimerCard(position, step), LinearLayout.LayoutParams(
-                -1,
-                -2
-            ).apply { topMargin = dp(18) })
         }
 
         override fun getItemCount() = steps.size

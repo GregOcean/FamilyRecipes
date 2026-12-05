@@ -13,7 +13,10 @@ public class AdminController {
     @Autowired private CatalogAdminService admin;
     @Autowired private com.familyrecipes.service.AdminMonitoringService monitoring;
     @Autowired private com.familyrecipes.ai.AiAdminService ai;
+    @Autowired private com.familyrecipes.service.CatalogCleanupService cleanup;
     private Long check(HttpServletRequest r){Long id=(Long)r.getAttribute("userId");admin.requireAdmin(id);return id;}
+    @GetMapping("/catalog-cleanup") public Result<?> cleanupPreview(HttpServletRequest r){check(r);return Result.success(cleanup.preview());}
+    @PostMapping("/catalog-cleanup") public Result<?> cleanupApply(HttpServletRequest r){check(r);return Result.success(cleanup.apply());}
     @GetMapping("/recipes") public Result<?> recipes(HttpServletRequest r,@RequestParam(defaultValue="")String q,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="false")boolean missing){check(r);return Result.success(admin.recipes(q,page,missing));}
     @GetMapping("/monitor") public Result<?> monitor(HttpServletRequest r)throws Exception{check(r);return Result.success(admin.monitor());}
     @GetMapping("/ai/providers") public Result<?> aiProviders(HttpServletRequest r,@RequestParam(defaultValue="")String route){check(r);return Result.success(ai.list(route));}

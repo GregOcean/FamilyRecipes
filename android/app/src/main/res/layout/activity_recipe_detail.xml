@@ -109,15 +109,40 @@
                         android:textStyle="bold"
                         tools:text="宫保鸡丁" />
 
-                    <!-- Creator -->
-                    <TextView
-                        android:id="@+id/tv_creator"
+                    <!-- Creator + start cooking -->
+                    <LinearLayout
+                        android:id="@+id/creator_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="0dp"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="14sp"
-                        tools:text="创建者：家肴用户_DEV" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_creator"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="14sp"
+                            tools:text="创建者：家肴用户_DEV" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_start_cooking"
+                            style="@style/Widget.FamilyRecipes.Button.Tonal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="10dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="40dp"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="@string/cooking_mode_start"
+                            android:textSize="13sp"
+                            android:visibility="gone"
+                            app:cornerRadius="20dp" />
+                    </LinearLayout>
 
                     <TextView android:id="@+id/tv_cooking_time"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"

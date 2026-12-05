@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="friends_invite_title">Invite friends</string>
+    <string name="friends_invite_hint">Share this link in WeChat. Friends will land on the Android download page for Family Recipes.</string>
+    <string name="friends_invite_copy">Copy link</string>
+    <string name="friends_invite_share">Share invite</string>
+    <string name="friends_invite_copied">Invite link copied</string>
+    <string name="friends_invite_message">I use Family Recipes to keep our family recipes and tastes. Download it here: %1$s</string>
+</resources>

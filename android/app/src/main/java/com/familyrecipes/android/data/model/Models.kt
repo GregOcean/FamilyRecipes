@@ -242,9 +242,14 @@ data class Friendship(
     val friend: User?
 )
 
-/**
- * 群组
- */
+/** 更新群设置请求。 */
+data class GroupUpdateRequest(
+    @SerializedName("name") val name: String,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("allow_member_preferences") val allowMemberPreferences: Boolean? = null
+)
+
+/** 群组。 */
 data class GroupChat(
     @SerializedName("last_read_message_id") val lastReadMessageId:Long?=null,
     @SerializedName("manager_id") val managerId: Long? = null,
@@ -255,6 +260,7 @@ data class GroupChat(
     @SerializedName("member_count") val memberCount: Int?,
     @SerializedName("max_members") val maxMembers: Int?,
     val description: String?,
+    @SerializedName("allow_member_preferences") val allowMemberPreferences: Boolean? = null,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("updated_at") val updatedAt: String?,
     val members: List<GroupMember>?,
@@ -348,6 +354,11 @@ data class UserPreference(
     val note:String="",
     @SerializedName("recipe_id") val recipeId:Long?=null,
     @SerializedName("recipe_name") val recipeName:String="",
+    @SerializedName("author_id") val authorId:Long?=null,
+    @SerializedName("author_name") val authorName:String="",
+    @SerializedName("group_id") val groupId:Long?=null,
+    @SerializedName("group_name") val groupName:String="",
+    @SerializedName("can_edit") val canEdit:Boolean=false,
     @SerializedName("created_at") val createdAt:String?=null
 )
 data class PreferenceRequest(
@@ -418,6 +429,11 @@ data class SharedRecipePreference(
     val note:String="",
     @SerializedName("recipe_id") val recipeId:Long?=null,
     @SerializedName("recipe_name") val recipeName:String="",
+    @SerializedName("author_id") val authorId:Long?=null,
+    @SerializedName("author_name") val authorName:String="",
+    @SerializedName("group_id") val groupId:Long?=null,
+    @SerializedName("group_name") val groupName:String="",
+    @SerializedName("can_edit") val canEdit:Boolean=false,
     @SerializedName("created_at") val createdAt:String?=null
 )
 data class CookingRecord(

@@ -208,6 +208,8 @@ CREATE TABLE user_dislike (
 CREATE TABLE IF NOT EXISTS user_preference (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  user_id BIGINT NOT NULL,
+ author_id BIGINT NULL,
+ group_id BIGINT NULL,
  kind VARCHAR(16) NOT NULL,
  ingredient_id BIGINT NULL,
  ingredient_name VARCHAR(100) NOT NULL DEFAULT '',
@@ -219,6 +221,7 @@ CREATE TABLE IF NOT EXISTS user_preference (
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  INDEX idx_preference_user(user_id,kind,created_at),
  INDEX idx_preference_recipe(user_id,recipe_id),
+ INDEX idx_preference_author_group(author_id,group_id,user_id),
  CONSTRAINT fk_preference_user FOREIGN KEY(user_id) REFERENCES user(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -250,6 +253,7 @@ CREATE TABLE `group_chat` (
     `member_count` INT DEFAULT 0 COMMENT '成员数量',
     `max_members` INT DEFAULT 10 COMMENT '最大成员数',
     `description` VARCHAR(500) COMMENT '群组描述',
+    `allow_member_preferences` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '允许群主代成员记录偏好',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     FOREIGN KEY (`creator_id`) REFERENCES `user`(`id`),
