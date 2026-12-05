@@ -18,7 +18,9 @@ fr_bundle="$fr_root/familyrecipes-release/$fr_version"
 [[ ! -e "$fr_bundle" ]] || { echo "目录已存在，请先归档该发布包：$fr_bundle"; exit 1; }
 export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/private/tmp/fr-gradle-cache}"
+# 复用本机 Gradle 缓存，避免在全新临时目录里重新下载 Gradle 发行包。
+# 某些网络环境下 Java 17 访问 services.gradle.org 会报 PKIX 证书链错误。
+export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     docker run --rm -v familyrecipes-test-maven:/root/.m2 -v "$fr_root/backend:/workspace" -w /workspace \
         maven:3.9.9-eclipse-temurin-17 mvn -B -ntp -DskipTests package
