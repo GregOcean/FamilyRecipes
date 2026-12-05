@@ -94,6 +94,8 @@ curl -sf 'http://127.0.0.1:8081/api/recipes/search?pageNum=1&pageSize=5'
 
 ### 3. 生产发布
 
+先说明执行位置：`deploy-current.command` 和 `prepare-release.sh` 都在本机 Mac 上执行，负责编译后端、构建签名 APK、生成发布包；`publish-release.sh` 再通过 SSH 把发布包上传到 `root@152.42.242.92`，由服务器上的 `deploy-current-server.sh` 执行备份、迁移、重启和健康检查。不是直接在服务器上跑前两条命令。
+
 当前版本仍是 `1.0.54 / versionCode 55`。如果这次要作为正式 App 版本发布，先递增 `android/app/build.gradle` 的 `versionCode` 和 `versionName`；只更新后端则可以继续用当前版本。
 
 ```bash
@@ -102,14 +104,38 @@ cd /Users/wangyang/Documents/personal_projects/FamilyRecipes
 # 只检查，不构建、不上传
 bash deploy-current.command --dry-run
 
-# 只构建发布包，不部署
-bash deploy-current.command --build-only
+# 只构建发布包，不部署；--yes 只跳过“重打同版本”的确认
+bash deploy-current.command --build-only --yes
 
-# 明确要上线时再执行：重新打包当前版本并部署
+# 明确要上线时再执行：直接部署刚构建好的发布包
+bash deploy-current.command --existing
+# 看到提示后输入 DEPLOY
+```
+
+如果本地还没有发布包，或者改完代码想“重新构建并一次性部署”，用下面的命令，按提示输入 `REBUILD` 和 `DEPLOY`：
+
+```bash
 bash deploy-current.command
 ```
 
-`deploy-current.command` 会调用 `prepare-release.sh` 复制新迁移，再由服务器端 `deploy-current-server.sh` 备份数据库/JAR/APK/Nginx、执行迁移、重启并做健康检查；失败会自动回滚。
+`deploy-current.command` 会调用 `prepare-release.sh` 复制新迁移，再由服务器端 `deploy-current-server.sh` 备份数据库/JAR/APK/Nginx、执行迁移、重启并做健康检查；失败会自动回滚。SSH 提示 password 时输入服务器 root 密码。
+
+> 注意：`--yes` 会跳过所有人工确认，只适合已经明确知道当前版本和发布内容时使用；首次上线不要直接加。
+
+### 3.1 本地构建常见失败
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `PKIX path building failed`，卡在下载 `gradle-8.2-bin.zip` | 旧版脚本把 `GRADLE_USER_HOME` 指到全新的 `/private/tmp/fr-gradle-cache`，Java 17 重新下载 Gradle 时证书链校验失败 | 已改为复用 `~/.gradle`；确认本机已有 Gradle 8.2 缓存 |
+| `缺少 Maven` | 非交互 shell 的 `PATH` 里没有 `mvn`，也没检测到 Docker CLI 的完整路径 | 已自动探测 `/Applications/Docker.app/Contents/Resources/bin/docker` 和 IntelliJ 自带 Maven；也可以显式 `MAVEN_BIN=/path/to/mvn bash deploy-current.command ...` |
+| 构建失败后看到“已恢复旧发布包” | 这是脚本的保护逻辑，失败发生在本地，线上没有被修改 | 修好本地构建后重新 `--build-only --yes`，再 `--existing` 部署 |
+
+发布前确认发布包完整：
+
+```bash
+cd familyrecipes-release/1.0.54
+shasum -a 256 -c SHA256SUMS
+```
 
 ### 4. 上线后验证
 
