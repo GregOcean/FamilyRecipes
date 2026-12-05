@@ -39,6 +39,9 @@
     <string name="cooking_timer_notification_title">计时完成</string>
     <string name="cooking_timer_notification_body">%1$s · 第 %2$d 步</string>
     <string name="cooking_timer_running_title">计时中</string>
+    <string name="cooking_timer_running_multiple_title">多个步骤计时中</string>
+    <string name="cooking_timer_running_multiple_body">%1$d 个步骤 · %2$s</string>
+    <string name="cooking_timer_cancel_all">取消全部计时</string>
     <string name="cooking_timer_stop">停止响铃</string>
     <string name="cooking_timer_channel">做菜计时</string>
     <string name="cooking_timer_running_channel">做菜计时（进行中）</string>

@@ -13,32 +13,34 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.familyrecipes.android.R
 import com.familyrecipes.android.data.model.Recipe
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * One cooking timer at a time. The alarm is scheduled with AlarmManager so it still fires
- * when the cooking screen is in the background or the process has been recreated.
+ * Per-step cooking timers. Each step can own one timer, and several steps can be timed at the
+ * same time (for example simmering soup while another step rests). AlarmManager backups keep
+ * each deadline alive even if the foreground timer service is gone.
  */
 object CookingTimerScheduler {
     const val ACTION_START = "com.familyrecipes.android.action.COOKING_TIMER_START"
     const val ACTION_FIRE = "com.familyrecipes.android.action.COOKING_TIMER_FIRE"
     const val ACTION_STOP = "com.familyrecipes.android.action.COOKING_TIMER_STOP"
+    const val ACTION_STOP_ALL = "com.familyrecipes.android.action.COOKING_TIMER_STOP_ALL"
+    const val ACTION_SILENCE = "com.familyrecipes.android.action.COOKING_TIMER_SILENCE"
+    const val ACTION_SYNC = "com.familyrecipes.android.action.COOKING_TIMER_SYNC"
 
     const val EXTRA_RECIPE_ID = "timer_recipe_id"
     const val EXTRA_RECIPE_NAME = "timer_recipe_name"
     const val EXTRA_STEP_INDEX = "timer_step_index"
     const val EXTRA_STEP_NUMBER = "timer_step_number"
+    const val EXTRA_TIMER_ID = "timer_id"
 
     const val CHANNEL_ALARM = "cooking_timer_alarm"
     const val CHANNEL_SERVICE = "cooking_timer_service"
     const val CHANNEL_RINGING = "cooking_timer_ringing"
 
     private const val PREFS = "cooking_timer"
-    private const val KEY_RECIPE_ID = "recipe_id"
-    private const val KEY_RECIPE_NAME = "recipe_name"
-    private const val KEY_STEP_INDEX = "step_index"
-    private const val KEY_STEP_NUMBER = "step_number"
-    private const val KEY_END_AT = "end_at"
-    private const val KEY_REQUEST_CODE = "request_code"
+    private const val KEY_TIMERS = "timers"
 
     data class ActiveTimer(
         val recipeId: Long,
@@ -47,7 +49,9 @@ object CookingTimerScheduler {
         val stepNumber: Int,
         val endAt: Long,
         val requestCode: Int
-    )
+    ) {
+        val id: String get() = timerId(recipeId, stepIndex)
+    }
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -95,36 +99,24 @@ object CookingTimerScheduler {
     }
 
     fun start(context: Context, recipe: Recipe, stepIndex: Int, minutes: Int): ActiveTimer {
-        cancelScheduled(context)
+        val recipeId = recipe.id ?: 0L
+        val targetId = timerId(recipeId, stepIndex)
+        val previous = timers(context)
+        previous.firstOrNull { it.id == targetId }?.let { cancelAlarm(context, it) }
+
         val now = System.currentTimeMillis()
-        val endAt = now + minutes.coerceIn(1, 180) * 60_000L
-        val requestCode = ((now / 1000L) % Int.MAX_VALUE).toInt()
         val timer = ActiveTimer(
-            recipeId = recipe.id ?: 0L,
+            recipeId = recipeId,
             recipeName = recipe.name,
             stepIndex = stepIndex,
             stepNumber = stepIndex + 1,
-            endAt = endAt,
-            requestCode = requestCode
+            endAt = now + minutes.coerceIn(1, 180) * 60_000L,
+            requestCode = requestCode(targetId)
         )
-        prefs(context).edit()
-            .putLong(KEY_RECIPE_ID, timer.recipeId)
-            .putString(KEY_RECIPE_NAME, timer.recipeName)
-            .putInt(KEY_STEP_INDEX, timer.stepIndex)
-            .putInt(KEY_STEP_NUMBER, timer.stepNumber)
-            .putLong(KEY_END_AT, timer.endAt)
-            .putInt(KEY_REQUEST_CODE, timer.requestCode)
-            .apply()
-
-        val alarm = context.getSystemService(AlarmManager::class.java)
-        val pending = pendingIntent(context, timer)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
-        } else {
-            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pending)
-        }
-        // The foreground service owns the countdown while it is alive, so it rings on time even
-        // when exact alarms are not allowed. AlarmManager remains the backup if the service dies.
+        save(context, previous.filterNot { it.id == targetId } + timer)
+        scheduleAlarm(context, timer)
+        // Called from the cooking screen while it is in the foreground, so Android allows the
+        // foreground service start. The service then owns the countdown and the long alarm.
         runCatching {
             ContextCompat.startForegroundService(
                 context,
@@ -134,36 +126,61 @@ object CookingTimerScheduler {
         return timer
     }
 
-    private fun cancelScheduled(context: Context) {
-        val timer = stored(context)
-        if (timer != null) {
-            context.getSystemService(AlarmManager::class.java)
-                .cancel(pendingIntent(context, timer))
+    fun cancel(context: Context, recipeId: Long, stepIndex: Int) {
+        val targetId = timerId(recipeId, stepIndex)
+        val current = timers(context)
+        current.firstOrNull { it.id == targetId }?.let { cancelAlarm(context, it) }
+        val remaining = current.filterNot { it.id == targetId }
+        save(context, remaining)
+        if (remaining.isEmpty()) {
+            context.stopService(Intent(context, CookingTimerService::class.java))
+        } else {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, CookingTimerService::class.java).setAction(ACTION_SYNC)
+                )
+            }
         }
-        clearState(context)
     }
 
-    fun cancel(context: Context) {
-        cancelScheduled(context)
+    fun cancelAll(context: Context) {
+        timers(context).forEach { cancelAlarm(context, it) }
+        clearState(context)
         context.stopService(Intent(context, CookingTimerService::class.java))
     }
 
-    fun stored(context: Context): ActiveTimer? {
-        val p = prefs(context)
-        val endAt = p.getLong(KEY_END_AT, 0L)
-        if (endAt <= 0L) return null
-        return ActiveTimer(
-            recipeId = p.getLong(KEY_RECIPE_ID, 0L),
-            recipeName = p.getString(KEY_RECIPE_NAME, "").orEmpty(),
-            stepIndex = p.getInt(KEY_STEP_INDEX, 0),
-            stepNumber = p.getInt(KEY_STEP_NUMBER, 1),
-            endAt = endAt,
-            requestCode = p.getInt(KEY_REQUEST_CODE, 0)
-        )
+    /** Removes a timer whose deadline already fired. The AlarmManager entry is one-shot. */
+    fun remove(context: Context, timerId: String) {
+        save(context, timers(context).filterNot { it.id == timerId })
     }
 
-    fun clearState(context: Context) {
-        prefs(context).edit().clear().apply()
+    fun timer(context: Context, recipeId: Long, stepIndex: Int): ActiveTimer? =
+        timers(context).firstOrNull { it.recipeId == recipeId && it.stepIndex == stepIndex }
+
+    fun timers(context: Context): List<ActiveTimer> {
+        val raw = prefs(context).getString(KEY_TIMERS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val recipeId = item.optLong("recipe_id", 0L)
+                    val stepIndex = item.optInt("step_index", -1)
+                    if (recipeId <= 0L || stepIndex < 0) continue
+                    add(
+                        ActiveTimer(
+                            recipeId = recipeId,
+                            recipeName = item.optString("recipe_name", ""),
+                            stepIndex = stepIndex,
+                            stepNumber = item.optInt("step_number", stepIndex + 1),
+                            endAt = item.optLong("end_at", 0L),
+                            requestCode = item.optInt("request_code", requestCode(timerId(recipeId, stepIndex)))
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     fun canScheduleExactAlarms(context: Context): Boolean =
@@ -173,7 +190,8 @@ object CookingTimerScheduler {
     fun pendingIntent(context: Context, timer: ActiveTimer): PendingIntent {
         val intent = Intent(context, CookingTimerReceiver::class.java).apply {
             action = ACTION_FIRE
-            data = Uri.parse("familyrecipes://cooking-timer/${timer.requestCode}")
+            data = Uri.parse("familyrecipes://cooking-timer/${timer.id}")
+            putExtra(EXTRA_TIMER_ID, timer.id)
             putExtra(EXTRA_RECIPE_ID, timer.recipeId)
             putExtra(EXTRA_RECIPE_NAME, timer.recipeName)
             putExtra(EXTRA_STEP_INDEX, timer.stepIndex)
@@ -186,6 +204,43 @@ object CookingTimerScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
+
+    fun clearState(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+
+    private fun scheduleAlarm(context: Context, timer: ActiveTimer) {
+        val alarm = context.getSystemService(AlarmManager::class.java)
+        val pending = pendingIntent(context, timer)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timer.endAt, pending)
+        } else {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timer.endAt, pending)
+        }
+    }
+
+    private fun cancelAlarm(context: Context, timer: ActiveTimer) {
+        context.getSystemService(AlarmManager::class.java).cancel(pendingIntent(context, timer))
+    }
+
+    private fun save(context: Context, timers: List<ActiveTimer>) {
+        val array = JSONArray()
+        timers.forEach { timer ->
+            array.put(JSONObject().apply {
+                put("recipe_id", timer.recipeId)
+                put("recipe_name", timer.recipeName)
+                put("step_index", timer.stepIndex)
+                put("step_number", timer.stepNumber)
+                put("end_at", timer.endAt)
+                put("request_code", timer.requestCode)
+            })
+        }
+        prefs(context).edit().putString(KEY_TIMERS, array.toString()).apply()
+    }
+
+    private fun timerId(recipeId: Long, stepIndex: Int): String = "$recipeId:$stepIndex"
+
+    private fun requestCode(timerId: String): Int = timerId.hashCode() and 0x7fffffff
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

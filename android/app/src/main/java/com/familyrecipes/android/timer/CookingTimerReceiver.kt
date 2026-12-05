@@ -9,8 +9,9 @@ import android.graphics.Color
 import androidx.core.app.NotificationCompat
 import com.familyrecipes.android.R
 import com.familyrecipes.android.ui.recipe.CookingModeActivity
+import kotlin.math.absoluteValue
 
-/** Backstop for the AlarmManager deadline when the foreground timer service is gone. */
+/** Backstop for one AlarmManager deadline when the foreground timer service is gone. */
 class CookingTimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != CookingTimerScheduler.ACTION_FIRE) return
@@ -18,19 +19,22 @@ class CookingTimerReceiver : BroadcastReceiver() {
         val recipeName = intent.getStringExtra(CookingTimerScheduler.EXTRA_RECIPE_NAME).orEmpty()
         val stepIndex = intent.getIntExtra(CookingTimerScheduler.EXTRA_STEP_INDEX, 0)
         val stepNumber = intent.getIntExtra(CookingTimerScheduler.EXTRA_STEP_NUMBER, stepIndex + 1)
+        val timerId = intent.getStringExtra(CookingTimerScheduler.EXTRA_TIMER_ID)
+            ?: "$recipeId:$stepIndex"
         // The foreground service already owns the countdown and will ring at the deadline.
         // Starting another foreground service from this background receiver would be denied on
         // Android 14 and could double-alert, so only act when the service is gone.
         if (CookingTimerService.isRunning) return
-        CookingTimerScheduler.clearState(context)
+        CookingTimerScheduler.remove(context, timerId)
 
         // If the foreground service was killed, Android 14 will not let this background
         // receiver start it again. A high-priority alarm notification is the reliable fallback.
-        postFallbackNotification(context, recipeId, recipeName, stepNumber)
+        postFallbackNotification(context, timerId, recipeId, recipeName, stepNumber)
     }
 
     private fun postFallbackNotification(
         context: Context,
+        timerId: String,
         recipeId: Long,
         recipeName: String,
         stepNumber: Int
@@ -64,13 +68,13 @@ class CookingTimerReceiver : BroadcastReceiver() {
             .build()
         try {
             context.getSystemService(NotificationManager::class.java)
-                ?.notify(FALLBACK_NOTIFICATION_ID, notification)
+                ?.notify(FALLBACK_BASE + (timerId.hashCode().absoluteValue % 1_000), notification)
         } catch (_: SecurityException) {
             // Notification permission may be denied; the timer is still cleared.
         }
     }
 
     private companion object {
-        const val FALLBACK_NOTIFICATION_ID = 9102
+        const val FALLBACK_BASE = 9_200
     }
 }

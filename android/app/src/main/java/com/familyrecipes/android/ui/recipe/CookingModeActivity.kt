@@ -67,13 +67,12 @@ class CookingModeActivity : AppCompatActivity() {
     private lateinit var rightArrow: ImageView
     private var currentStep = 0
     private val stripItems = mutableListOf<View>()
-    private lateinit var timerBanner: LinearLayout
-    private lateinit var timerBannerText: TextView
-    private var lastTimerSignature: String? = null
+    private val timerTitleTag = "cooking-timer-title"
+    private val timerSubtitleTag = "cooking-timer-subtitle"
     private val timerHandler = Handler(Looper.getMainLooper())
     private val timerTick = object : Runnable {
         override fun run() {
-            renderTimerBanner()
+            updateVisibleTimerCard()
             timerHandler.postDelayed(this, 1_000L)
         }
     }
@@ -150,11 +149,6 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(dp(4), dp(8), dp(4), 0)
         }
         root.addView(topBar(recipe))
-        root.addView(buildTimerBanner(), LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(8)
-            rightMargin = dp(8)
-            bottomMargin = dp(6)
-        })
         pager = ViewPager2(this).apply {
             orientation = ViewPager2.ORIENTATION_HORIZONTAL
             adapter = StepAdapter()
@@ -213,68 +207,6 @@ class CookingModeActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildTimerBanner(): LinearLayout {
-        timerBanner = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(7), dp(8), dp(7))
-            background = with(Ui) { this@CookingModeActivity.paperCard(Ui.mustardSoft, 14, Ui.outlineSoft) }
-            visibility = View.GONE
-        }
-        timerBanner.addView(Ui.text(this, "⏱", 18f, true).apply {
-            setTextColor(Ui.primaryDark)
-            setPadding(0, 0, dp(8), 0)
-        })
-        timerBannerText = Ui.text(this, "", 14f, true).apply {
-            setTextColor(Ui.primaryDark)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, 0, 0, 0)
-        }
-        timerBanner.addView(timerBannerText, LinearLayout.LayoutParams(0, -2, 1f))
-        val close = Ui.text(this, "×", 20f, true).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Ui.primaryDark)
-            setPadding(dp(10), 0, dp(8), 0)
-            isClickable = true
-            isFocusable = true
-            contentDescription = getString(R.string.cooking_mode_timer_cancel)
-            setOnClickListener {
-                CookingTimerScheduler.cancel(this@CookingModeActivity)
-                renderTimerBanner()
-                pager.adapter?.notifyItemChanged(currentStep)
-            }
-        }
-        timerBanner.addView(close, LinearLayout.LayoutParams(dp(44), dp(34)))
-        return timerBanner
-    }
-
-    private fun renderTimerBanner() {
-        if (!::timerBanner.isInitialized || !::timerBannerText.isInitialized) return
-        val timer = CookingTimerScheduler.stored(this)
-            ?.takeIf { it.recipeId == (recipe?.id ?: 0L) }
-        val signature = timer?.let { "${it.endAt}:${it.stepNumber}" } ?: "none"
-        if (signature != lastTimerSignature) {
-            lastTimerSignature = signature
-            if (::pager.isInitialized) pager.adapter?.notifyItemChanged(currentStep)
-        }
-        if (timer == null) {
-            timerBanner.visibility = View.GONE
-            return
-        }
-        val remaining = timer.endAt - System.currentTimeMillis()
-        timerBannerText.text = if (remaining <= 0L) {
-            getString(R.string.cooking_mode_timer_finished, timer.stepNumber)
-        } else {
-            getString(
-                R.string.cooking_mode_timer_active,
-                timer.stepNumber,
-                formatRemaining(remaining)
-            )
-        }
-        timerBanner.visibility = View.VISIBLE
-    }
-
     private fun formatRemaining(millis: Long): String {
         val total = ((millis.coerceAtLeast(0L) + 999L) / 1_000L).toInt()
         val hours = total / 3_600
@@ -288,8 +220,6 @@ class CookingModeActivity : AppCompatActivity() {
     }
 
     private fun stepTimerCard(stepIndex: Int, step: CookingStep): LinearLayout {
-        val active = CookingTimerScheduler.stored(this)
-            ?.takeIf { it.recipeId == (recipe?.id ?: 0L) && it.stepIndex == stepIndex }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -304,32 +234,13 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(0, 0, dp(10), 0)
         })
         val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val title = if (active != null) {
-            val remaining = active.endAt - System.currentTimeMillis()
-            if (remaining <= 0L) {
-                getString(R.string.cooking_mode_timer_finished, active.stepNumber)
-            } else {
-                getString(
-                    R.string.cooking_mode_timer_active_short,
-                    formatRemaining(remaining)
-                )
-            }
-        } else {
-            getString(R.string.cooking_mode_timer)
-        }
-        copy.addView(Ui.text(this, title, 14f, true).apply {
+        copy.addView(Ui.text(this, timerCardTitle(stepIndex), 14f, true).apply {
+            tag = timerTitleTag
             setTextColor(Ui.primaryDark)
             setPadding(0, 0, 0, dp(1))
         })
-        val subtitle = when {
-            active != null -> getString(R.string.cooking_mode_timer_sub)
-            (step.duration ?: 0) > 0 -> getString(
-                R.string.cooking_mode_timer_suggested,
-                step.duration
-            )
-            else -> getString(R.string.cooking_mode_timer_sub)
-        }
-        copy.addView(Ui.text(this, subtitle, 12f).apply {
+        copy.addView(Ui.text(this, timerCardSubtitle(stepIndex, step), 12f).apply {
+            tag = timerSubtitleTag
             setTextColor(Ui.muted)
             setPadding(0, 0, 0, 0)
         })
@@ -340,6 +251,44 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(dp(8), 0, 0, 0)
         })
         return card
+    }
+
+    private fun timerCardTitle(stepIndex: Int): String {
+        val active = CookingTimerScheduler.timer(this, recipe?.id ?: 0L, stepIndex)
+        if (active == null) return getString(R.string.cooking_mode_timer)
+        val remaining = active.endAt - System.currentTimeMillis()
+        return if (remaining <= 0L) {
+            getString(R.string.cooking_mode_timer_finished, active.stepNumber)
+        } else {
+            getString(
+                R.string.cooking_mode_timer_active_short,
+                formatRemaining(remaining)
+            )
+        }
+    }
+
+    private fun timerCardSubtitle(stepIndex: Int, step: CookingStep): String {
+        val active = CookingTimerScheduler.timer(this, recipe?.id ?: 0L, stepIndex)
+        return when {
+            active != null -> getString(R.string.cooking_mode_timer_sub)
+            (step.duration ?: 0) > 0 -> getString(
+                R.string.cooking_mode_timer_suggested,
+                step.duration
+            )
+            else -> getString(R.string.cooking_mode_timer_sub)
+        }
+    }
+
+    private fun updateVisibleTimerCard() {
+        if (!::pager.isInitialized) return
+        val position = currentStep
+        val step = steps.getOrNull(position) ?: return
+        val recycler = pager.getChildAt(0) as? RecyclerView ?: return
+        val holder = recycler.findViewHolderForAdapterPosition(position) ?: return
+        holder.itemView.findViewWithTag<TextView>(timerTitleTag)?.text =
+            timerCardTitle(position)
+        holder.itemView.findViewWithTag<TextView>(timerSubtitleTag)?.text =
+            timerCardSubtitle(position, step)
     }
 
     private fun showTimerSheet(stepIndex: Int) {
@@ -357,8 +306,11 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(0, dp(2), 0, dp(12))
         })
 
-        val current = CookingTimerScheduler.stored(this)
-            ?.takeIf { it.recipeId == (recipe?.id ?: 0L) }
+        val current = CookingTimerScheduler.timer(
+            this,
+            recipe?.id ?: 0L,
+            stepIndex
+        )
         if (current != null) {
             val remaining = current.endAt - System.currentTimeMillis()
             content.addView(Ui.text(
@@ -376,8 +328,11 @@ class CookingModeActivity : AppCompatActivity() {
                 setPadding(0, 0, 0, dp(8))
             })
             content.addView(Ui.button(this, getString(R.string.cooking_mode_timer_cancel)) {
-                CookingTimerScheduler.cancel(this@CookingModeActivity)
-                renderTimerBanner()
+                CookingTimerScheduler.cancel(
+                    this@CookingModeActivity,
+                    recipe?.id ?: 0L,
+                    stepIndex
+                )
                 pager.adapter?.notifyItemChanged(stepIndex)
                 sheet.dismiss()
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
@@ -538,7 +493,6 @@ class CookingModeActivity : AppCompatActivity() {
             ).show()
         }
         CookingTimerScheduler.start(this, recipe, stepIndex, minutes)
-        renderTimerBanner()
         pager.adapter?.notifyItemChanged(stepIndex)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !CookingTimerScheduler.canScheduleExactAlarms(this)

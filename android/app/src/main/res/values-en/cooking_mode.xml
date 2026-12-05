@@ -39,6 +39,9 @@
     <string name="cooking_timer_notification_title">Timer done</string>
     <string name="cooking_timer_notification_body">%1$s · Step %2$d</string>
     <string name="cooking_timer_running_title">Cooking timer</string>
+    <string name="cooking_timer_running_multiple_title">Step timers running</string>
+    <string name="cooking_timer_running_multiple_body">%1$d steps · %2$s</string>
+    <string name="cooking_timer_cancel_all">Stop all timers</string>
     <string name="cooking_timer_stop">Stop alarm</string>
     <string name="cooking_timer_channel">Cooking timers</string>
     <string name="cooking_timer_running_channel">Cooking timer running</string>

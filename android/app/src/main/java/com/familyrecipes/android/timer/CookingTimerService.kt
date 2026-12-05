@@ -24,9 +24,9 @@ import com.familyrecipes.android.R
 import com.familyrecipes.android.ui.recipe.CookingModeActivity
 
 /**
- * Owns the running cooking timer and the long alarm sound. It is started while the cooking
- * screen is in the foreground so Android lets it become a foreground service; from then on it
- * keeps counting down and rings even if the screen is closed or the app is in the background.
+ * Owns all running per-step cooking timers and the long alarm sound. It is started while the
+ * cooking screen is in the foreground so Android lets it become a foreground service; from then
+ * on it keeps counting down and rings even if the screen is closed or the app is in background.
  */
 class CookingTimerService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -36,12 +36,34 @@ class CookingTimerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var ringing = false
     private var foregroundStarted = false
-    private var currentRecipeId = 0L
-    private var currentRecipeName = ""
-    private var currentStepNumber = 1
+    private val ringingTimers = mutableListOf<CookingTimerScheduler.ActiveTimer>()
 
-    private val deadlineRunnable = Runnable { beginRinging() }
-    private val stopRunnable = Runnable { finishAlarm() }
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val timers = CookingTimerScheduler.timers(this@CookingTimerService)
+            val due = timers.filter { it.endAt <= now }
+            if (due.isNotEmpty()) {
+                due.forEach { CookingTimerScheduler.remove(this@CookingTimerService, it.id) }
+                val remaining = timers.filterNot { timer -> due.any { it.id == timer.id } }
+                if (!ringing) {
+                    beginRinging(due, remaining)
+                } else {
+                    ringingTimers += due
+                    notificationManager()?.notify(RINGING_ID, ringingNotification(ringingTimers))
+                    updateServiceNotification(remaining, ringingTimers)
+                }
+            } else if (timers.isEmpty() && !ringing) {
+                finishAlarm()
+                return
+            } else {
+                updateServiceNotification(timers, if (ringing) ringingTimers else emptyList())
+            }
+            handler.postDelayed(this, 1_000L)
+        }
+    }
+
+    private val stopRunnable = Runnable { stopRinging() }
 
     override fun onCreate() {
         super.onCreate()
@@ -53,98 +75,97 @@ class CookingTimerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            CookingTimerScheduler.ACTION_STOP -> {
-                CookingTimerScheduler.clearState(this)
+            CookingTimerScheduler.ACTION_STOP,
+            CookingTimerScheduler.ACTION_STOP_ALL -> {
+                CookingTimerScheduler.cancelAll(this)
                 finishAlarm()
                 return START_NOT_STICKY
             }
 
-            CookingTimerScheduler.ACTION_FIRE -> {
-                if (ringing) return START_NOT_STICKY
-                beginRinging(
-                    recipeId = intent.getLongExtra(CookingTimerScheduler.EXTRA_RECIPE_ID, 0L),
-                    recipeName = intent.getStringExtra(CookingTimerScheduler.EXTRA_RECIPE_NAME).orEmpty(),
-                    stepNumber = intent.getIntExtra(
-                        CookingTimerScheduler.EXTRA_STEP_NUMBER,
-                        intent.getIntExtra(CookingTimerScheduler.EXTRA_STEP_INDEX, 0) + 1
-                    )
-                )
-                return START_NOT_STICKY
+            CookingTimerScheduler.ACTION_SILENCE -> {
+                if (ringing) stopRinging() else refresh()
+                return START_STICKY
             }
         }
 
-        // ACTION_START, or a sticky restart after the process was killed.
-        val timer = CookingTimerScheduler.stored(this)
-        if (timer == null) {
-            finishAlarm()
-            return START_NOT_STICKY
-        }
-        if (timer.endAt <= System.currentTimeMillis()) {
-            beginRinging(timer.recipeId, timer.recipeName, timer.stepNumber)
-            return START_NOT_STICKY
-        }
-        startCountdown(timer)
+        // ACTION_START, ACTION_SYNC, or a sticky restart after the process was killed.
+        refresh()
         return START_STICKY
     }
 
-    private fun startCountdown(timer: CookingTimerScheduler.ActiveTimer) {
-        stopSound()
-        ringing = false
-        currentRecipeId = timer.recipeId
-        currentRecipeName = timer.recipeName
-        currentStepNumber = timer.stepNumber
-        notificationManager()?.cancel(RINGING_ID)
-        val notification = runningNotification(timer)
+    private fun refresh() {
+        val timers = CookingTimerScheduler.timers(this)
+        if (timers.isEmpty() && !ringing) {
+            finishAlarm()
+            return
+        }
+        ensureForeground(timers, if (ringing) ringingTimers else emptyList())
+        handler.removeCallbacks(tickRunnable)
+        handler.post(tickRunnable)
+    }
+
+    private fun ensureForeground(
+        timers: List<CookingTimerScheduler.ActiveTimer>,
+        due: List<CookingTimerScheduler.ActiveTimer>
+    ) {
+        val notification = summaryNotification(timers, due)
         if (foregroundStarted) {
             // Updating the existing foreground notification from the background is allowed;
             // calling startForeground again is not.
             notificationManager()?.notify(RUNNING_ID, notification)
-        } else {
-            try {
-                startForeground(RUNNING_ID, notification)
-                foregroundStarted = true
-            } catch (_: Exception) {
-                // Sticky restart while the app is in the background. The AlarmManager backup will
-                // still alert at the deadline, so do not crash or double-ring now.
-                stopSelf()
-                return
-            }
+            return
         }
-        handler.removeCallbacks(deadlineRunnable)
-        handler.postDelayed(deadlineRunnable, (timer.endAt - System.currentTimeMillis()).coerceAtLeast(0L))
+        try {
+            startForeground(RUNNING_ID, notification)
+            foregroundStarted = true
+        } catch (_: Exception) {
+            // Sticky restart while the app is in the background. The AlarmManager backup will
+            // still alert at the deadline, so do not crash or double-ring now.
+            stopSelf()
+        }
     }
 
     private fun beginRinging(
-        recipeId: Long = currentRecipeId,
-        recipeName: String = currentRecipeName,
-        stepNumber: Int = currentStepNumber
+        due: List<CookingTimerScheduler.ActiveTimer>,
+        remaining: List<CookingTimerScheduler.ActiveTimer>
     ) {
         if (ringing) return
         ringing = true
-        currentRecipeId = recipeId
-        currentRecipeName = recipeName
-        currentStepNumber = stepNumber
-        handler.removeCallbacks(deadlineRunnable)
-        CookingTimerScheduler.clearState(this)
-        if (!foregroundStarted) {
-            try {
-                startForeground(RINGING_ID, ringingNotification(recipeId, recipeName, stepNumber))
-                foregroundStarted = true
-            } catch (_: Exception) {
-                stopSelf()
-                return
-            }
-        }
+        ringingTimers.clear()
+        ringingTimers += due
+        ensureForeground(remaining, ringingTimers)
+        if (!foregroundStarted) return
         // Keep the existing foreground notification and add a high-priority heads-up one.
         // Switching the foreground notification itself is rejected while the app is backgrounded.
-        notificationManager()?.notify(RINGING_ID, ringingNotification(recipeId, recipeName, stepNumber))
-        notificationManager()?.notify(
-            RUNNING_ID,
-            doneServiceNotification(recipeId, recipeName, stepNumber)
-        )
+        notificationManager()?.notify(RINGING_ID, ringingNotification(ringingTimers))
         playAlarm()
         handler.removeCallbacks(stopRunnable)
         handler.postDelayed(stopRunnable, ALARM_DURATION_MS)
+    }
+
+    private fun stopRinging() {
+        if (!ringing) return
+        handler.removeCallbacks(stopRunnable)
+        stopSound()
+        ringing = false
+        ringingTimers.clear()
+        notificationManager()?.cancel(RINGING_ID)
+        val timers = CookingTimerScheduler.timers(this)
+        if (timers.isEmpty()) {
+            finishAlarm()
+        } else {
+            ensureForeground(timers, emptyList())
+            handler.removeCallbacks(tickRunnable)
+            handler.post(tickRunnable)
+        }
+    }
+
+    private fun updateServiceNotification(
+        timers: List<CookingTimerScheduler.ActiveTimer>,
+        due: List<CookingTimerScheduler.ActiveTimer>
+    ) {
+        if (!foregroundStarted) return
+        notificationManager()?.notify(RUNNING_ID, summaryNotification(timers, due))
     }
 
     private fun openIntent(recipeId: Long): PendingIntent {
@@ -160,71 +181,91 @@ class CookingTimerService : Service() {
         )
     }
 
-    private fun stopIntent(): PendingIntent = PendingIntent.getService(
+    private fun stopAllIntent(): PendingIntent = PendingIntent.getService(
         this,
         101,
-        Intent(this, CookingTimerService::class.java).setAction(CookingTimerScheduler.ACTION_STOP),
+        Intent(this, CookingTimerService::class.java).setAction(CookingTimerScheduler.ACTION_STOP_ALL),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun runningNotification(timer: CookingTimerScheduler.ActiveTimer): Notification =
-        NotificationCompat.Builder(this, CookingTimerScheduler.CHANNEL_SERVICE)
+    private fun silenceIntent(): PendingIntent = PendingIntent.getService(
+        this,
+        102,
+        Intent(this, CookingTimerService::class.java).setAction(CookingTimerScheduler.ACTION_SILENCE),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun summaryNotification(
+        timers: List<CookingTimerScheduler.ActiveTimer>,
+        due: List<CookingTimerScheduler.ActiveTimer>
+    ): Notification {
+        val single = timers.singleOrNull()
+        val builder = NotificationCompat.Builder(this, CookingTimerScheduler.CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.cooking_timer_running_title))
-            .setContentText(
-                getString(
-                    R.string.cooking_timer_notification_body,
-                    timer.recipeName.ifBlank { getString(R.string.cooking_mode_timer_recipe) },
-                    timer.stepNumber
-                )
-            )
-            .setWhen(timer.endAt)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
             .setColor(Color.rgb(135, 73, 46))
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setCategory(if (due.isEmpty()) NotificationCompat.CATEGORY_PROGRESS else NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setContentIntent(openIntent(timer.recipeId))
-            .addAction(0, getString(R.string.cooking_mode_timer_cancel), stopIntent())
-            .setDeleteIntent(stopIntent())
-            .build()
+            .setDeleteIntent(stopAllIntent())
+            .addAction(0, getString(R.string.cooking_timer_cancel_all), stopAllIntent())
 
-    private fun doneServiceNotification(recipeId: Long, recipeName: String, stepNumber: Int): Notification =
-        NotificationCompat.Builder(this, CookingTimerScheduler.CHANNEL_SERVICE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.cooking_timer_running_title))
-            .setContentText(
-                getString(
-                    R.string.cooking_timer_notification_body,
-                    recipeName.ifBlank { getString(R.string.cooking_mode_timer_recipe) },
-                    stepNumber
+        if (single != null && due.isEmpty()) {
+            builder
+                .setContentTitle(getString(R.string.cooking_timer_running_title))
+                .setContentText(timerBody(single))
+                .setWhen(single.endAt)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setContentIntent(openIntent(single.recipeId))
+            return builder.build()
+        }
+
+        val target = timers.firstOrNull() ?: due.first()
+        builder.setContentIntent(openIntent(target.recipeId))
+        if (timers.isEmpty()) {
+            builder
+                .setContentTitle(getString(R.string.cooking_timer_running_title))
+                .setContentText(getString(R.string.cooking_timer_notification_title))
+        } else if (timers.size == 1) {
+            builder
+                .setContentTitle(getString(R.string.cooking_timer_running_title))
+                .setContentText(timerBody(single ?: timers.first()) + " · " + getString(R.string.cooking_timer_notification_title))
+        } else {
+            builder
+                .setContentTitle(getString(R.string.cooking_timer_running_multiple_title))
+                .setContentText(
+                    getString(
+                        R.string.cooking_timer_running_multiple_body,
+                        timers.size,
+                        stepsLabel(timers)
+                    )
                 )
-            )
-            .setColor(Color.rgb(135, 73, 46))
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setContentIntent(openIntent(recipeId))
-            .addAction(0, getString(R.string.cooking_timer_stop), stopIntent())
-            .setDeleteIntent(stopIntent())
-            .build()
+                .setStyle(
+                    NotificationCompat.BigTextStyle().bigText(
+                        getString(
+                            R.string.cooking_timer_running_multiple_body,
+                            timers.size,
+                            stepsLabel(timers)
+                        )
+                    )
+                )
+        }
+        return builder.build()
+    }
 
-    private fun ringingNotification(recipeId: Long, recipeName: String, stepNumber: Int): Notification =
-        NotificationCompat.Builder(this, CookingTimerScheduler.CHANNEL_RINGING)
+    private fun ringingNotification(due: List<CookingTimerScheduler.ActiveTimer>): Notification {
+        val target = due.first()
+        val names = due.map { it.recipeName.ifBlank { getString(R.string.cooking_mode_timer_recipe) } }
+            .distinct()
+            .joinToString(" / ")
+        val text = names + " · " + stepsLabel(due)
+        return NotificationCompat.Builder(this, CookingTimerScheduler.CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.cooking_timer_notification_title))
-            .setContentText(
-                getString(
-                    R.string.cooking_timer_notification_body,
-                    recipeName.ifBlank { getString(R.string.cooking_mode_timer_recipe) },
-                    stepNumber
-                )
-            )
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(Color.rgb(135, 73, 46))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -232,10 +273,23 @@ class CookingTimerService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setSilent(true)
-            .setContentIntent(openIntent(recipeId))
-            .addAction(0, getString(R.string.cooking_timer_stop), stopIntent())
-            .setDeleteIntent(stopIntent())
+            .setContentIntent(openIntent(target.recipeId))
+            .addAction(0, getString(R.string.cooking_timer_stop), silenceIntent())
+            .setDeleteIntent(silenceIntent())
             .build()
+    }
+
+    private fun timerBody(timer: CookingTimerScheduler.ActiveTimer): String =
+        getString(
+            R.string.cooking_timer_notification_body,
+            timer.recipeName.ifBlank { getString(R.string.cooking_mode_timer_recipe) },
+            timer.stepNumber
+        )
+
+    private fun stepsLabel(timers: List<CookingTimerScheduler.ActiveTimer>): String =
+        timers.joinToString(" · ") {
+            getString(R.string.cooking_mode_step_short, it.stepNumber)
+        }
 
     private fun notificationManager(): NotificationManager? =
         getSystemService(NotificationManager::class.java)
@@ -299,10 +353,11 @@ class CookingTimerService : Service() {
     }
 
     private fun finishAlarm() {
-        handler.removeCallbacks(deadlineRunnable)
+        handler.removeCallbacks(tickRunnable)
         handler.removeCallbacks(stopRunnable)
         stopSound()
         ringing = false
+        ringingTimers.clear()
         foregroundStarted = false
         notificationManager()?.cancel(RINGING_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -310,7 +365,7 @@ class CookingTimerService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(deadlineRunnable)
+        handler.removeCallbacks(tickRunnable)
         handler.removeCallbacks(stopRunnable)
         stopSound()
         isRunning = false
