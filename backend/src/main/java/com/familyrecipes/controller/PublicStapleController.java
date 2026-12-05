@@ -14,6 +14,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api")
@@ -31,7 +32,7 @@ class PublicStapleRestController {
     return ResponseEntity.ok()
         .contentType(MediaType.IMAGE_PNG)
         .header("X-Content-Type-Options", "nosniff")
-        .cacheControl(CacheControl.noStore())
+        .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
         .body(new FileSystemResource(path));
   }
 }

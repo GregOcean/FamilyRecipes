@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * 家庭菜谱管理系统 - 主启动类
  */
 @org.springframework.scheduling.annotation.EnableScheduling
+@org.springframework.cache.annotation.EnableCaching
 @SpringBootApplication
 @MapperScan("com.familyrecipes.mapper")
 public class FamilyRecipesApplication {

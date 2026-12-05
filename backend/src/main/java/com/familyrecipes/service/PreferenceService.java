@@ -6,8 +6,11 @@ import com.familyrecipes.mapper.RecipeMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -116,9 +119,18 @@ public class PreferenceService {
             (r, n) -> new SharedUser(r.getLong("id"), r.getString("username"), r.getString("avatar")),
             targetUserId);
     if (users.isEmpty()) throw new ApiException(404, "用户不存在");
+    List<Preference> preferences = list(targetUserId);
+    Set<Long> recipeIds = new LinkedHashSet<>();
+    for (Preference preference : preferences) {
+      if (preference.recipeId() != null) {
+        recipeIds.add(preference.recipeId());
+      }
+    }
+    Map<Long, Set<Long>> groupsByRecipe = relatedRecipeGroups(recipeIds);
     List<Preference> visible = new ArrayList<>();
-    for (Preference preference : list(targetUserId)) {
-      if (preference.recipeId() == null || intersects(relatedRecipeGroups(preference.recipeId()), groups)) {
+    for (Preference preference : preferences) {
+      if (preference.recipeId() == null
+          || intersects(groupsByRecipe.getOrDefault(preference.recipeId(), Set.of()), groups)) {
         visible.add(preference);
       }
     }
@@ -203,7 +215,8 @@ public class PreferenceService {
   public List<SharedPreference> forRecipe(Long recipeId, Long viewerId) {
     requireUser(viewerId);
     access.requireRead(recipeId, viewerId);
-    Set<Long> groups = relatedRecipeGroups(recipeId);
+    Set<Long> groups = new LinkedHashSet<>(
+        relatedRecipeGroups(Set.of(recipeId)).getOrDefault(recipeId, Set.of()));
     groups.retainAll(viewerGroups(viewerId));
     if (groups.isEmpty()) return List.of();
     String placeholders = String.join(",", java.util.Collections.nCopies(groups.size(), "?"));
@@ -253,27 +266,64 @@ public class PreferenceService {
         db.queryForList("SELECT DISTINCT group_id FROM group_member WHERE user_id=?", Long.class, viewerId));
   }
 
-  private Set<Long> relatedRecipeGroups(Long recipeId) {
-    Set<Long> ids = new LinkedHashSet<>();
-    Recipe recipe = recipes.findById(recipeId);
-    if (recipe == null) return ids;
-    if (recipe.getOwnerGroupId() != null) ids.add(recipe.getOwnerGroupId());
-    if (recipe.getKitchenId() != null) {
-      ids.addAll(
-          db.queryForList(
-              "SELECT group_id FROM kitchen WHERE id=?", Long.class, recipe.getKitchenId()));
-    }
-    String shared = recipe.getSharedGroupIds();
-    if (shared != null && !shared.isBlank()) {
-      try {
-        for (Long id : json.readValue(shared, Long[].class)) {
-          if (id != null) ids.add(id);
+  /** 批量计算菜谱关联的群，避免共享主页为每条偏好各查一次菜谱和厨房。 */
+  private Map<Long, Set<Long>> relatedRecipeGroups(Collection<Long> recipeIds) {
+    if (recipeIds == null || recipeIds.isEmpty()) return Map.of();
+    String placeholders = String.join(",", java.util.Collections.nCopies(recipeIds.size(), "?"));
+    List<Map<String, Object>> rows =
+        db.queryForList(
+            "SELECT id,owner_group_id,kitchen_id,shared_group_ids FROM recipe WHERE id IN ("
+                + placeholders
+                + ")",
+            recipeIds.toArray());
+
+    Map<Long, Set<Long>> result = new HashMap<>();
+    Set<Long> kitchenIds = new LinkedHashSet<>();
+    for (Map<String, Object> row : rows) {
+      long recipeId = ((Number) row.get("id")).longValue();
+      Set<Long> groups = result.computeIfAbsent(recipeId, ignored -> new LinkedHashSet<>());
+      if (row.get("owner_group_id") != null) {
+        groups.add(((Number) row.get("owner_group_id")).longValue());
+      }
+      if (row.get("kitchen_id") != null) {
+        kitchenIds.add(((Number) row.get("kitchen_id")).longValue());
+      }
+      Object shared = row.get("shared_group_ids");
+      if (shared != null && !shared.toString().isBlank()) {
+        try {
+          for (Long id : json.readValue(shared.toString(), Long[].class)) {
+            if (id != null) groups.add(id);
+          }
+        } catch (Exception ignored) {
+          // Malformed legacy sharing data must not widen visibility.
         }
-      } catch (Exception ignored) {
-        // Malformed legacy sharing data must not widen visibility.
       }
     }
-    return ids;
+
+    if (!kitchenIds.isEmpty()) {
+      String kitchenPlaceholders =
+          String.join(",", java.util.Collections.nCopies(kitchenIds.size(), "?"));
+      Map<Long, Long> kitchenGroups = new HashMap<>();
+      for (Map<String, Object> kitchen :
+          db.queryForList(
+              "SELECT id,group_id FROM kitchen WHERE id IN (" + kitchenPlaceholders + ")",
+              kitchenIds.toArray())) {
+        kitchenGroups.put(
+            ((Number) kitchen.get("id")).longValue(),
+            ((Number) kitchen.get("group_id")).longValue());
+      }
+      for (Map<String, Object> row : rows) {
+        if (row.get("kitchen_id") != null) {
+          Long groupId = kitchenGroups.get(((Number) row.get("kitchen_id")).longValue());
+          if (groupId != null) {
+            result
+                .computeIfAbsent(((Number) row.get("id")).longValue(), ignored -> new LinkedHashSet<>())
+                .add(groupId);
+          }
+        }
+      }
+    }
+    return result;
   }
 
   private List<SharedGroup> groupSummaries(Set<Long> groups) {

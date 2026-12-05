@@ -9,9 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 菜谱服务
@@ -372,10 +371,26 @@ public class RecipeService {
         List<Recipe> recipes = recipeMapper.search(params);
         Long total = recipeMapper.countSearch(params);
 
-        // 加载创建者信息
+        // 批量加载创建者和标签，避免一页 100 条产生 200 次查询。
+        List<Long> creatorIds = recipes.stream()
+            .map(Recipe::getCreatorId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        Map<Long, User> creators = creatorIds.isEmpty()
+            ? Collections.emptyMap()
+            : userMapper.findByIds(creatorIds).stream()
+                .collect(Collectors.toMap(User::getId, user -> user));
+
+        List<Long> recipeIds = recipes.stream().map(Recipe::getId).toList();
+        Map<Long, List<RecipeTag>> tagsByRecipe = recipeIds.isEmpty()
+            ? Collections.emptyMap()
+            : recipeTagMapper.findByRecipeIds(recipeIds).stream()
+                .collect(Collectors.groupingBy(RecipeTag::getRecipeId));
+
         for (Recipe recipe : recipes) {
-            recipe.setCreator(userMapper.findById(recipe.getCreatorId()));
-            recipe.setTags(recipeTagMapper.findByRecipeId(recipe.getId()));
+            recipe.setCreator(creators.get(recipe.getCreatorId()));
+            recipe.setTags(tagsByRecipe.getOrDefault(recipe.getId(), List.of()));
         }
 
         return new PageResult<>(recipes, total, pageNum, pageSize);

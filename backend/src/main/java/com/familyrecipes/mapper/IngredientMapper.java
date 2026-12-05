@@ -29,7 +29,7 @@ public interface IngredientMapper {
             "  WHEN name = #{keyword} THEN 0 " +  // 完全匹配优先
             "  WHEN name LIKE CONCAT(#{keyword}, '%') THEN 1 " +  // 开头匹配其次
             "  ELSE 2 " +  // 包含匹配最后
-            "END, name")
+            "END, name LIMIT 200")
     List<Ingredient> searchIngredients(String keyword);
 
     @Select("SELECT *,is_catalog AS catalog FROM ingredient ORDER BY name")

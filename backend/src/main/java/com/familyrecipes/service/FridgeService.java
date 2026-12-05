@@ -54,6 +54,15 @@ public class FridgeService {
      */
     @Transactional
     public FridgeItem addItem(FridgeItem item) {
+        return addItem(item, true);
+    }
+
+    /**
+     * @param refreshExpiry 批量导入时传 false，由调用方在循环结束后统一刷新一次，
+     *                      避免导入 100 项触发 100 次全厨房 UPDATE。
+     */
+    @Transactional
+    public FridgeItem addItem(FridgeItem item, boolean refreshExpiry) {
         validateItemFields(item);
         validateCategoryOverride(item);
         kitchens.validateReservedFor(kitchens.requireMember(item.getKitchenId(), item.getUserId()), item.getOwnerUserId());
@@ -94,8 +103,10 @@ public class FridgeService {
         
         log.info("✅ 食材项已插入，ID: {}", item.getId());
         
-        // 更新过期状态
-        updateExpiryStatus(item.getKitchenId());
+        // 更新过期状态（批量导入时由调用方统一刷新）
+        if (refreshExpiry) {
+            updateExpiryStatus(item.getKitchenId());
+        }
         
         FridgeItem result = fridgeItemMapper.findById(item.getId());
         log.info("========== 添加食材完成 ==========");
@@ -162,7 +173,7 @@ public class FridgeService {
      */
     public List<FridgeItem> getUserFridgeItems(Long userId, Long kitchenId) {
         kitchens.requireMember(kitchenId, userId);
-        updateExpiryStatus(kitchenId);
+        // 过期状态由定时任务/写入路径维护，读接口不再全厨房 UPDATE。
         return fridgeItemMapper.findByKitchenId(kitchenId);
     }
     
@@ -190,8 +201,28 @@ public class FridgeService {
     /**
      * 更新过期状态
      */
-    private void updateExpiryStatus(Long userId) {
-        fridgeItemMapper.updateExpiryStatus(userId, 3, LocalDate.now(clock));
+    private void updateExpiryStatus(Long kitchenId) {
+        fridgeItemMapper.updateExpiryStatus(kitchenId, 3, LocalDate.now(clock));
+    }
+
+    /** 批量写入后统一刷新一次。 */
+    public void refreshExpiryStatus(Long kitchenId) {
+        updateExpiryStatus(kitchenId);
+    }
+
+    /**
+     * 定时刷新全部库存状态。读库存不再触发写放大，状态最多延迟一个刷新周期。
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 60_000)
+    public void refreshExpiryStatusScheduled() {
+        try {
+            int updated = fridgeItemMapper.refreshAllExpiryStatus(3, LocalDate.now(clock));
+            if (updated > 0) {
+                log.debug("库存过期状态刷新完成，影响 {} 行", updated);
+            }
+        } catch (Exception e) {
+            log.warn("库存过期状态刷新失败", e);
+        }
     }
 
     /**

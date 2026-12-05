@@ -11,9 +11,17 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PreDestroy;
 
 /**
  * WebSocket处理器 - 处理原始WebSocket连接
@@ -30,6 +38,23 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     // 群组ID -> WebSocket会话集合
     private final Map<Long, CopyOnWriteArraySet<WebSocketSession>> groupSessions = new ConcurrentHashMap<>();
+
+    /**
+     * 广播不能占用消息发送请求线程。有界队列满时丢弃广播，消息已落库，客户端可重新拉取。
+     */
+    private final ExecutorService broadcastExecutor = new ThreadPoolExecutor(
+        2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(256),
+        runnable -> {
+            Thread thread = new Thread(runnable, "chat-broadcast");
+            thread.setDaemon(true);
+            return thread;
+        },
+        new ThreadPoolExecutor.AbortPolicy());
+
+    @PreDestroy
+    public void shutdown() {
+        broadcastExecutor.shutdownNow();
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -148,33 +173,44 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
      * 广播消息到群组所有成员
      */
     @org.springframework.transaction.event.TransactionalEventListener(phase=org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT, fallbackExecution=true)
-    public void onMessage(Message message) { broadcastToGroup(message.getGroupId(), message); }
+    public void onMessage(Message message) {
+        try {
+            broadcastExecutor.execute(() -> broadcastToGroup(message.getGroupId(), message));
+        } catch (RejectedExecutionException e) {
+            log.warn("广播队列已满，跳过本次推送 groupId={} messageId={}", message.getGroupId(), message.getId());
+        }
+    }
 
     private void broadcastToGroup(Long groupId, Message message) {
         CopyOnWriteArraySet<WebSocketSession> sessions = groupSessions.get(groupId);
-        if (sessions != null) {
-            String messageJson;
-            try {
-                // 构造消息格式
-                Map<String, Object> messageData = Map.of(
-                    "command", "MESSAGE",
-                    "destination", "/topic/group/" + groupId,
-                    "body", message
-                );
-                messageJson = objectMapper.writeValueAsString(messageData);
-                
-                for (WebSocketSession session : sessions) {
-                    if (session.isOpen() && jwt.validateToken((String) session.getAttributes().get("token"))
-                            && groups.isGroupMember(groupId, (Long) session.getAttributes().get("userId"))) {
-                        try {
-                            synchronized (session) { session.sendMessage(new TextMessage(messageJson)); }
-                        } catch (IOException e) {
-                            log.error("发送消息到会话 {} 失败", session.getId(), e);
-                        }
-                    }
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+        String messageJson;
+        try {
+            Map<String, Object> messageData = Map.of(
+                "command", "MESSAGE",
+                "destination", "/topic/group/" + groupId,
+                "body", message
+            );
+            messageJson = objectMapper.writeValueAsString(messageData);
+        } catch (Exception e) {
+            log.error("序列化消息失败", e);
+            return;
+        }
+
+        // 一次查出群成员，避免每个会话执行一次 isGroupMember。
+        Set<Long> memberIds = new HashSet<>(groups.findMemberIds(groupId));
+        TextMessage textMessage = new TextMessage(messageJson);
+        for (WebSocketSession session : sessions) {
+            Long userId = (Long) session.getAttributes().get("userId");
+            if (session.isOpen() && userId != null && memberIds.contains(userId)
+                    && jwt.validateToken((String) session.getAttributes().get("token"))) {
+                try {
+                    synchronized (session) { session.sendMessage(textMessage); }
+                } catch (IOException e) {
+                    log.error("发送消息到会话 {} 失败", session.getId(), e);
                 }
-            } catch (Exception e) {
-                log.error("序列化消息失败", e);
             }
         }
     }

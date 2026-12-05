@@ -5,6 +5,7 @@ import com.familyrecipes.model.UserReadPosition;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 消息Mapper
@@ -92,6 +93,43 @@ public interface MessageMapper {
         @Result(property = "sender.avatar", column = "sender.avatar")
     })
     Message getLastMessage(@Param("groupId") Long groupId);
+
+    /**
+     * 群列表批量查询：每个群的最后一条消息（一次查询替代 N+1）。
+     */
+    @Select("<script>" +
+            "SELECT m.*, u.id as 'sender.id', u.username as 'sender.username', u.avatar as 'sender.avatar' " +
+            "FROM message m " +
+            "JOIN (SELECT group_id, MAX(id) AS max_id FROM message " +
+            "      WHERE group_id IN <foreach collection='groupIds' item='id' open='(' separator=',' close=')'>#{id}</foreach> " +
+            "      GROUP BY group_id) latest ON latest.max_id = m.id " +
+            "LEFT JOIN user u ON m.sender_id = u.id" +
+            "</script>")
+    @ResultMap("messageWithSender")
+    List<Message> findLastMessages(@Param("groupIds") List<Long> groupIds);
+
+    /**
+     * 群列表批量查询：每个群的未读数。
+     */
+    @Select("<script>" +
+            "SELECT m.group_id AS group_id, COUNT(*) AS unread_count " +
+            "FROM message m " +
+            "LEFT JOIN user_read_position urp ON urp.group_id = m.group_id AND urp.user_id = #{userId} " +
+            "WHERE m.group_id IN <foreach collection='groupIds' item='id' open='(' separator=',' close=')'>#{id}</foreach> " +
+            "AND (urp.last_read_message_id IS NULL OR m.id > urp.last_read_message_id) " +
+            "AND m.sender_id != #{userId} " +
+            "GROUP BY m.group_id" +
+            "</script>")
+    List<Map<String, Object>> findUnreadCounts(@Param("userId") Long userId, @Param("groupIds") List<Long> groupIds);
+
+    /**
+     * 群列表批量查询：当前用户在各群的已读位置。
+     */
+    @Select("<script>" +
+            "SELECT * FROM user_read_position WHERE user_id = #{userId} " +
+            "AND group_id IN <foreach collection='groupIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "</script>")
+    List<UserReadPosition> findReadPositions(@Param("userId") Long userId, @Param("groupIds") List<Long> groupIds);
     
     /**
      * 获取用户在群组的读取位置

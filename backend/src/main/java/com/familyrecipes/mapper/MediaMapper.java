@@ -5,13 +5,27 @@ import org.apache.ibatis.annotations.*;
 public interface MediaMapper {
     @Insert("INSERT INTO media_file(filename,owner_id) VALUES(#{filename},#{ownerId})")
     void insert(@Param("filename") String filename, @Param("ownerId") Long ownerId);
-    @Select("SELECT owner_id FROM media_file WHERE filename=#{filename} AND deleted_at IS NULL FOR UPDATE")
+    @Select("SELECT owner_id FROM media_file WHERE filename=#{filename} AND deleted_at IS NULL")
     Long owner(String filename);
-    @Select("SELECT owner_id FROM media_file WHERE filename=#{filename} FOR UPDATE")
+    @Select("SELECT owner_id FROM media_file WHERE filename=#{filename}")
     Long ownerIncludingDeleted(String filename);
     @Select("SELECT COUNT(*) FROM recipe r WHERE " + RecipeMapper.VISIBLE +
         " AND (r.cover_image=#{url} OR EXISTS(SELECT 1 FROM cooking_step s WHERE s.recipe_id=r.id AND s.image=#{url}) OR EXISTS(SELECT 1 FROM recipe_image ri WHERE ri.recipe_id=r.id AND ri.url=#{url}) OR EXISTS(SELECT 1 FROM external_recipe e WHERE e.recipe_id=r.id AND e.thumbnail=#{url}))")
     int visibleReferences(@Param("url") String url, @Param("viewerId") Long viewerId);
+
+    /**
+     * 单条 SQL 判断图片是否对 viewer 可见。命中任一引用即返回，避免一次读图 5 次 COUNT。
+     */
+    @Select("SELECT (" +
+        "EXISTS(SELECT 1 FROM recipe r WHERE " + RecipeMapper.VISIBLE +
+        " AND (r.cover_image=#{url} OR EXISTS(SELECT 1 FROM cooking_step s WHERE s.recipe_id=r.id AND s.image=#{url}) OR EXISTS(SELECT 1 FROM recipe_image ri WHERE ri.recipe_id=r.id AND ri.url=#{url}) OR EXISTS(SELECT 1 FROM external_recipe e WHERE e.recipe_id=r.id AND e.thumbnail=#{url})) LIMIT 1)" +
+        " OR EXISTS(SELECT 1 FROM fridge_item f JOIN kitchen k ON k.id=f.kitchen_id JOIN group_member gm ON gm.group_id=k.group_id WHERE gm.user_id=#{viewerId} AND f.image_url=#{url} LIMIT 1)" +
+        " OR EXISTS(SELECT 1 FROM message m JOIN group_member gm ON gm.group_id=m.group_id WHERE gm.user_id=#{viewerId} AND m.message_type='sticker' AND m.content=#{url} LIMIT 1)" +
+        " OR EXISTS(SELECT 1 FROM user u JOIN group_member a ON a.user_id=u.id JOIN group_member b ON b.group_id=a.group_id WHERE u.avatar=#{url} AND b.user_id=#{viewerId} LIMIT 1)" +
+        " OR EXISTS(SELECT 1 FROM kitchen_staple_share ss JOIN group_member gm ON gm.group_id=ss.group_id WHERE gm.user_id=#{viewerId} AND JSON_CONTAINS(ss.images,JSON_QUOTE(#{url})) LIMIT 1)" +
+        " OR EXISTS(SELECT 1 FROM kitchen_staple s WHERE JSON_CONTAINS(s.images,JSON_QUOTE(#{url})) AND (EXISTS(SELECT 1 FROM kitchen k JOIN group_member g ON g.group_id=k.group_id WHERE k.id=s.kitchen_id AND g.user_id=#{viewerId}) OR EXISTS(SELECT 1 FROM kitchen_staple_share ss JOIN group_member g ON g.group_id=ss.group_id WHERE ss.staple_id=s.id AND g.user_id=#{viewerId})) LIMIT 1)" +
+        ")")
+    int visibleReferenceExists(@Param("url") String url, @Param("viewerId") Long viewerId);
 
     @Update("UPDATE media_file SET category=#{category} WHERE filename=#{filename}")
     void category(@Param("filename")String filename,@Param("category")String category);

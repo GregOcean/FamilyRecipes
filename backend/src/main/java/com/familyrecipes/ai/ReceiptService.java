@@ -135,8 +135,10 @@ public class ReceiptService {
             var item=new FridgeItem();item.setUserId(user);item.setKitchenId(request.kitchenId());item.setIngredientId(ingredient.getId());
             item.setDisplayName(source.name().trim());item.setAmount(source.quantity()==null?null:source.quantity().trim());item.setStorageLocation(source.storage());item.setPurchaseDate(today);
             item.setExpiryDate(source.expiry_date()!=null?source.expiry_date():source.estimated_days()==null?null:today.plusDays(source.estimated_days()));
-            fridge.addItem(item);
+            fridge.addItem(item, false);
         }
+        // 100 项只刷新一次，避免每项都全厨房 UPDATE。
+        fridge.refreshExpiryStatus(request.kitchenId());
         count=request.items().size();db.update("UPDATE receipt_import SET item_count=? WHERE user_id=? AND request_id=?",count,user,request.requestId());return count;
     }
 }

@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.*;
 
 /**
  * 群组服务
@@ -140,18 +140,35 @@ public class GroupChatService {
      */
     public List<GroupChat> getUserGroups(Long userId) {
         List<GroupChat> groups = groupChatMapper.getUserGroups(userId);
-        
-        // 为每个群组填充最后一条消息和未读数
-        for (GroupChat group : groups) {
-            Message lastMessage = messageMapper.getLastMessage(group.getId());
-            group.setLastMessage(lastMessage);
-            
-            int unreadCount = messageMapper.getUnreadCount(userId, group.getId());
-            group.setUnreadCount(unreadCount);
-            var position=messageMapper.getReadPosition(userId,group.getId());
-            group.setLastReadMessageId(position==null?0L:position.getLastReadMessageId());
+        if (groups.isEmpty()) {
+            return groups;
         }
-        
+
+        // 一次查出本页所有群的最后一条消息、未读数、已读位置，避免 1+3N 查询。
+        List<Long> groupIds = groups.stream().map(GroupChat::getId).toList();
+        Map<Long, Message> lastMessages = new HashMap<>();
+        for (Message message : messageMapper.findLastMessages(groupIds)) {
+            lastMessages.put(message.getGroupId(), message);
+        }
+        Map<Long, Integer> unreadCounts = new HashMap<>();
+        for (Map<String, Object> row : messageMapper.findUnreadCounts(userId, groupIds)) {
+            Object groupId = row.get("group_id");
+            Object count = row.get("unread_count");
+            if (groupId != null && count != null) {
+                unreadCounts.put(((Number) groupId).longValue(), ((Number) count).intValue());
+            }
+        }
+        Map<Long, Long> readPositions = new HashMap<>();
+        for (var position : messageMapper.findReadPositions(userId, groupIds)) {
+            readPositions.put(position.getGroupId(), position.getLastReadMessageId());
+        }
+
+        for (GroupChat group : groups) {
+            group.setLastMessage(lastMessages.get(group.getId()));
+            group.setUnreadCount(unreadCounts.getOrDefault(group.getId(), 0));
+            group.setLastReadMessageId(readPositions.getOrDefault(group.getId(), 0L));
+        }
+
         groups.sort(java.util.Comparator.comparing((GroupChat g) -> g.getLastMessage()==null ? 0L : g.getLastMessage().getId()).reversed());
         return groups;
     }

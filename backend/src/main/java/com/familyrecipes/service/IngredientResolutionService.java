@@ -22,6 +22,7 @@ public class IngredientResolutionService {
     public record Estimate(Integer estimatedDays,String storage) {}
     private final IngredientMapper ingredients;private final JdbcTemplate db;private final ObjectMapper json;
     private final InventoryCategoryService categories;private final Clock clock;
+    @org.springframework.beans.factory.annotation.Autowired private IngredientCatalogCache catalogCache;
     public IngredientResolutionService(IngredientMapper ingredients,JdbcTemplate db,ObjectMapper json,InventoryCategoryService categories,Clock clock){
         this.ingredients=ingredients;this.db=db;this.json=json;this.categories=categories;this.clock=clock;
     }
@@ -53,7 +54,7 @@ public class IngredientResolutionService {
         Ingredient found=ingredients.findByName(name);if(found!=null)return found;
         Ingredient draft=new Ingredient();draft.setName(name);draft.setCatalog(false);draft.setCategoryId(categoryId!=null?categoryId:categories.smartMatchCategory(name));
         draft.setCategory(categories.getCategoryById(draft.getCategoryId()).getName());
-        try{ingredients.insert(draft);}catch(org.springframework.dao.DuplicateKeyException e){return ingredients.findByName(name);}
+        try{ingredients.insert(draft);catalogCache.evict();}catch(org.springframework.dao.DuplicateKeyException e){return ingredients.findByName(name);}
         return draft;
     }
     @Transactional public List<Resolution> resolve(Long user,Request request) {
@@ -79,7 +80,7 @@ public class IngredientResolutionService {
     }
     private List<Ingredient> suggest(String name) {
         String value=normalize(name);
-        return ingredients.findAll().stream().filter(i->!Boolean.FALSE.equals(i.getCatalog())).filter(i->{
+        return catalogCache.all().stream().filter(i->!Boolean.FALSE.equals(i.getCatalog())).filter(i->{
             if(value.contains(normalize(i.getName())) || normalize(i.getName()).contains(value))return true;
             return ENGLISH.entrySet().stream().anyMatch(e->e.getValue().equals(i.getName()) && value.matches(".*\\b"+java.util.regex.Pattern.quote(e.getKey())+"\\b.*"));
         }).sorted(Comparator.comparingInt((Ingredient i)->i.getName().length()).reversed()).limit(5).toList();

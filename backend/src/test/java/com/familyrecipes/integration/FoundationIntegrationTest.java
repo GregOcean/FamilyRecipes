@@ -657,6 +657,13 @@ class FoundationIntegrationTest {
         assertThrows(ApiException.class,()->media.read(filename,null));
         assertThrows(ApiException.class,()->media.read("../schema.sql",owner));
     }
+    @Test void groupListBatchFillsLastMessageAndUnread() {
+        messages.sendMessage(group, owner, "hello", Message.MessageType.text);
+        var list = groups.getUserGroups(owner);
+        assertEquals(1, list.size());
+        assertEquals("hello", list.get(0).getLastMessage().getContent());
+        assertEquals(0, list.get(0).getUnreadCount());
+    }
     @Test void messageReadsAreScopedAndReadPositionCannotRewind() {
         var first=messages.sendMessage(group,owner,"one",null);
         var second=messages.sendMessage(group,owner,"two",null);

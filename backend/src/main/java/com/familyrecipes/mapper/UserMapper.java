@@ -3,6 +3,9 @@ package com.familyrecipes.mapper;
 import com.familyrecipes.entity.User;
 import org.apache.ibatis.annotations.*;
 
+import java.util.Collection;
+import java.util.List;
+
 /**
  * 用户Mapper
  */
@@ -14,6 +17,11 @@ public interface UserMapper {
 
     @Select("SELECT * FROM user WHERE id = #{id}")
     User findById(Long id);
+
+    @Select("<script>SELECT * FROM user WHERE id IN " +
+            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "</script>")
+    List<User> findByIds(@Param("ids") Collection<Long> ids);
 
     @Select("SELECT * FROM user WHERE email = #{email}")
     User findByEmail(String email);

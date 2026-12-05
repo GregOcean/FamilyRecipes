@@ -10,6 +10,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/upload")
@@ -31,7 +32,7 @@ public class FileUploadController {
         Resource resource = new FileSystemResource(media.read(filename, (Long) request.getAttribute("userId")));
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
             .header("X-Content-Type-Options", "nosniff")
-            .cacheControl(CacheControl.noStore()).body(resource);
+            .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate()).body(resource);
     }
 
     @GetMapping("/trash") public Result<java.util.List<java.util.Map<String,Object>>> trash(HttpServletRequest r) {

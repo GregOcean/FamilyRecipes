@@ -81,5 +81,15 @@ public interface FridgeItemMapper {
             "END " +
             "WHERE kitchen_id = #{kitchenId} AND status IN ('normal','expiring','expired')")
     int updateExpiryStatus(@Param("kitchenId") Long kitchenId, @Param("daysBeforeExpiry") int daysBeforeExpiry, @Param("today") LocalDate today);
+
+    /** 定时任务使用：一次更新全部厨房的过期状态，避免读库存时写整库。 */
+    @Update("UPDATE fridge_item SET status = " +
+            "CASE " +
+            "  WHEN expiry_date < #{today} THEN 'expired' " +
+            "  WHEN expiry_date <= DATE_ADD(#{today}, INTERVAL #{daysBeforeExpiry} DAY) THEN 'expiring' " +
+            "  ELSE 'normal' " +
+            "END " +
+            "WHERE status IN ('normal','expiring','expired')")
+    int refreshAllExpiryStatus(@Param("daysBeforeExpiry") int daysBeforeExpiry, @Param("today") LocalDate today);
 }
 

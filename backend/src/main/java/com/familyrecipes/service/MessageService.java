@@ -41,7 +41,7 @@ public class MessageService {
     }
     @org.springframework.transaction.annotation.Transactional
     public Message sendMessage(Long groupId,Long senderId,String content,Message.MessageType messageType,String clientId) {
-        if(groupChatMapper.lockById(groupId)==null) throw new com.familyrecipes.common.ApiException(404,"群组不存在");
+        if(groupChatMapper.getGroupById(groupId)==null) throw new com.familyrecipes.common.ApiException(404,"群组不存在");
         // 检查用户是否在群中
         if (!groupChatMapper.isGroupMember(groupId, senderId)) {
             throw new com.familyrecipes.common.ApiException(404, "群组不存在或不可访问");

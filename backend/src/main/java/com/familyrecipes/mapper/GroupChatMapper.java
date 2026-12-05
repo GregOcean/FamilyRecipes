@@ -88,6 +88,10 @@ public interface GroupChatMapper {
         @Result(property = "user.avatar", column = "user.avatar")
     })
     List<GroupMember> getGroupMembers(@Param("groupId") Long groupId);
+
+    /** 仅取成员 ID，用于 WebSocket 广播前一次校验全部会话。 */
+    @Select("SELECT user_id FROM group_member WHERE group_id = #{groupId}")
+    List<Long> findMemberIds(@Param("groupId") Long groupId);
     
     /**
      * 获取群成员信息
