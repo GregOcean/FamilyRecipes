@@ -21,15 +21,27 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 # 复用本机 Gradle 缓存，避免在全新临时目录里重新下载 Gradle 发行包。
 # 某些网络环境下 Java 17 访问 services.gradle.org 会报 PKIX 证书链错误。
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    docker run --rm -v familyrecipes-test-maven:/root/.m2 -v "$fr_root/backend:/workspace" -w /workspace \
+fr_docker="${DOCKER_BIN:-$(command -v docker || true)}"
+if [[ -z "$fr_docker" && -x "/Applications/Docker.app/Contents/Resources/bin/docker" ]]; then
+    fr_docker="/Applications/Docker.app/Contents/Resources/bin/docker"
+fi
+
+if [[ -n "$fr_docker" ]] && "$fr_docker" info >/dev/null 2>&1; then
+    "$fr_docker" run --rm -v familyrecipes-test-maven:/root/.m2 -v "$fr_root/backend:/workspace" -w /workspace \
         maven:3.9.9-eclipse-temurin-17 mvn -B -ntp -DskipTests package
 else
-    fr_mvn="${MAVEN_BIN:-$(command -v mvn || true)}"
-    if [[ -z "$fr_mvn" && -x /tmp/apache-maven-3.9.16/bin/mvn ]]; then
-        fr_mvn=/tmp/apache-maven-3.9.16/bin/mvn
-    fi
-    [[ -n "$fr_mvn" && -x "$fr_mvn" ]] || { echo "缺少 Maven：请安装 mvn、设置 MAVEN_BIN，或启动 Docker。" >&2; exit 1; }
+    fr_mvn=""
+    for candidate in \
+        "${MAVEN_BIN:-}" \
+        "$(command -v mvn || true)" \
+        "/Applications/IntelliJ IDEA.app/Contents/plugins/maven-plugin/lib/maven3/bin/mvn" \
+        "/tmp/apache-maven-3.9.16/bin/mvn"; do
+        if [[ -n "$candidate" && -x "$candidate" ]]; then
+            fr_mvn="$candidate"
+            break
+        fi
+    done
+    [[ -n "$fr_mvn" ]] || { echo "缺少 Maven：请安装 mvn、设置 MAVEN_BIN，或启动 Docker。" >&2; exit 1; }
     echo "==> Docker 不可用，使用本地 Maven：$fr_mvn"
     (cd "$fr_root/backend" && "$fr_mvn" -B -ntp -DskipTests package)
 fi
