@@ -417,22 +417,15 @@ class MealEditorActivity : AppCompatActivity() {
         }
         val (index, matches) = choices[position]
         val dishName = model.dishes.getOrNull(index)?.name.orEmpty()
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(getString(R.string.meal_link_choose, dishName))
-            .setItems(matches.map { recipeChoiceLabel(it) }.toTypedArray()) { _, which ->
-                val recipe = matches[which]
+        Ui.chooseSheet(this, getString(R.string.meal_link_choose, dishName), matches.map { recipeChoiceLabel(it) },
+            onCancel = { askRecipeChoice(choices, position + 1, linked) }) { picked ->
+                val which = picked.firstOrNull() ?: return@chooseSheet
+                val recipe = matches.getOrNull(which) ?: return@chooseSheet
                 model = model.copy(dishes = model.dishes.mapIndexed { i, dish ->
                     if (i == index) dish.copy(recipeId = recipe.id) else dish
                 })
                 askRecipeChoice(choices, position + 1, linked + 1)
-            }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                askRecipeChoice(choices, position + 1, linked)
-            }
-            .setOnCancelListener {
-                askRecipeChoice(choices, position + 1, linked)
-            }
-            .show()
+        }
     }
 
     private fun completeAutoLink(linked: Int) {
@@ -685,10 +678,9 @@ class MealEditorActivity : AppCompatActivity() {
             finish()
             return
         }
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setOnCancelListener { saved=false }
-            .setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_c809061b3c))
-            .setItems(groups.map { it.name }.toTypedArray()) { _, index ->
+        Ui.chooseSheet(this, UiStrings.s(com.familyrecipes.android.R.string.ui_c809061b3c), groups.map { it.name },
+            onCancel = { saved=false }) { picked ->
+                val index = picked.firstOrNull() ?: return@chooseSheet
                 lifecycleScope.launch {
                     try {
                         Ui.ok(
@@ -702,8 +694,6 @@ class MealEditorActivity : AppCompatActivity() {
                         Ui.toast(this@MealEditorActivity, e)
                     }
                 }
-            }
-            .setNegativeButton(UiStrings.s(com.familyrecipes.android.R.string.ui_84e2805b5c)) { _, _ -> finish() }
-            .show()
+        }
     }
 }

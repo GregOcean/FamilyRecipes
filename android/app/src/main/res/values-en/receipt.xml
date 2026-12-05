@@ -12,7 +12,7 @@
     <string name="receipt_room">Room temperature</string>
     <string name="receipt_cold">Refrigerated</string>
     <string name="receipt_frozen">Frozen</string>
-    <string name="receipt_unspecified">Choose storage</string>
+    <string name="receipt_unspecified">Not set</string>
     <string name="receipt_remove">Remove item</string>
     <string name="receipt_save">Add to inventory</string>
     <string name="receipt_retry">Retry inventory import</string>

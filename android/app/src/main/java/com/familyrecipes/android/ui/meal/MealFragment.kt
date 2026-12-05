@@ -86,9 +86,9 @@ class MealFragment : Fragment() {
             val actions=Ui.row(ctx)
             actions.addView(
                 Ui.button(ctx,getString(com.familyrecipes.android.R.string.menu_save)){sendQuickOrder(false)},
-                LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd = ctx.dp(4) })
-            actions.addView(quickSend,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart = ctx.dp(4) })
-            addView(actions, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ctx.dp(8) })
+                LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd = ctx.dp(6) })
+            actions.addView(quickSend,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart = ctx.dp(6) })
+            addView(actions, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ctx.dp(10) })
         }
     }
 
@@ -134,17 +134,14 @@ class MealFragment : Fragment() {
                     groups.isEmpty() -> Toast.makeText(
                         requireContext(), getString(com.familyrecipes.android.R.string.review_saved_no_group), Toast.LENGTH_LONG).show()
                     groups.size == 1 -> shareAndFinish(saved.id!!, groups.first().id!!)
-                    else -> androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                        .setTitle(getString(com.familyrecipes.android.R.string.meal_group_pick))
-                        .setItems(groups.map { it.name }.toTypedArray()) { _, index ->
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                try { shareAndFinish(saved.id!!, groups[index].id!!) }
-                                catch (e: CancellationException) { throw e }
-                                catch (e: Exception) { Ui.toast(requireContext(), e) }
-                            }
+                    else -> Ui.chooseSheet(requireContext(), getString(com.familyrecipes.android.R.string.meal_group_pick), groups.map { it.name }) { picked ->
+                        val index = picked.firstOrNull() ?: return@chooseSheet
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try { shareAndFinish(saved.id!!, groups[index].id!!) }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { Ui.toast(requireContext(), e) }
                         }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
                 if (groups.isNotEmpty()) load()
             } catch (e: CancellationException) {

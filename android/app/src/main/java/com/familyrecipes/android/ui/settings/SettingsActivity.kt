@@ -42,8 +42,10 @@ class SettingsActivity: AppCompatActivity(){
     override fun onCreate(state:Bundle?){super.onCreate(state)
         initiallyLoggedIn=com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()
         val root=Ui.box(this);setContentView(Ui.scroll(this,root))
-        root.addView(Ui.back(this){finish()})
-        root.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),24f,true))
+        root.addView(Ui.row(this).apply{
+            addView(Ui.back(this@SettingsActivity){finish()})
+            addView(Ui.text(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),22f,true),LinearLayout.LayoutParams(0,-2,1f))
+        })
         root.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.appearance_title),20f,true))
         val appearancePrefs=getSharedPreferences("appearance",MODE_PRIVATE)
         val modes=listOf(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,AppCompatDelegate.MODE_NIGHT_NO,AppCompatDelegate.MODE_NIGHT_YES)
@@ -75,15 +77,24 @@ class SettingsActivity: AppCompatActivity(){
                 else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))
         }
         root.addView(notificationButton)
-        root.addView(Ui.text(this,"${getString(com.familyrecipes.android.R.string.app_version)} ${com.familyrecipes.android.BuildConfig.VERSION_NAME} (${com.familyrecipes.android.BuildConfig.VERSION_CODE})",16f))
-        root.addView(Ui.button(this,getString(com.familyrecipes.android.R.string.about_title)) {
+        val aboutEntry = Ui.entry(
+            this,
+            getString(com.familyrecipes.android.R.string.about_title),
+            "${getString(com.familyrecipes.android.R.string.app_version)} ${com.familyrecipes.android.BuildConfig.VERSION_NAME} (${com.familyrecipes.android.BuildConfig.VERSION_CODE})",
+            com.familyrecipes.android.R.drawable.ic_info
+        ) {
             startActivity(Intent(this, AboutActivity::class.java))
-        })
+        }
         val form=Ui.card(this)
         fun load(){form.removeAllViews();form.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)));lifecycleScope.launch{try{
             val setting=Ui.data(ApiClient.getService().getReminderSetting())
             form.removeAllViews()
-            val enabled=CheckBox(this@SettingsActivity).apply{text=UiStrings.s(com.familyrecipes.android.R.string.ui_12f0a5812e);isChecked=state?.getBoolean("enabled")?:setting.enabled;minHeight=(48*resources.displayMetrics.density).toInt()}
+            val enabled=CheckBox(this@SettingsActivity).apply{
+                text=UiStrings.s(com.familyrecipes.android.R.string.ui_12f0a5812e)
+                isChecked=state?.getBoolean("enabled")?:setting.enabled
+                minHeight=(48*resources.displayMetrics.density).toInt()
+                buttonTintList=android.content.res.ColorStateList.valueOf(Ui.blue)
+            }
             val days=Ui.field(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_229e171f87),state?.getString("days")?:setting.daysBeforeExpiry.toString()).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER}
             daysField=days;enabledField=enabled
             reminderHour=state?.getInt("hour")?:setting.reminderTime?.take(2)?.toIntOrNull()?:17
@@ -106,9 +117,12 @@ class SettingsActivity: AppCompatActivity(){
             };form.addView(save)
         }catch(e:CancellationException){throw e}catch(e:Exception){form.removeAllViews();form.addView(Ui.button(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_729a79fdf0)){load()})}}}
         if(com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
+            root.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.settings_reminders),20f,true))
             root.addView(form)
             load()
         }
+        root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (14 * resources.displayMetrics.density).toInt()) })
+        root.addView(aboutEntry)
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
             root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (24 * resources.displayMetrics.density).toInt()) })
             root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.switch_account), "", com.familyrecipes.android.R.drawable.ic_person_filled) {

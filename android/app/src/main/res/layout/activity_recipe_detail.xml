@@ -122,6 +122,9 @@
                     <TextView android:id="@+id/tv_cooking_time"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:textColor="@color/text_secondary" android:textSize="14sp"
+                        android:drawablePadding="6dp"
+                        android:drawableTint="@color/text_secondary"
+                        app:drawableStartCompat="@drawable/ic_clock_filled"
                         android:layout_marginTop="4dp" />
                     <!-- Additional Info Row -->
                     <LinearLayout

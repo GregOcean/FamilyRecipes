@@ -42,4 +42,5 @@
     <string name="review_link_added">Added: %1$s</string>
     <string name="review_default_username">Cook_%1$s</string>
     <string name="review_purged"> (removed)</string>
+    <string name="review_photos_label">Photos</string>
 </resources>

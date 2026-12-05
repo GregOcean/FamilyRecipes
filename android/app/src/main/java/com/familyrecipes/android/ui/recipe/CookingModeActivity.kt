@@ -125,7 +125,7 @@ class CookingModeActivity : AppCompatActivity() {
             setBackgroundColor(Ui.surface)
         }
         nextRow = nextPreview()
-        stripBar.addView(nextRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        stripBar.addView(nextRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         stripScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -287,7 +287,19 @@ class CookingModeActivity : AppCompatActivity() {
                 val row = Ui.row(this).apply {
                     setPadding(0, dp(7), 0, dp(7))
                 }
-                row.addView(Ui.text(this, item.ingredient?.name.orEmpty(), 18f).apply {
+                val name = item.ingredient?.name.orEmpty()
+                val thumb = ImageView(this).apply {
+                    setImageDrawable(com.familyrecipes.android.util.IngredientIcon.drawable(name, item.ingredient?.category.orEmpty()))
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(10).toFloat()
+                        setColor(Ui.surfaceAlt)
+                        setStroke(dp(1), Ui.outlineSoft)
+                    }
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                row.addView(thumb, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) })
+                row.addView(Ui.text(this, name, 18f).apply {
                     setPadding(0, 0, 0, 0)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 row.addView(Ui.text(this, item.amount.orEmpty(), 16f).apply {
@@ -388,7 +400,9 @@ class CookingModeActivity : AppCompatActivity() {
             }
             val body = LinearLayout(parent.context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(38), dp(8), dp(38), dp(32))
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = ViewGroup.LayoutParams(-1, -1)
+                setPadding(dp(38), dp(20), dp(38), dp(32))
             }
             scroll.addView(body)
             return StepHolder(scroll, body)

@@ -61,7 +61,11 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/ui_76eb8e6731"
                 app:boxBackgroundMode="outline"
-                app:boxStrokeColor="@color/primary">
+                app:boxStrokeColor="@color/primary"
+                app:boxCornerRadiusTopStart="18dp"
+                app:boxCornerRadiusTopEnd="18dp"
+                app:boxCornerRadiusBottomStart="18dp"
+                app:boxCornerRadiusBottomEnd="18dp">
 
                 <com.google.android.material.textfield.TextInputEditText
         android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_recipe_title"
@@ -73,11 +77,19 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- 图片网格 -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/review_photos_label"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recycler_images"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:nestedScrollingEnabled="false" />
 
             <!-- 分享心得输入框 -->
@@ -87,7 +99,11 @@
                 android:layout_marginTop="16dp"
                 android:hint="@string/ui_469511b82e"
                 app:boxBackgroundMode="outline"
-                app:boxStrokeColor="@color/primary">
+                app:boxStrokeColor="@color/primary"
+                app:boxCornerRadiusTopStart="18dp"
+                app:boxCornerRadiusTopEnd="18dp"
+                app:boxCornerRadiusBottomStart="18dp"
+                app:boxCornerRadiusBottomEnd="18dp">
 
                 <com.google.android.material.textfield.TextInputEditText
         android:fontFamily="sans-serif-medium"        android:textColorHint="@color/text_hint"        android:textColor="@color/text_primary"                    android:id="@+id/et_recipe_content"
@@ -182,6 +198,10 @@
                     android:hint="@string/ui_687b10a956"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/primary"
+                    app:boxCornerRadiusTopStart="18dp"
+                    app:boxCornerRadiusTopEnd="18dp"
+                    app:boxCornerRadiusBottomStart="18dp"
+                    app:boxCornerRadiusBottomEnd="18dp"
                     app:helperText="@string/review_tags_hint"
                     app:helperTextTextColor="@color/text_secondary">
 

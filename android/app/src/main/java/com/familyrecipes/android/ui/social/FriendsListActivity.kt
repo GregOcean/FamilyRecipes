@@ -96,12 +96,12 @@ class FriendsListActivity:AppCompatActivity(){
             val label=f.nickname?.takeIf{it.isNotBlank()}?:f.friend?.username?:id.toString()
             val row=userRow(label,f.friend?.avatar,"ID $id")
             row.addView(Ui.button(this,"⋮"){
-                AlertDialog.Builder(this).setTitle(label).setItems(arrayOf(getString(R.string.social_edit_note),getString(R.string.social_delete_friend))){_,which->
-                    if(which==0){
+                Ui.chooseSheet(this,label,listOf(getString(R.string.social_edit_note),getString(R.string.social_delete_friend))){picked->
+                    if(picked.firstOrNull()==0){
                         val field=Ui.field(this,getString(R.string.social_friend_note),f.nickname.orEmpty()).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(50))}
                         AlertDialog.Builder(this).setTitle(R.string.social_edit_note).setView(field).setNegativeButton(R.string.social_cancel,null).setPositiveButton(R.string.social_save){_,_->operation{Ui.ok(ApiClient.getAccountService(account).updateFriendNickname(id,mapOf("nickname" to field.text.toString().trim())))}}.show()
                     }else confirm(getString(R.string.social_delete_friend_confirm)){Ui.ok(ApiClient.getAccountService(account).deleteFriend(id))}
-                }.show()
+                }
             }.apply{contentDescription=getString(R.string.social_message_tools)},LinearLayout.LayoutParams(dp(52),dp(48)))
             list.addView(row)
         }

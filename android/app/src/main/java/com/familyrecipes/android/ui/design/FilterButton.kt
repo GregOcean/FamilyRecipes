@@ -13,12 +13,18 @@ import com.familyrecipes.android.ui.design.Ui.dp
 
 /** Separate the filter category from its current selection, with an explicit menu affordance. */
 class FilterButton @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
-    private val label = TextView(context).apply { textSize=11f; typeface=Typeface.create("sans-serif-rounded",Typeface.NORMAL); setTextColor(context.getColor(R.color.text_secondary)) }
-    private val value = TextView(context).apply { textSize=14f; typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD); setTextColor(context.getColor(R.color.text_primary)) }
+    private val label = TextView(context).apply {
+        textSize=11f; typeface=Typeface.create("sans-serif-rounded",Typeface.NORMAL); setTextColor(context.getColor(R.color.text_secondary))
+        maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+    }
+    private val value = TextView(context).apply {
+        textSize=14f; typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD); setTextColor(context.getColor(R.color.text_primary))
+        maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+    }
     init {
         orientation=VERTICAL
         minimumHeight=context.dp(58)
-        setPadding(context.dp(12),context.dp(7),context.dp(10),context.dp(7))
+        setPadding(context.dp(9),context.dp(7),context.dp(8),context.dp(7))
         val header=LinearLayout(context)
         header.addView(label,LayoutParams(0,-2,1f))
         header.addView(TextView(context).apply { text="⌄";textSize=14f;setTextColor(context.getColor(R.color.text_secondary));importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO })

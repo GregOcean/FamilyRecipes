@@ -102,11 +102,11 @@ class RecipeDetailActivity : AppCompatActivity() {
                 authenticated(run)
             })
         }
-        action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_recipe_open_book) {
+        action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_edit) {
             startActivity(android.content.Intent(this,EditRecipeActivity::class.java).putExtra("adapt_source_id",recipeId))
         }
         val known=recipe.cooks.orEmpty().any { it.id==PreferenceManager.userId }
-        action(getString(if(known) R.string.ui_c07569f86e else R.string.ui_0191cf83a3),R.drawable.ic_book_outline) {
+        action(getString(if(known) R.string.ui_c07569f86e else R.string.ui_0191cf83a3),R.drawable.ic_check) {
             lifecycleScope.launch {
                 try {
                     ui.ok(ApiClient.getService().setKnown(recipeId,mapOf("known" to !known)))
@@ -213,7 +213,9 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         
         // 设置创建者信息
-        binding.tvCreator.text = UiStrings.f(com.familyrecipes.android.R.string.creator_value, recipe.creator?.username ?: UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b))
+        val creatorName=recipe.creator?.username?.takeIf{it.isNotBlank()}
+        binding.tvCreator.visibility=if(creatorName==null) View.GONE else View.VISIBLE
+        if(creatorName!=null)binding.tvCreator.text=UiStrings.f(com.familyrecipes.android.R.string.creator_value,creatorName)
         
         // 设置标签
         binding.chipGroup.removeAllViews()
@@ -280,8 +282,18 @@ class RecipeDetailActivity : AppCompatActivity() {
         recipe.sourceRecipeName?.let{binding.gallery.addView(ui.text(this,UiStrings.f(com.familyrecipes.android.R.string.adapted_value, it),15f))}
         if(!recipe.ingredients.isNullOrEmpty()) binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_ingredients),21f,true))
         recipe.ingredients.orEmpty().forEach{
-            val row=ui.row(this).apply{setPadding(0,2.dp(),0,2.dp())}
-            row.addView(ui.text(this,it.ingredient?.name.orEmpty(),17f),android.widget.LinearLayout.LayoutParams(0,-2,1f))
+            val row=ui.row(this).apply{setPadding(0,3.dp(),0,3.dp())}
+            val name=it.ingredient?.name.orEmpty()
+            val thumb=android.widget.ImageView(this).apply{
+                setImageDrawable(com.familyrecipes.android.util.IngredientIcon.drawable(name,it.ingredient?.category.orEmpty()))
+                setPadding(6.dp(),6.dp(),6.dp(),6.dp())
+                background=android.graphics.drawable.GradientDrawable().apply{
+                    cornerRadius=10.dp().toFloat();setColor(Ui.surfaceAlt);setStroke(1.dp(),Ui.outlineSoft)
+                }
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            row.addView(thumb,android.widget.LinearLayout.LayoutParams(36.dp(),36.dp()).apply{marginEnd=10.dp()})
+            row.addView(ui.text(this,name,17f),android.widget.LinearLayout.LayoutParams(0,-2,1f))
             row.addView(ui.text(this,it.amount.orEmpty(),16f).apply{setTextColor(Ui.muted);maxWidth=(resources.displayMetrics.widthPixels*0.35f).toInt();setPadding(12.dp(),0,0,0)})
             binding.gallery.addView(row)
         }

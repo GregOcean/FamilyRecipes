@@ -206,8 +206,11 @@ class ReceiptActivity : AppCompatActivity() {
         lifecycleScope.launch {try {
             val result=Ui.data(ApiClient.getAccountService(scopeAccount).resolveIngredientEntries(com.familyrecipes.android.data.model.IngredientEntriesRequest(listOf(com.familyrecipes.android.data.model.IngredientEntry(row.name)),false,row.storage))).first()
             val choices=(listOfNotNull(result.ingredient)+result.candidates).distinctBy{it.id}
-            AlertDialog.Builder(this@ReceiptActivity).setTitle(R.string.inventory_select_match)
-                .setItems((choices.map{it.name}+getString(R.string.inventory_keep_name)).toTypedArray()){_,i->row.ingredientId=choices.getOrNull(i)?.id;persist();render()}.show()
+            val current=choices.indexOfFirst{it.id==row.ingredientId}
+            Ui.chooseSheet(this@ReceiptActivity,getString(R.string.inventory_select_match),choices.map{it.name}+getString(R.string.inventory_keep_name),setOfNotNull(current.takeIf{it>=0})){picked->
+                val i=picked.firstOrNull()?:return@chooseSheet
+                row.ingredientId=choices.getOrNull(i)?.id;persist();render()
+            }
         }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@ReceiptActivity,e)}}
     }
     private fun estimate(row:Row){

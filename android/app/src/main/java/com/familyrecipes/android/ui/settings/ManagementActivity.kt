@@ -169,13 +169,14 @@ class GroupSettingsActivity:AppCompatActivity(){
                     }
                 }
                 if(manager && user!=PreferenceManager.userId)row.addView(Ui.button(this@GroupSettingsActivity,"⋮"){
-                    androidx.appcompat.app.AlertDialog.Builder(this@GroupSettingsActivity).setTitle(label)
-                        .setItems(arrayOf(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_remove_member))){_,which->
-                            if(which==0)confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
+                    Ui.chooseSheet(this@GroupSettingsActivity,label,listOf(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_remove_member))){picked->
+                        when(picked.firstOrNull()){
+                            0->confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).transferGroup(groupId,mapOf("userId" to user)))}
-                            else confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
+                            1->confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).removeGroupMember(groupId,user))}
-                        }.show()
+                        }
+                    }
                 }.apply{contentDescription=s(com.familyrecipes.android.R.string.social_message_tools)},LinearLayout.LayoutParams(dp(52),dp(48)))
                 root.addView(row)
             }
@@ -209,19 +210,29 @@ class GroupSettingsActivity:AppCompatActivity(){
                 .setPositiveButton(com.familyrecipes.android.R.string.social_manage_friends){_,_->startActivity(Intent(this@GroupSettingsActivity,com.familyrecipes.android.ui.social.FriendsListActivity::class.java))}
                 .setNegativeButton(com.familyrecipes.android.R.string.social_cancel,null).show();return@launch
         }
-        val selected=linkedSetOf<Long>()
-        val dialog=androidx.appcompat.app.AlertDialog.Builder(this@GroupSettingsActivity)
-            .setTitle(getString(com.familyrecipes.android.R.string.social_member_limit,capacity))
-            .setMultiChoiceItems(friends.map{it.nickname?.takeIf(String::isNotBlank)?:it.friend?.username?:it.friendId.toString()}.toTypedArray(),BooleanArray(friends.size)){d,i,checked->
-                if(checked && selected.size>=capacity)(d as androidx.appcompat.app.AlertDialog).listView.setItemChecked(i,false)
-                else if(checked)selected.add(friends[i].friendId!!) else selected.remove(friends[i].friendId!!)
-            }.setNegativeButton(com.familyrecipes.android.R.string.social_cancel,null).setPositiveButton(com.familyrecipes.android.R.string.social_add_members,null).create()
-        dialog.setOnShowListener{dialog.getButton(-1).setOnClickListener{
-            if(selected.isEmpty())return@setOnClickListener
-            dialog.getButton(-1).isEnabled=false
-            lifecycleScope.launch{try{Ui.ok(ApiClient.getAccountService(account).addGroupMembers(groupId,mapOf("userIds" to selected.toList())));dialog.dismiss();load()}
-                catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupSettingsActivity,e);dialog.getButton(-1).isEnabled=true}}
-        }};dialog.show()
+        val labels=friends.map{it.nickname?.takeIf(String::isNotBlank)?:it.friend?.username?:it.friendId.toString()}
+        Ui.chooseSheet(
+            this@GroupSettingsActivity,
+            getString(com.familyrecipes.android.R.string.social_member_limit,capacity),
+            labels,
+            multi = true,
+            showAll = false,
+            validate = { chosen ->
+                when {
+                    chosen.isEmpty() -> false
+                    chosen.size > capacity -> {
+                        Toast.makeText(this@GroupSettingsActivity,getString(com.familyrecipes.android.R.string.group_full),Toast.LENGTH_LONG).show()
+                        false
+                    }
+                    else -> true
+                }
+            }
+        ) { chosen ->
+            val ids=chosen.mapNotNull{friends[it].friendId}
+            if(ids.isEmpty()) return@chooseSheet
+            lifecycleScope.launch{try{Ui.ok(ApiClient.getAccountService(account).addGroupMembers(groupId,mapOf("userIds" to ids)));load()}
+                catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupSettingsActivity,e)}}
+        }
     }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupSettingsActivity,e)}}}
     private fun action(block:suspend()->Unit){lifecycleScope.launch{try{check(account==com.familyrecipes.android.data.local.LocalStore.account);block();if(!isFinishing)load()}catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupSettingsActivity,e)}}}
     private fun confirm(title:String,message:String,block:suspend()->Unit){

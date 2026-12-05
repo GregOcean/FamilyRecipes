@@ -1,5 +1,6 @@
 package com.familyrecipes.android.ui.recommend
 
+import com.familyrecipes.android.ui.design.Ui
 import com.familyrecipes.android.ui.design.UiStrings
 import android.content.Intent
 import android.os.Bundle
@@ -80,12 +81,13 @@ class RecommendFragment : Fragment(), SearchableFragment {
     
     private fun setupListeners() {
         binding.btnRandomRecommend.setOnClickListener {
-            androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_9c9495d8a1))
-                .setItems(arrayOf(UiStrings.s(com.familyrecipes.android.R.string.ui_f9352c8c09),UiStrings.s(com.familyrecipes.android.R.string.ui_9a8544afbf))) { _,index ->
+            Ui.chooseSheet(requireContext(), UiStrings.s(com.familyrecipes.android.R.string.ui_9c9495d8a1),
+                listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_f9352c8c09),UiStrings.s(com.familyrecipes.android.R.string.ui_9a8544afbf))) { picked ->
+                    val index=picked.firstOrNull()?:return@chooseSheet
                     mode=if(index==0) "discovery" else "inventory"
                     binding.btnRandomRecommend.text=if(index==0) UiStrings.s(com.familyrecipes.android.R.string.ui_74127479b9) else UiStrings.s(com.familyrecipes.android.R.string.ui_a64965a7fc)
                     loadRecommendations()
-                }.show()
+                }
         }
         
         binding.swipeRefresh.setOnRefreshListener {

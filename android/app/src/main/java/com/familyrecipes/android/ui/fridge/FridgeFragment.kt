@@ -116,9 +116,16 @@ class FridgeFragment : Fragment(), SearchableFragment {
     private fun setupCategoryFilter() {
         binding.btnCategories.setOnClickListener {
             val choices=categories.flatMap{listOf(it)+it.children.orEmpty()}
-            androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_5fcb1e4d94)).setItems((listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_1a75030502))+choices.map{"${it.icon.orEmpty()} ${it.name}"}).toTypedArray()){_,index->
-                val selected=choices.getOrNull(index-1);selectedCategoryId=selected?.id;binding.btnCategories.setValue(selected?.name?:getString(R.string.ui_1a75030502));filterItemsByCategory()
-            }.show()
+            val labels=listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_1a75030502))+choices.map{"${it.icon.orEmpty()} ${it.name}".trim()}
+            val checked=choices.indexOfFirst{it.id==selectedCategoryId}+1
+            Ui.chooseSheet(requireContext(), UiStrings.s(com.familyrecipes.android.R.string.ui_5fcb1e4d94), labels,
+                checked=setOf(checked.coerceAtLeast(0)), multi=false) { picked ->
+                val index=picked.firstOrNull() ?: 0
+                val selected=choices.getOrNull(index-1)
+                selectedCategoryId=selected?.id
+                binding.btnCategories.setValue(selected?.name?:getString(R.string.ui_1a75030502))
+                filterItemsByCategory()
+            }
         }
         binding.btnCategories.setLabel(getString(R.string.inventory_category_filter))
         binding.btnCategories.setValue(categories.flatMap{listOf(it)+it.children.orEmpty()}.find{it.id==selectedCategoryId}?.name ?: getString(R.string.ui_1a75030502))
@@ -326,18 +333,16 @@ class FridgeFragment : Fragment(), SearchableFragment {
         binding.btnStatus.setLabel(getString(R.string.inventory_expiry_filter))
         binding.btnStatus.setValue(getString(choices.first{it.first==currentTab}.second))
         binding.btnStatus.setOnClickListener {
-            android.widget.PopupMenu(requireContext(),binding.btnStatus).apply {
-                choices.forEachIndexed { index,(id,label)-> menu.add(0,id,index,getString(label)).apply {isCheckable=true;isChecked=id==currentTab} }
-                setOnMenuItemClickListener {
-                    val previous=currentTab
-                    currentTab=it.itemId
-                    binding.btnStatus.setValue(it.title.toString())
-                    if((previous==TAB_CONSUMED)!=(currentTab==TAB_CONSUMED)) {
-                        allItems.clear();filterItemsByCategory();loadData()
-                    } else filterItemsByCategory()
-                    true
-                }
-                show()
+            val selected=choices.indexOfFirst{it.first==currentTab}.coerceAtLeast(0)
+            Ui.chooseSheet(requireContext(), getString(R.string.inventory_expiry_filter), choices.map{getString(it.second)},
+                checked=setOf(selected), multi=false) { picked ->
+                val (id,label)=choices[picked.firstOrNull() ?: selected]
+                val previous=currentTab
+                currentTab=id
+                binding.btnStatus.setValue(getString(label))
+                if((previous==TAB_CONSUMED)!=(currentTab==TAB_CONSUMED)) {
+                    allItems.clear();filterItemsByCategory();loadData()
+                } else filterItemsByCategory()
             }
         }
     }
@@ -452,68 +457,117 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 val draft=dao.get(account,"draft",key)?.let { com.google.gson.Gson().fromJson(it,FridgeItem::class.java) } ?: item
                 val kitchen=ApiClient.getService().getKitchens().body()?.data?.find { it.id==item.kitchenId } ?: return@launch
                 val members=ApiClient.getService().getGroupDetail(requireNotNull(kitchen.groupId)).body()?.data?.members.orEmpty()
-                val box=android.widget.LinearLayout(requireContext()).apply { orientation=android.widget.LinearLayout.VERTICAL;setPadding(32,16,32,16) }
-                fun field(label:String,value:String?)=android.widget.EditText(requireContext()).apply { hint=label;setText(value);box.addView(this) }
-                val amount=field(UiStrings.s(com.familyrecipes.android.R.string.ui_0bf60b32f9),draft.amount)
-                val expiry=field(UiStrings.s(com.familyrecipes.android.R.string.ui_507692eb1b),draft.expiryDate)
-                val location=field(UiStrings.s(com.familyrecipes.android.R.string.ui_bea7aa0b1b),draft.storageLocation)
-                val notes=field(UiStrings.s(com.familyrecipes.android.R.string.ui_2432b57515),draft.notes)
-                val owner=android.widget.Spinner(requireContext()).apply {
-                    adapter=android.widget.ArrayAdapter(requireContext(),android.R.layout.simple_spinner_dropdown_item,
-                        listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_e0d982c2fd))+members.map {
-                            UiStrings.f(com.familyrecipes.android.R.string.fridge_reserved_for, it.user?.username ?: it.userId)
-                        })
-                    setSelection(members.indexOfFirst { it.userId==draft.ownerUserId }+1)
+                val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(requireContext())
+                val root = android.widget.LinearLayout(requireContext()).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(10), dp(18), dp(18))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(24).toFloat()
+                        setColor(Ui.surface)
+                        setStroke(dp(1), Ui.outline)
+                    }
                 }
-                box.addView(owner)
+                root.addView(View(requireContext()).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(Ui.outlineSoft); cornerRadius = dp(2).toFloat()
+                    }
+                }, android.widget.LinearLayout.LayoutParams(dp(38), dp(4)).apply {
+                    gravity = android.view.Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(14)
+                })
+                root.addView(Ui.text(requireContext(), UiStrings.f(
+                    com.familyrecipes.android.R.string.fridge_edit_title,
+                    item.ingredient?.name ?: UiStrings.s(com.familyrecipes.android.R.string.ui_0eac8802de)
+                ), 20f, true).apply { setPadding(0, 0, 0, dp(2)) })
+
+
+                val form = android.widget.LinearLayout(requireContext()).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(0, dp(2), 0, dp(2))
+                }
+                fun label(value:String)=Ui.text(requireContext(),value,12f).apply{
+                    setTextColor(Ui.muted);setPadding(0,0,0,0)
+                }
+                val amount = Ui.field(requireContext(), "", draft.amount.orEmpty())
+                val expiry = Ui.field(requireContext(), "YYYY-MM-DD", draft.expiryDate.orEmpty())
+                val location = Ui.field(requireContext(), "", draft.storageLocation.orEmpty())
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.ui_0bf60b32f9)))
+                form.addView(amount)
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.ui_507692eb1b)))
+                form.addView(expiry)
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.ui_bea7aa0b1b)))
+                form.addView(location)
+
+                var ownerIndex=(members.indexOfFirst { it.userId==draft.ownerUserId }+1).coerceAtLeast(0)
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.menu_reserved)))
+                val owner=Ui.select(requireContext(),
+                    listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_e0d982c2fd))+members.map {
+                        it.user?.username ?: it.userId.toString()
+                    }, ownerIndex) { ownerIndex=it }
+                form.addView(owner)
+
                 val categoriesResponse = ApiClient.getService().getAllCategories()
                 check(categoriesResponse.isSuccessful && categoriesResponse.body()?.code == 200)
                 val choices = categoriesResponse.body()?.data.orEmpty()
-                val categoryLabel = android.widget.TextView(requireContext()).apply { text=UiStrings.s(com.familyrecipes.android.R.string.ui_e19581a0b5) }
-                box.addView(categoryLabel)
-                val classification = android.widget.Spinner(requireContext()).apply {
-                    adapter = android.widget.ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item,
-                        listOf(UiStrings.f(com.familyrecipes.android.R.string.fridge_follow_catalog, item.ingredient?.category.orEmpty())) + choices.map { "${it.icon.orEmpty()} ${it.name}" })
-                    setSelection(choices.indexOfFirst { it.id == draft.categoryOverrideId } + 1)
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.inventory_category_filter)))
+                var categoryIndex=(choices.indexOfFirst { it.id == draft.categoryOverrideId } + 1).coerceAtLeast(0)
+                val classification = Ui.select(requireContext(),
+                    listOf(UiStrings.f(com.familyrecipes.android.R.string.fridge_follow_catalog, item.ingredient?.category.orEmpty())) + choices.map { "${it.icon.orEmpty()} ${it.name}".trim() },
+                    categoryIndex) { categoryIndex=it }
+                form.addView(classification)
+                val notes=Ui.field(requireContext(), "", draft.notes.orEmpty(), multi=true).apply {
+                    minLines=3; maxLines=4; setPadding(dp(14), dp(12), dp(14), dp(12))
                 }
-                box.addView(classification)
+                form.addView(label(UiStrings.s(com.familyrecipes.android.R.string.ui_2432b57515)))
+                form.addView(notes)
 
                 fun value()=item.copy(amount=amount.text.toString(),expiryDate=expiry.text.toString().trim().ifBlank{null},
-                    categoryOverrideId=choices.getOrNull(classification.selectedItemPosition-1)?.id,
+                    categoryOverrideId=choices.getOrNull(categoryIndex-1)?.id,
                     storageLocation=location.text.toString(),notes=notes.text.toString(),
-                    ownerUserId=if(owner.selectedItemPosition==0)null else members[owner.selectedItemPosition-1].userId)
+                    ownerUserId=if(ownerIndex==0)null else members.getOrNull(ownerIndex-1)?.userId)
                 fun saveDraft()=com.familyrecipes.android.data.local.DraftWrites.put(account,key,com.google.gson.Gson().toJson(value()))
                 listOf(amount,expiry,location,notes).forEach { it.doAfterTextChanged { saveDraft() } }
                 owner.onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent:android.widget.AdapterView<*>?,view:View?,position:Int,id:Long) { saveDraft() }
+                    override fun onItemSelected(parent:android.widget.AdapterView<*>?,view:View?,position:Int,id:Long) { ownerIndex=position;saveDraft() }
                     override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { }
                 }
                 classification.onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent:android.widget.AdapterView<*>?,view:View?,position:Int,id:Long) { saveDraft() }
+                    override fun onItemSelected(parent:android.widget.AdapterView<*>?,view:View?,position:Int,id:Long) { categoryIndex=position;saveDraft() }
                     override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { }
                 }
-                val scroll=android.widget.ScrollView(requireContext()).apply { addView(box) }
-                val dialog=androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(
-                    UiStrings.f(com.familyrecipes.android.R.string.fridge_edit_title,
-                        item.ingredient?.name ?: UiStrings.s(com.familyrecipes.android.R.string.ui_0eac8802de)))
-                    .setView(scroll).setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c),null).setNegativeButton(UiStrings.s(com.familyrecipes.android.R.string.ui_625fb26b4b),null).create()
-                dialog.show();dialog.getButton(-1).setOnClickListener {
+
+                val scroll=android.widget.ScrollView(requireContext()).apply {
+                    isFillViewport=false
+                    addView(form)
+                }
+                root.addView(scroll, android.widget.LinearLayout.LayoutParams(-1, dp(430)))
+                val footer=Ui.row(requireContext()).apply { setPadding(0, dp(10), 0, 0) }
+                val cancel=Ui.button(requireContext(), UiStrings.s(com.familyrecipes.android.R.string.ui_625fb26b4b)) { sheet.dismiss() }
+                val save=Ui.button(requireContext(), UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c), true) {}
+                footer.addView(cancel, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd=dp(5) })
+                footer.addView(save, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart=dp(5) })
+                root.addView(footer, android.widget.LinearLayout.LayoutParams(-1, -2))
+
+                save.setOnClickListener {
                     viewLifecycleOwner.lifecycleScope.launch {
                         try {
                             if(account!=com.familyrecipes.android.data.local.LocalStore.account)return@launch
                             val value=value()
                             if(value.expiryDate!=null)java.time.LocalDate.parse(value.expiryDate)
-                            dialog.getButton(-1).isEnabled=false
+                            save.isEnabled=false
                             val response=ApiClient.getAccountService(account).updateFridgeItem(item.id!!,value)
                             com.familyrecipes.android.ui.design.Ui.data(response)
                             com.familyrecipes.android.data.local.DraftWrites.clear(account,key)
-                            dialog.dismiss();loadData()
+                            sheet.dismiss();loadData()
                         } catch(e:kotlinx.coroutines.CancellationException) { throw e }
                           catch(e:java.time.DateTimeException) { expiry.error=UiStrings.s(com.familyrecipes.android.R.string.ui_add39f45f2) }
                           catch(e:Exception) {com.familyrecipes.android.ui.design.Ui.toast(requireContext(),e)}
-                          finally {if(dialog.isShowing)dialog.getButton(-1).isEnabled=true}
+                          finally {if(sheet.isShowing)save.isEnabled=true}
                     }
                 }
+                sheet.setContentView(root)
+                sheet.show()
+                sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
               catch(_:Exception) { Toast.makeText(context,UiStrings.s(com.familyrecipes.android.R.string.ui_5cb892ec39),Toast.LENGTH_SHORT).show() }
         }
@@ -605,10 +659,10 @@ class FridgeFragment : Fragment(), SearchableFragment {
 
     private fun showItemActions(item:FridgeItem) {
         val consumed=item.status==FridgeItem.STATUS_CONSUMED
-        val labels=arrayOf(if(consumed)UiStrings.s(com.familyrecipes.android.R.string.ui_9dea8b88dd) else UiStrings.s(com.familyrecipes.android.R.string.ui_4665781935),UiStrings.s(com.familyrecipes.android.R.string.ui_ff62d758ff),UiStrings.s(com.familyrecipes.android.R.string.ui_b2e3b9fa47),UiStrings.s(com.familyrecipes.android.R.string.ui_a87bc7d464))
-        androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle(item.ingredient?.name).setItems(labels + getString(com.familyrecipes.android.R.string.staple_from_stock)){_,index->
-            when(index){0->changeStatus(item.id!!,if(consumed)"normal" else "consumed");1->navigateToRecipesByIngredient(item);2->changeStatus(item.id!!,"discarded");3->changeStatus(item.id!!,"deleted");4->startActivity(Intent(requireContext(),StaplesActivity::class.java).putExtra("new",true).putExtra("name",item.displayName?:item.ingredient?.name).putExtra("ingredient_id",item.ingredientId?:0L).putExtra("image",item.imageUrl))}
-        }.show()
+        val labels=listOf(if(consumed)UiStrings.s(com.familyrecipes.android.R.string.ui_9dea8b88dd) else UiStrings.s(com.familyrecipes.android.R.string.ui_4665781935),UiStrings.s(com.familyrecipes.android.R.string.ui_ff62d758ff),UiStrings.s(com.familyrecipes.android.R.string.ui_b2e3b9fa47),UiStrings.s(com.familyrecipes.android.R.string.ui_a87bc7d464),getString(com.familyrecipes.android.R.string.staple_from_stock))
+        Ui.chooseSheet(requireContext(),item.ingredient?.name ?: item.displayName.orEmpty(),labels){picked->
+            when(picked.firstOrNull()){0->changeStatus(item.id!!,if(consumed)"normal" else "consumed");1->navigateToRecipesByIngredient(item);2->changeStatus(item.id!!,"discarded");3->changeStatus(item.id!!,"deleted");4->startActivity(Intent(requireContext(),StaplesActivity::class.java).putExtra("new",true).putExtra("name",item.displayName?:item.ingredient?.name).putExtra("ingredient_id",item.ingredientId?:0L).putExtra("image",item.imageUrl))}
+        }
     }
     private fun markAsConsumed(itemId:Long)=changeStatus(itemId,"consumed")
     private fun deleteItem(itemId:Long)=changeStatus(itemId,"deleted")

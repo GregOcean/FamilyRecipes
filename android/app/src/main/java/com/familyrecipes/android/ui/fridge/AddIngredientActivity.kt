@@ -44,6 +44,8 @@ class AddIngredientActivity:AppCompatActivity() {
     private var ready=false;private var busy=false;private var binding=false;private var saved=false;private var prefBusy=false
     private var lookupJob:Job?=null
     private var lookupRevision=0
+    private var categoryButton:android.widget.TextView?=null
+    private var ownerButton:android.widget.TextView?=null
     private lateinit var name:EditText;private lateinit var amount:EditText;private lateinit var expiry:EditText
     private lateinit var matched:TextView;private lateinit var image:ImageView;private lateinit var save:com.google.android.material.button.MaterialButton
     private lateinit var content:LinearLayout
@@ -112,11 +114,11 @@ class AddIngredientActivity:AppCompatActivity() {
         fun prefButton(label:Int,kind:String){
             prefRow.addView(Ui.button(this,getString(label),false){savePreference(kind)}.apply{
                 textSize=12f;minHeight=dp(36);minimumHeight=dp(36);insetTop=0;insetBottom=0;setPadding(dp(10),0,dp(10),0)
-            },LinearLayout.LayoutParams(0,-2,1f).apply{if(kind=="AVOID")marginStart=dp(6)})
+            },LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(3);marginEnd=dp(3)})
         }
         prefButton(R.string.preference_add_like_ingredient,"LIKE")
         prefButton(R.string.preference_add_avoid_ingredient,"AVOID")
-        content.addView(prefRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
+        content.addView(prefRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4);bottomMargin=dp(12)})
         amount=Ui.field(this,getString(R.string.receipt_quantity),draft.amount);content.addView(amount)
         val storageValues=listOf("","常温","冷藏","冷冻")
         content.addView(Ui.select(this,listOf(R.string.receipt_unspecified,R.string.receipt_room,R.string.receipt_cold,R.string.receipt_frozen).map{getString(it)},storageValues.indexOf(draft.storage).coerceAtLeast(0)){index->
@@ -130,21 +132,26 @@ class AddIngredientActivity:AppCompatActivity() {
                 picker.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,getString(R.string.review_clear_date)){_,_->setText("")};picker.show()
             }
         };content.addView(expiry)
-        val extra=Ui.row(this).apply{visibility=View.GONE}
-        extra.addView(Ui.button(this,getString(R.string.ui_e19581a0b5)){selectCategory()},LinearLayout.LayoutParams(0,-2,1f))
-        extra.addView(Ui.button(this,getString(R.string.ui_6cec1849f4)){selectOwner()},LinearLayout.LayoutParams(0,-2,1f))
-        content.addView(Ui.button(this,getString(R.string.inventory_more_options)){extra.visibility=if(extra.visibility==View.GONE)View.VISIBLE else View.GONE})
-        content.addView(extra)
+        val extra=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;visibility=View.GONE}
+        categoryButton=Ui.button(this,getString(R.string.inventory_category_filter)){selectCategory()}.apply{
+            textSize=14f;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+        }
+        ownerButton=Ui.button(this,getString(R.string.menu_reserved)){selectOwner()}.apply{
+            textSize=14f;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+        }
+        extra.addView(categoryButton,LinearLayout.LayoutParams(-1,-2))
+        extra.addView(ownerButton,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        content.addView(Ui.button(this,getString(R.string.inventory_more_options)){extra.visibility=if(extra.visibility==View.GONE)View.VISIBLE else View.GONE},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(6);bottomMargin=dp(2)})
+        content.addView(extra,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
         image=ImageView(this).apply{adjustViewBounds=true;maxHeight=(180*resources.displayMetrics.density).toInt();visibility=View.GONE};content.addView(image)
         fun clearPhoto(){draft.image?.let{File(it).delete()};draft.image=null;draft.uploaded=null;image.setImageDrawable(null);image.visibility=View.GONE;persist()}
         draft.image?.let{image.setImageURI(Uri.fromFile(File(it)));image.visibility=View.VISIBLE}
         if(draft.image==null&&draft.uploaded!=null){image.visibility=View.VISIBLE;com.bumptech.glide.Glide.with(this).load(com.familyrecipes.android.util.MediaImages.model(draft.uploaded)).into(image)}
         image.setOnClickListener{
             if(image.visibility!=View.VISIBLE)return@setOnClickListener
-            AlertDialog.Builder(this).setTitle(R.string.inventory_photo).setItems(arrayOf(getString(R.string.inventory_remove_photo))){_,_->clearPhoto()}
-                .setNegativeButton(android.R.string.cancel,null).show()
+            Ui.chooseSheet(this,getString(R.string.inventory_photo),listOf(getString(R.string.inventory_remove_photo))){clearPhoto()}
         }
-        content.addView(Ui.button(this,getString(R.string.inventory_add_photo)){AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.scan_camera),getString(R.string.inventory_choose_photo))){_,which->if(which==0)camera()else gallery.launch("image/*")}.show()},LinearLayout.LayoutParams(-1,-2))
+        content.addView(Ui.button(this,getString(R.string.inventory_add_photo)){Ui.chooseSheet(this,getString(R.string.inventory_add_photo),listOf(getString(R.string.scan_camera),getString(R.string.inventory_choose_photo))){picked->if(picked.firstOrNull()==0)camera()else gallery.launch("image/*")}},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
         if(draft.pending!=null)content.addView(Ui.text(this,getString(R.string.inventory_pending_save)))
         root.addView(Ui.scroll(this,content),LinearLayout.LayoutParams(-1,0,1f))
         save=Ui.button(this,getString(if(draft.pending==null)R.string.ui_be5fbbe34c else R.string.inventory_retry_save),true){save()};root.addView(save);setContentView(root)
@@ -174,12 +181,17 @@ class AddIngredientActivity:AppCompatActivity() {
         lifecycleScope.launch{try{
             val search=Ui.data(ApiClient.getAccountService(account).searchIngredients(result.name))
             val choices=(result.candidates+search).distinctBy{it.id}
-            AlertDialog.Builder(this@AddIngredientActivity).setTitle(R.string.inventory_select_match)
-                .setItems((choices.map{it.name}+getString(R.string.inventory_keep_name)).toTypedArray()){_,i->
-                    draft.ingredientId=choices.getOrNull(i)?.id;persist()
-                    if(i>=choices.size)matched.text=getString(R.string.inventory_unresolved)
-                    if(i<choices.size){matched.text=getString(R.string.inventory_match,choices[i].name);if(!draft.expiryManual)estimate()}
-                }.show()
+            val labels = choices.map { it.name } + getString(R.string.inventory_keep_name)
+            val current = choices.indexOfFirst { it.id == draft.ingredientId }.let { if (it >= 0) it else choices.size }
+            Ui.chooseSheet(this@AddIngredientActivity, getString(R.string.inventory_select_match), labels, setOf(current)) { picked ->
+                val i = picked.firstOrNull() ?: return@chooseSheet
+                draft.ingredientId = choices.getOrNull(i)?.id; persist()
+                if (i >= choices.size) matched.text = getString(R.string.inventory_unresolved)
+                if (i < choices.size) {
+                    matched.text = getString(R.string.inventory_match, choices[i].name)
+                    if (!draft.expiryManual) estimate()
+                }
+            }
         }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}
     }
     private fun estimate(){if(!::expiry.isInitialized||draft.text.isBlank()||draft.pending!=null)return
@@ -193,8 +205,27 @@ class AddIngredientActivity:AppCompatActivity() {
         catch(e:Exception){Toast.makeText(this,R.string.inventory_camera_missing,Toast.LENGTH_LONG).show()}}
     private fun choose(uri:Uri){if(busy)return;setBusy(true);lifecycleScope.launch{try{val photo=InventoryImages.copy(this@AddIngredientActivity,uri);draft.image?.let{File(it).delete()};draft.image=photo.absolutePath;draft.uploaded=null;persist();image.setImageURI(Uri.fromFile(photo));image.visibility=View.VISIBLE}
         catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}finally{if(uri.scheme=="file"&&uri.path?.let{File(it).parentFile==cacheDir}==true)File(uri.path!!).delete();setBusy(false)}}}
-    private fun selectCategory(){lifecycleScope.launch{try{val choices=Ui.data(ApiClient.getAccountService(account).getAllCategories());AlertDialog.Builder(this@AddIngredientActivity).setTitle(R.string.ui_e19581a0b5).setItems((listOf(getString(R.string.inventory_keep_name))+choices.map{"${it.icon.orEmpty()} ${it.name}"}).toTypedArray()){_,i->draft.categoryId=choices.getOrNull(i-1)?.id;persist()}.show()}catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
-    private fun selectOwner(){lifecycleScope.launch{try{val chosen=Ui.data(ApiClient.getAccountService(account).getKitchens()).first{it.id==this@AddIngredientActivity.kitchen};val members=Ui.data(ApiClient.getAccountService(account).getGroupDetail(requireNotNull(chosen.groupId))).members.orEmpty();AlertDialog.Builder(this@AddIngredientActivity).setTitle(R.string.ui_6cec1849f4).setItems((listOf(getString(R.string.ui_e0d982c2fd))+members.map{it.user?.username?:it.userId.toString()}).toTypedArray()){_,i->draft.ownerId=members.getOrNull(i-1)?.userId;persist()}.show()}catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
+    private fun selectCategory(){lifecycleScope.launch{try{
+        val choices=Ui.data(ApiClient.getAccountService(account).getAllCategories())
+        val labels=listOf(getString(R.string.inventory_keep_name))+choices.map{"${it.icon.orEmpty()} ${it.name}"}
+        val current=choices.indexOfFirst{it.id==draft.categoryId}.let{if(it>=0)it+1 else 0}
+        Ui.chooseSheet(this@AddIngredientActivity,getString(R.string.ui_e19581a0b5),labels,setOf(current)){picked->
+            val i=picked.firstOrNull()?:return@chooseSheet
+            draft.categoryId=choices.getOrNull(i-1)?.id;persist()
+            categoryButton?.text=if(i==0)getString(R.string.inventory_category_filter) else choices[i-1].name
+        }
+    }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
+    private fun selectOwner(){lifecycleScope.launch{try{
+        val chosen=Ui.data(ApiClient.getAccountService(account).getKitchens()).first{it.id==this@AddIngredientActivity.kitchen}
+        val members=Ui.data(ApiClient.getAccountService(account).getGroupDetail(requireNotNull(chosen.groupId))).members.orEmpty()
+        val labels=listOf(getString(R.string.ui_e0d982c2fd))+members.map{it.user?.username?:it.userId.toString()}
+        val current=members.indexOfFirst{it.userId==draft.ownerId}.let{if(it>=0)it+1 else 0}
+        Ui.chooseSheet(this@AddIngredientActivity,getString(R.string.ui_6cec1849f4),labels,setOf(current)){picked->
+            val i=picked.firstOrNull()?:return@chooseSheet
+            draft.ownerId=members.getOrNull(i-1)?.userId;persist()
+            ownerButton?.text=if(i==0)getString(R.string.menu_reserved) else getString(R.string.fridge_reserved_for,members[i-1].user?.username?:members[i-1].userId.toString())
+        }
+    }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@AddIngredientActivity,e)}}}
     private fun savePreference(kind:String){
         if(prefBusy||!active())return
         val name=draft.text.trim()

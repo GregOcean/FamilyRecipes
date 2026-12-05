@@ -143,7 +143,7 @@ class StaplesActivity:AppCompatActivity(){
   }else{
    actions.add(getString(R.string.staple_copy) to {runTask{model=Ui.data(api.copyStaple(s.id!!,requireNotNull(kitchen)));detail()}})
   }
-  AlertDialog.Builder(this).setTitle(s.name).setItems(actions.map{it.first}.toTypedArray()){_,i->actions[i].second()}.show()
+  Ui.chooseSheet(this,s.name,actions.map{it.first}){picked->picked.firstOrNull()?.let{actions.getOrNull(it)?.second?.invoke()}}
  }
 
  private fun shareSelected(){
@@ -155,16 +155,15 @@ class StaplesActivity:AppCompatActivity(){
   if(items.isEmpty())return@runTask
   val groups=Ui.data(api.getGroupsList())
   if(groups.isEmpty()){Toast.makeText(this@StaplesActivity,R.string.staple_no_group,Toast.LENGTH_SHORT).show();return@runTask}
-  AlertDialog.Builder(this@StaplesActivity)
-   .setTitle(if(items.size==1)getString(R.string.staple_share) else getString(R.string.batch_share_confirm,items.size))
-   .setItems(groups.map{it.name}.toTypedArray()){_,i->
-    runTask{
-     var ok=0;var fail=0
-     items.forEach{s->runCatching{Ui.data(api.shareStaple(requireNotNull(s.id),ChatShareRequest(requireNotNull(groups[i].id),java.util.UUID.randomUUID().toString())))}.onSuccess{ok++}.onFailure{fail++}}
-     Toast.makeText(this@StaplesActivity,getString(if(fail==0)R.string.batch_done_count else R.string.batch_failed_count,if(fail==0)ok else fail),Toast.LENGTH_SHORT).show()
-     selecting=false;selected.clear();reload(true)
-    }
-   }.show()
+  Ui.chooseSheet(this@StaplesActivity,if(items.size==1)getString(R.string.staple_share) else getString(R.string.batch_share_confirm,items.size),groups.map{it.name}){picked->
+   val i=picked.firstOrNull()?:return@chooseSheet
+   runTask{
+    var ok=0;var fail=0
+    items.forEach{s->runCatching{Ui.data(api.shareStaple(requireNotNull(s.id),ChatShareRequest(requireNotNull(groups[i].id),java.util.UUID.randomUUID().toString())))}.onSuccess{ok++}.onFailure{fail++}}
+    Toast.makeText(this@StaplesActivity,getString(if(fail==0)R.string.batch_done_count else R.string.batch_failed_count,if(fail==0)ok else fail),Toast.LENGTH_SHORT).show()
+    selecting=false;selected.clear();reload(true)
+   }
+  }
  }}
  private fun deleteSelected(){
   if(selected.isEmpty()){Toast.makeText(this,R.string.batch_nothing_selected,Toast.LENGTH_SHORT).show();return}

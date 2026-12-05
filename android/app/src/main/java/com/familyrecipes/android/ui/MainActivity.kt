@@ -688,12 +688,7 @@ class MainActivity : AppCompatActivity() {
         ).chunked(2).forEach { pair ->
             val row = Ui.row(this)
             pair.forEach { (label, icon, kind) ->
-                val tint = when (kind) {
-                    "ingredient" -> Ui.green
-                    "recipe" -> Ui.pale
-                    "order" -> Ui.warm
-                    else -> Ui.purple
-                }
+                val tint = Ui.pale
                 row.addView(
                     Ui.tile(this, getString(label), icon, tint) {
                         dialog.dismiss()
@@ -735,7 +730,8 @@ class MainActivity : AppCompatActivity() {
                 val kitchens = response.body()?.data.orEmpty()
                 val popup=androidx.appcompat.widget.ListPopupWindow(this@MainActivity)
                 popup.anchorView=kitchenLabel
-                popup.width=(resources.displayMetrics.widthPixels-32.dp()).coerceAtLeast(200.dp())
+                popup.width=280.dp()
+                popup.height=minOf(kitchens.size*56.dp()+8.dp(),320.dp())
                 val anchorLocation=IntArray(2)
                 kitchenLabel.getLocationOnScreen(anchorLocation)
                 popup.horizontalOffset=16.dp()-anchorLocation[0]
@@ -751,8 +747,8 @@ class MainActivity : AppCompatActivity() {
                         val kitchen=getItem(position)!!
                         val active=kitchen.id==PreferenceManager.currentKitchenId
                         return Ui.row(this@MainActivity).apply {
-                            setPadding(14.dp(),10.dp(),14.dp(),10.dp())
-                            minimumHeight=72.dp()
+                            setPadding(12.dp(),6.dp(),12.dp(),6.dp())
+                            minimumHeight=56.dp()
                             setBackgroundColor(if(active) Ui.pale else Ui.surface)
                             val icon=ImageView(context).apply {
                                 setImageResource(R.drawable.ic_ui_kitchen)
@@ -763,15 +759,15 @@ class MainActivity : AppCompatActivity() {
                                     cornerRadius=12.dp().toFloat()
                                 }
                             }
-                            addView(icon, LinearLayout.LayoutParams(40.dp(),40.dp()))
+                            addView(icon, LinearLayout.LayoutParams(32.dp(),32.dp()))
                             val words=Ui.box(context,0).apply {
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                setPadding(12.dp(),0,8.dp(),0)
-                                addView(Ui.text(context,UiStrings.kitchenName(kitchen.name),18f,true).apply {setPadding(0,0,0,2.dp());setTextColor(Ui.blue)})
-                                addView(Ui.text(context,kitchen.groupName.orEmpty(),14f).apply {setPadding(0,0,0,0);setTextColor(Ui.muted)})
+                                setPadding(10.dp(),0,6.dp(),0)
+                                addView(Ui.text(context,UiStrings.kitchenName(kitchen.name),15f,true).apply {setPadding(0,0,0,2.dp());setTextColor(Ui.blue);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
+                                addView(Ui.text(context,kitchen.groupName.orEmpty(),12f).apply {setPadding(0,0,0,0);setTextColor(Ui.muted);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
                             }
                             addView(words,LinearLayout.LayoutParams(0,-2,1f))
-                            if(active) addView(Ui.text(context,"✓",22f,true).apply {setTextColor(Ui.blue)})
+                            if(active) addView(Ui.text(context,"✓",18f,true).apply {setTextColor(Ui.blue)})
                         }
                     }
                 })

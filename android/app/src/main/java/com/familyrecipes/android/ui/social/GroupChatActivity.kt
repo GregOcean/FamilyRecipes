@@ -591,8 +591,9 @@ class GroupChatActivity : AppCompatActivity() {
             })
             actions.add(s(R.string.chat_remove_pending) to {lifecycleScope.launch{try{ChatRepository.removePending(account,clientId);requestSync()}
                 catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupChatActivity,e)}}})
-            AlertDialog.Builder(this@GroupChatActivity).setTitle(if(blockedByEarlier)s(R.string.social_retry_queued) else if(message.localError=="network")s(R.string.chat_offline) else message.localError?:s(R.string.chat_pending))
-                .setItems(actions.map{it.first}.toTypedArray()){_,which->actions[which].second()}.show()
+            Ui.chooseSheet(this@GroupChatActivity,if(blockedByEarlier)s(R.string.social_retry_queued) else if(message.localError=="network")s(R.string.chat_offline) else message.localError?:s(R.string.chat_pending),actions.map{it.first}){picked->
+                picked.firstOrNull()?.let{actions.getOrNull(it)?.second?.invoke()}
+            }
         }
     }
     private fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()

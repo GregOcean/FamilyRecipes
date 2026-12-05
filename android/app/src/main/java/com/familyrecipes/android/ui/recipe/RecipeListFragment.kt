@@ -22,7 +22,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
     private lateinit var search: EditText
-    internal var selectionDialog: androidx.appcompat.app.AlertDialog? = null
         private set
     private var sources = ""
     private var sourceButton: com.familyrecipes.android.ui.design.FilterButton? = null
@@ -176,7 +175,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             val button=com.familyrecipes.android.ui.design.FilterButton(ctx).apply {
                 setLabel(getString(title));setValue(value);setOnClickListener { choose(this) }
             }
-            filters.addView(button,LinearLayout.LayoutParams(ctx.dp(92),-1).apply { marginStart=ctx.dp(2);marginEnd=ctx.dp(2) })
+            filters.addView(button,LinearLayout.LayoutParams(0,-1,1f).apply { marginStart=ctx.dp(3);marginEnd=ctx.dp(3) })
             return button
         }
         fun summary(selected:String,choices:List<Pair<String,String>>,empty:String=getString(com.familyrecipes.android.R.string.filter_any)):String {
@@ -190,11 +189,10 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 button.contentDescription=getString(title)+": "+choices.filter{it.first in value.split(",")}.joinToString(", "){it.second.trim()}.ifBlank{empty}
                 load()
             }
-            selectionDialog?.dismiss()
-            selectionDialog=androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(title)
-                .setMultiChoiceItems(choices.map{it.second}.toTypedArray(),choices.map{it.first in selected}.toBooleanArray()){_,index,checked->if(checked)selected.add(choices[index].first) else selected.remove(choices[index].first)}
-                .setNeutralButton(empty){_,_->save("")}.setNegativeButton(android.R.string.cancel,null)
-                .setPositiveButton(android.R.string.ok){_,_->save(choices.filter{it.first in selected}.joinToString(","){it.first})}.show()
+            val checked = choices.mapIndexedNotNull { index, pair -> index.takeIf { pair.first in selected } }.toSet()
+            Ui.chooseSheet(ctx, getString(title), choices.map { it.second }, checked, multi = true, allLabel = empty) { picked ->
+                save(choices.filterIndexed { index, _ -> index in picked }.joinToString(",") { it.first })
+            }
         }
         val sourceChoices=RecipeSources.keys.zip(listOf(getString(com.familyrecipes.android.R.string.source_created),getString(com.familyrecipes.android.R.string.source_known),getString(com.familyrecipes.android.R.string.source_favorites),getString(com.familyrecipes.android.R.string.source_shared)))
         val all=getString(com.familyrecipes.android.R.string.source_all)
@@ -235,11 +233,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         filter(com.familyrecipes.android.R.string.filter_stock,summary(stocks,stockChoices)) { button ->
             if(com.familyrecipes.android.util.AuthUtil.requireLogin(ctx))chooseMany(button,com.familyrecipes.android.R.string.filter_stock,stockChoices,stocks){stocks=it}
         }
-        root.addView(HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled=false
-            clipToPadding=false
-            addView(filters)
-        },LinearLayout.LayoutParams(-1,-2))
+        root.addView(filters,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=ctx.dp(10)})
         status = Ui.text(ctx, UiStrings.s(com.familyrecipes.android.R.string.ui_37dc7bfce2), 13f).apply { setPadding(0,ctx.dp(2),0,ctx.dp(2)) }
         status.visibility=View.GONE
         root.addView(Ui.row(ctx).apply {
@@ -266,6 +260,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         root.addView(selectionBar,LinearLayout.LayoutParams(-1,-2))
         list = Ui.box(ctx, 0)
         scroll=com.familyrecipes.android.ui.design.LoadMoreScrollView(ctx).apply {
+            isVerticalScrollBarEnabled=false
             addView(list)
             onLoadMore={
                 val ready=job?.isActive!=true && rows.isNotEmpty() && rows.size<total && loadedContext==contextKey && loadedParams==params()
@@ -436,6 +431,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                         Ui.text(
                                 c,
                                 when {
+                                    r.name.contains("汤") || r.name.contains("羹") -> "🥣"
+                                    r.name.contains("意面") || r.name.contains("意大利面") -> "🍝"
                                     r.name.contains("番茄") -> "🍅"
                                     r.name.contains("虾") -> "🦐"
                                     r.name.contains("鸡") -> "🍗"
@@ -443,12 +440,18 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                     r.name.contains("西兰花") -> "🥦"
                                     r.name.contains("面") -> "🍜"
                                     r.name.contains("土豆") -> "🥔"
+                                    r.name.contains("腊肉") -> "🥓"
+                                    r.name.contains("紫菜") || r.name.contains("海带") -> "🌿"
+                                    r.name.contains("蛋") -> "🥚"
+                                    r.name.contains("香菇") || r.name.contains("蘑菇") -> "🍄"
+                                    r.name.contains("鱼") -> "🐟"
+                                    r.name.contains("味噌") || r.name.contains("味增") -> "🥣"
                                     else -> "🍲"
                                 },
                                 48f)
                             .apply {
                                 gravity = android.view.Gravity.CENTER
-                                setBackgroundColor(listOf(Ui.pale,Ui.warm,Ui.green,Ui.warm)[(r.id?:0L).rem(4).toInt()])
+                                setBackgroundColor(Ui.pale)
                             }
                     header.addView(
                         art,
@@ -528,7 +531,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             }
                         })
                 line.addView(
-                    card, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(c.dp(4),c.dp(4),c.dp(4),c.dp(8)) })
+                    card, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(c.dp(6),c.dp(4),c.dp(6),c.dp(8)) })
             }
             if (pair.size == 1) line.addView(Space(c), LinearLayout.LayoutParams(0, 1, 1f))
             list.addView(line)
@@ -574,11 +577,11 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             try {
                 val groups = Ui.data(ApiClient.getAccountService(LocalStore.account).getGroupsList())
                 if (groups.isEmpty()) { Toast.makeText(requireContext(), com.familyrecipes.android.R.string.staple_no_group, Toast.LENGTH_SHORT).show(); return@launch }
-                selectionDialog?.dismiss()
-                selectionDialog = androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                    .setTitle(if (chosen.size == 1) getString(com.familyrecipes.android.R.string.recipe_action_share) else getString(com.familyrecipes.android.R.string.batch_share_confirm, chosen.size))
-                    .setItems(groups.map { it.name }.toTypedArray()) { _, index ->
-                        val groupId = groups[index].id ?: return@setItems
+                Ui.chooseSheet(requireContext(),
+                    if (chosen.size == 1) getString(com.familyrecipes.android.R.string.recipe_action_share) else getString(com.familyrecipes.android.R.string.batch_share_confirm, chosen.size),
+                    groups.map { it.name }) { picked ->
+                        val index = picked.firstOrNull() ?: return@chooseSheet
+                        val groupId = groups.getOrNull(index)?.id ?: return@chooseSheet
                         viewLifecycleOwner.lifecycleScope.launch {
                             var ok = 0; var fail = 0
                             chosen.forEach { recipe ->
@@ -592,7 +595,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             Toast.makeText(requireContext(), getString(if (fail == 0) com.familyrecipes.android.R.string.batch_done_count else com.familyrecipes.android.R.string.batch_failed_count, count), Toast.LENGTH_SHORT).show()
                             if (clearSelection) { selecting = false; selectedRecipes.clear(); refreshSelection() }
                         }
-                    }.show()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -638,7 +641,6 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     }
 
     override fun onDestroyView() {
-        selectionDialog?.dismiss();selectionDialog=null
         if(::scroll.isInitialized)scrollPosition=scroll.scrollY
         job?.cancel()
         super.onDestroyView()

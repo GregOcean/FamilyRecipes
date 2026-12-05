@@ -12,7 +12,7 @@
     <string name="receipt_room">常温</string>
     <string name="receipt_cold">冷藏</string>
     <string name="receipt_frozen">冷冻</string>
-    <string name="receipt_unspecified">请选择</string>
+    <string name="receipt_unspecified">未设置</string>
     <string name="receipt_remove">移除这项</string>
     <string name="receipt_save">确认入库</string>
     <string name="receipt_retry">重试入库</string>

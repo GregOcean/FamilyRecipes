@@ -42,4 +42,5 @@
     <string name="review_link_added">已添加：%1$s</string>
     <string name="review_default_username">家肴用户_%1$s</string>
     <string name="review_purged">（已清理）</string>
+    <string name="review_photos_label">照片</string>
 </resources>

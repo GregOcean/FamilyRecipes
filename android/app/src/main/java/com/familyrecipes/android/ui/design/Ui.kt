@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 import com.familyrecipes.android.data.model.ApiResponse
 import com.familyrecipes.android.data.remote.ApiErrors
@@ -170,12 +171,13 @@ object Ui {
             }
             setPadding(c.dp(14), c.dp(13), c.dp(14), c.dp(13))
             background = rounded(surface, c.dp(18), outline)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(10) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(12) }
         }
 
     fun select(c: Context, items: List<String>, selected: Int = 0, change: (Int) -> Unit) =
-        Spinner(c).apply {
+        PaperSpinner(c).apply {
             minimumHeight = c.dp(52)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(12) }
             background = androidx.core.content.ContextCompat.getDrawable(
                 c, com.familyrecipes.android.R.drawable.bg_paper_select)
             setPadding(c.dp(14), 0, c.dp(40), 0)
@@ -217,7 +219,7 @@ object Ui {
     fun scroll(c: Context, box: View) =
         ScrollView(c).apply {
             isFillViewport = true
-            addView(box)
+            addView(box, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
 
     fun tile(c: Context, label: String, icon: Int, tint: Int = pale, action: () -> Unit): LinearLayout =
@@ -259,6 +261,121 @@ object Ui {
             isFocusable=true;setOnClickListener{action()}
         }
 
+    /**
+     * Compact single/multi choice sheet. Replaces the platform dialogs whose
+     * title and row text are much larger than the rest of the paper UI.
+     */
+    fun chooseSheet(
+        c: Context,
+        title: String,
+        items: List<String>,
+        checked: Set<Int> = emptySet(),
+        multi: Boolean = false,
+        allLabel: String? = null,
+        onCancel: (() -> Unit)? = null,
+        showAll: Boolean = true,
+        validate: ((Set<Int>) -> Boolean)? = null,
+        onApply: (Set<Int>) -> Unit
+    ) {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(c).apply {
+            setOnCancelListener { onCancel?.invoke() }
+        }
+        val root = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(c.dp(18), c.dp(10), c.dp(18), c.dp(18))
+            background = c.paperCard(surface, 24, outline)
+        }
+        root.addView(View(c).apply {
+            background = GradientDrawable().apply {
+                setColor(outlineSoft)
+                cornerRadius = c.dp(2).toFloat()
+            }
+        }, LinearLayout.LayoutParams(c.dp(38), c.dp(4)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            bottomMargin = c.dp(14)
+        })
+        root.addView(text(c, title, 19f, true).apply { setPadding(0, 0, 0, c.dp(8)) })
+
+        val selected = checked.toMutableSet()
+        val list = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        items.forEachIndexed { index, label ->
+            val row = row(c).apply {
+                minimumHeight = c.dp(48)
+                setPadding(c.dp(10), c.dp(4), c.dp(8), c.dp(4))
+                isClickable = true
+                isFocusable = true
+                background = c.paperCard(if (index in selected) pale else surface, 14, if (index in selected) blue else outlineSoft)
+            }
+            row.addView(text(c, label, 15f, index in selected).apply {
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            val mark = if (multi)
+                CheckBox(c).apply {
+                    isClickable = false
+                    isFocusable = false
+                    buttonTintList = android.content.res.ColorStateList.valueOf(blue)
+                    isChecked = index in selected
+                    minWidth = 0
+                    minimumWidth = 0
+                    scaleX = 0.88f
+                    scaleY = 0.88f
+                }
+            else
+                TextView(c).apply {
+                    text = if (index in selected) "✓" else ""
+                    textSize = 18f
+                    typeface = c.roundedTypeface(true)
+                    setTextColor(primaryDark)
+                    gravity = android.view.Gravity.CENTER
+                }
+            row.addView(mark, LinearLayout.LayoutParams(c.dp(32), c.dp(32)))
+            row.setOnClickListener {
+                if (multi) {
+                    if (index in selected) selected.remove(index) else selected.add(index)
+                    (mark as CheckBox).isChecked = index in selected
+                    row.background = c.paperCard(if (index in selected) pale else surface, 14, if (index in selected) blue else outlineSoft)
+                } else {
+                    onApply(setOf(index))
+                    dialog.dismiss()
+                }
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = c.dp(4) })
+        }
+        val rowHeight = c.dp(52)
+        val maxHeight = c.dp(322)
+        val scroll = ScrollView(c).apply { isFillViewport = false; addView(list) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, minOf(items.size * rowHeight + c.dp(4), maxHeight)))
+
+        if (multi) {
+            val footer = row(c).apply { setPadding(0, c.dp(12), 0, 0) }
+            fun footerButton(label: String, primary: Boolean, action: () -> Unit) =
+                button(c, label, primary, action).apply {
+                    textSize = 14f
+                    minHeight = c.dp(44)
+                    minimumHeight = c.dp(44)
+                    insetTop = 0
+                    insetBottom = 0
+                }
+            val startGap = if (showAll) c.dp(5) else 0
+            if (showAll) footer.addView(footerButton(allLabel ?: c.getString(com.familyrecipes.android.R.string.ui_a8b0c20416), false) {
+                onApply(emptySet()); dialog.dismiss()
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = c.dp(5) })
+            footer.addView(footerButton(c.getString(android.R.string.cancel), false) { dialog.dismiss(); onCancel?.invoke() },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = startGap; marginEnd = c.dp(5) })
+            footer.addView(footerButton(c.getString(android.R.string.ok), true) {
+                val chosen = selected.toSet()
+                if (validate != null && !validate(chosen)) return@footerButton
+                onApply(chosen); dialog.dismiss()
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = c.dp(5) })
+            root.addView(footer, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        dialog.setContentView(root)
+        dialog.show()
+    }
+
     fun errorMessage(c: Context, error: Throwable): String = when {
         error is retrofit2.HttpException && error.code()==401 -> c.getString(com.familyrecipes.android.R.string.review_login_required)
         error is retrofit2.HttpException && error.code()==403 -> c.getString(com.familyrecipes.android.R.string.review_access_denied)
@@ -281,5 +398,58 @@ object Ui {
     fun ok(r: Response<out ApiResponse<*>>) {
         if(!r.isSuccessful) throw retrofit2.HttpException(r)
         check(r.body()?.code == 200) { ApiErrors.message(r, UiStrings.s(com.familyrecipes.android.R.string.ui_915593a1d4)) }
+    }
+}
+
+
+/** Spinner with the app-styled compact dropdown instead of the oversized platform popup. */
+class PaperSpinner(context: Context) : Spinner(context) {
+    private fun px(n: Int) = (resources.displayMetrics.density * n).toInt()
+    override fun performClick(): Boolean {
+        val items = adapter ?: return false
+        if (items.count == 0) return false
+        val popup = androidx.appcompat.widget.ListPopupWindow(context)
+        popup.anchorView = this
+        popup.width = width.coerceAtLeast(px(160))
+        popup.height = minOf(items.count * px(46) + px(8), px(300))
+        popup.isModal = true
+        popup.verticalOffset = px(4)
+        popup.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            setColor(Ui.surface)
+            cornerRadius = px(16).toFloat()
+            setStroke(px(1), Ui.outline)
+        })
+        popup.listView?.apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setPadding(px(4),px(4),px(4),px(4))
+        }
+        popup.setAdapter(object : BaseAdapter() {
+            override fun getCount() = items.count
+            override fun getItem(position: Int) = items.getItem(position)
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                return TextView(context).apply {
+                    text = items.getItem(position).toString()
+                    textSize = 15f
+                    typeface = Typeface.create("sans-serif-rounded", if (position == selectedItemPosition) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (position == selectedItemPosition) Ui.primaryDark else Ui.ink)
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(px(14), 0, px(14), 0)
+                    minHeight = px(46)
+                    background = if (position == selectedItemPosition)
+                        GradientDrawable().apply {
+                            setColor(Ui.pale)
+                            cornerRadius = px(10).toFloat()
+                        }
+                    else null
+                }
+            }
+        })
+        popup.setOnItemClickListener { _, _, position, _ ->
+            setSelection(position)
+            popup.dismiss()
+        }
+        popup.show()
+        return true
     }
 }

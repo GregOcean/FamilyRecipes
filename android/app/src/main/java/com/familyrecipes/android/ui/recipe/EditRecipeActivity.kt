@@ -51,9 +51,13 @@ class EditRecipeActivity : AppCompatActivity() {
         val box=com.familyrecipes.android.ui.design.Ui.box(this,0)
         box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_c45c4747bb),20f,true))
         ingredientField=com.familyrecipes.android.ui.design.Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_93b21972a4),multi=true);box.addView(ingredientField)
-        timeField=com.familyrecipes.android.ui.design.Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_1c0e1e271a));timeField.inputType=android.text.InputType.TYPE_CLASS_NUMBER;box.addView(timeField)
-        tasteField=Ui.field(this,getString(R.string.review_taste_hint));box.addView(tasteField)
-        cuisineField=Ui.field(this,getString(R.string.review_cuisine_hint));box.addView(cuisineField)
+        fun fieldLabel(value:String)=com.familyrecipes.android.ui.design.Ui.text(this,value,12f).apply{setTextColor(com.familyrecipes.android.ui.design.Ui.muted)}
+        box.addView(fieldLabel(UiStrings.s(com.familyrecipes.android.R.string.ui_1c0e1e271a)))
+        timeField=com.familyrecipes.android.ui.design.Ui.field(this,"");timeField.inputType=android.text.InputType.TYPE_CLASS_NUMBER;box.addView(timeField)
+        box.addView(fieldLabel(getString(R.string.review_taste_hint)))
+        tasteField=Ui.field(this,"");box.addView(tasteField)
+        box.addView(fieldLabel(getString(R.string.review_cuisine_hint)))
+        cuisineField=Ui.field(this,"");box.addView(cuisineField)
         box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fea10d57e2),20f,true));stepBox=com.familyrecipes.android.ui.design.Ui.box(this,0);box.addView(stepBox)
         box.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_dd24a90cd5)){stepDrafts.add(StepDraft());drawSteps();saveDraft()})
         parent.addView(box,parent.indexOfChild(binding.etRecipeContent.parent.parent as View)+1)
@@ -251,13 +255,11 @@ class EditRecipeActivity : AppCompatActivity() {
         val labels=arrayOf(UiStrings.s(com.familyrecipes.android.R.string.ui_412310615b),UiStrings.s(com.familyrecipes.android.R.string.ui_0d5635dea1),UiStrings.s(com.familyrecipes.android.R.string.ui_a334f6e2d9),UiStrings.s(com.familyrecipes.android.R.string.ui_b107c6ae6b),getString(R.string.review_other_photo))
         val box=android.widget.LinearLayout(this).apply { orientation=android.widget.LinearLayout.VERTICAL }
         val caption=EditText(this).apply { hint=UiStrings.s(com.familyrecipes.android.R.string.ui_cea52e2a12);setText(current.caption) }
-        val spinner=android.widget.Spinner(this).apply {
-            adapter=android.widget.ArrayAdapter(this@EditRecipeActivity,android.R.layout.simple_spinner_dropdown_item,labels)
-            setSelection(categories.indexOf(current.category).coerceAtLeast(0))
-        }
+        var category=current.category.takeIf{it in categories} ?: categories.first()
+        val spinner=Ui.select(this,labels.toList(),categories.indexOf(category).coerceAtLeast(0)){category=categories[it]}
         box.addView(spinner);box.addView(caption)
         AlertDialog.Builder(this).setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_04eefad0c1)).setView(box).setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c)) { _,_ ->
-            photoMeta[key]=current.copy(category=categories[spinner.selectedItemPosition],caption=caption.text.toString())
+            photoMeta[key]=current.copy(category=category,caption=caption.text.toString())
             saveDraft()
         }.setNegativeButton(UiStrings.s(com.familyrecipes.android.R.string.ui_625fb26b4b),null).show()
     }
@@ -470,29 +472,28 @@ class EditRecipeActivity : AppCompatActivity() {
      * 显示权限选择对话框
      */
     private fun showPermissionDialog() {
-        val options = arrayOf(
+        val options = listOf(
             UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43),
             UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab),
             UiStrings.s(com.familyrecipes.android.R.string.ui_012b318667)
         )
 
-        AlertDialog.Builder(this)
-            .setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_f964950720))
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> choosePublicVisibility()
-                    1 -> {
-                        selectedVisibility = "private"
-                        selectedGroupIds.clear()
-                        updatePermissionDisplay()
-                    }
-                    2 -> {
-                        // 分享给群组
-                        showGroupSelectionDialog()
-                    }
+        val checked = when (selectedVisibility) {
+            "private" -> setOf(1)
+            "group" -> setOf(2)
+            else -> setOf(0)
+        }
+        Ui.chooseSheet(this, UiStrings.s(com.familyrecipes.android.R.string.ui_f964950720), options, checked = checked) { picked ->
+            when (picked.firstOrNull()) {
+                0 -> choosePublicVisibility()
+                1 -> {
+                    selectedVisibility = "private"
+                    selectedGroupIds.clear()
+                    updatePermissionDisplay()
                 }
+                2 -> showGroupSelectionDialog()
             }
-            .show()
+        }
     }
 
     private fun choosePublicVisibility() {
@@ -574,29 +575,31 @@ class EditRecipeActivity : AppCompatActivity() {
      * 显示群组多选对话框
      */
     private fun showGroupCheckboxDialog(groups: List<GroupChat>) {
-        val groupNames = groups.map { it.name }.toTypedArray()
-        val pending=selectedGroupIds.toMutableSet()
-        if(selectedVisibility!="group" && pending.isEmpty())PreferenceManager.currentGroupId?.let{pending.add(it)}
-        val checkedItems = groups.map { it.id in pending }.toBooleanArray()
+        val selectable = groups.filter { it.id != null }
+        if (selectable.isEmpty()) return
+        val pending = selectedGroupIds.toMutableSet()
+        if (selectedVisibility != "group" && pending.isEmpty()) PreferenceManager.currentGroupId?.let { pending.add(it) }
+        val checked = selectable.indices.filter { selectable[it].id in pending }.toSet()
 
-        AlertDialog.Builder(this)
-            .setTitle(UiStrings.s(com.familyrecipes.android.R.string.ui_8194d1e012))
-            .setMultiChoiceItems(groupNames, checkedItems) { _, which, isChecked ->
-                val groupId = groups[which].id ?: return@setMultiChoiceItems
-                if (isChecked) {
-                    pending.add(groupId)
-                } else {
-                    pending.remove(groupId)
-                }
+        Ui.chooseSheet(
+            this,
+            UiStrings.s(com.familyrecipes.android.R.string.ui_8194d1e012),
+            selectable.map { it.name },
+            checked = checked,
+            multi = true,
+            showAll = false,
+            validate = { chosen ->
+                if (chosen.isEmpty()) {
+                    android.widget.Toast.makeText(this, R.string.review_groups_required, android.widget.Toast.LENGTH_LONG).show()
+                    false
+                } else true
             }
-            .setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_38cf16f220)) { _, _ ->
-                if(pending.isEmpty()){android.widget.Toast.makeText(this,R.string.review_groups_required,android.widget.Toast.LENGTH_LONG).show();return@setPositiveButton}
-                selectedVisibility="group"
-                selectedGroupIds.clear();selectedGroupIds.addAll(pending)
-                updatePermissionDisplay()
-            }
-            .setNegativeButton(UiStrings.s(com.familyrecipes.android.R.string.ui_625fb26b4b), null)
-            .show()
+        ) { chosen ->
+            selectedVisibility = "group"
+            selectedGroupIds.clear()
+            selectedGroupIds.addAll(chosen.mapNotNull { selectable[it].id })
+            updatePermissionDisplay()
+        }
     }
 
     private fun setupPublishButton() {
