@@ -1,5 +1,19 @@
--- 菜谱“喜欢”与收藏分离；仅对已有数据库执行一次。
-ALTER TABLE recipe ADD COLUMN like_count INT NOT NULL DEFAULT 0 COMMENT '喜欢次数' AFTER favorite_count;
+-- 菜谱“喜欢”与收藏分离；可重复执行。
+SET @fr_like_count_exists := (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'recipe'
+    AND column_name = 'like_count'
+);
+SET @fr_like_count_ddl := IF(
+  @fr_like_count_exists = 0,
+  'ALTER TABLE recipe ADD COLUMN like_count INT NOT NULL DEFAULT 0 COMMENT ''喜欢次数'' AFTER favorite_count',
+  'SELECT 1'
+);
+PREPARE fr_like_count_stmt FROM @fr_like_count_ddl;
+EXECUTE fr_like_count_stmt;
+DEALLOCATE PREPARE fr_like_count_stmt;
+
 CREATE TABLE IF NOT EXISTS user_recipe_like (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  user_id BIGINT NOT NULL,
