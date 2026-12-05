@@ -103,24 +103,6 @@ class MealEditorActivity : AppCompatActivity() {
                     val next=MealDefaults.next(java.time.LocalDateTime.now())
                     model=model.copy(title="${next.date} - ${UiStrings.domain(next.meal)}",mealDate=next.date.toString(),meal=next.meal)
                 }
-                var turnedToPrep = false
-                if (stored == null && id != null && model.ownerId != PreferenceManager.userId && model.kind == "order") {
-                    val kitchen = PreferenceManager.currentKitchenId ?: model.kitchenId
-                    if (kitchen != null) {
-                        val copy = model.copy(
-                            id = null,
-                            ownerId = null,
-                            revision = null,
-                            kind = "prep",
-                            sourceId = model.id,
-                            kitchenId = kitchen)
-                        model = Ui.data(ApiClient.getService().saveMeal(copy))
-                        key = "meal:${model.id}"
-                        saved = true
-                        hasDraft = false
-                        turnedToPrep = true
-                    }
-                }
                 intent.getStringExtra("recipe_name")?.let {
                     if (model.dishes.isEmpty())
                         model =
@@ -135,8 +117,6 @@ class MealEditorActivity : AppCompatActivity() {
                     if (stored == null) intent.getStringExtra("prefill_text").orEmpty()
                     else LocalStore.instance.records().get(account, "draft", "text:$key").orEmpty()
                 draw()
-                if (turnedToPrep)
-                    Toast.makeText(this@MealEditorActivity, getString(R.string.meal_turned_to_prep), Toast.LENGTH_SHORT).show()
                 if (stored == null && rawDraft.isNotBlank()) {
                     textAdd.setText(rawDraft)
                     addFromText()
@@ -290,7 +270,7 @@ class MealEditorActivity : AppCompatActivity() {
             shareRow.addView(Ui.pillButton(this, getString(R.string.meal_save_share)) { save(true) })
             root.addView(shareRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         } else {
-            root.addView(Ui.button(this, getString(R.string.meal_save_short), true) { saveCopyAsPrep() },
+            root.addView(Ui.button(this, getString(R.string.meal_save_as_prep), true) { saveCopyAsPrep() },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
         ready = true

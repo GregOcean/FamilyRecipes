@@ -292,13 +292,39 @@ public class RecipeWorkflowService {
           h.setId(r.getLong("id"));
           h.setRecipeId(id);
           h.setUserId(user);
-          h.setCookedAt(r.getTimestamp("cooked_at").toLocalDateTime());
+          h.setCookedAt(java.time.LocalDateTime.parse(r.getString("cooked_at_text")));
           h.setNotes(r.getString("notes"));
           h.setImages(r.getString("images"));
           return h;
         },
         id,
         user);
+  }
+
+  public List<CookingHistory> allRecords(Long user, Long recipeId) {
+    String sql =
+        "SELECT h.*, DATE_FORMAT(h.cooked_at, '%Y-%m-%dT%H:%i:%s') AS cooked_at_text,"
+            + " r.name AS recipe_name, r.cover_image AS recipe_cover"
+            + " FROM cooking_history h LEFT JOIN recipe r ON r.id=h.recipe_id"
+            + " WHERE h.user_id=?"
+            + (recipeId == null ? "" : " AND h.recipe_id=?")
+            + " ORDER BY h.cooked_at DESC,h.id DESC";
+    Object[] args = recipeId == null ? new Object[] {user} : new Object[] {user, recipeId};
+    return db.query(
+        sql,
+        (r, n) -> {
+          var h = new CookingHistory();
+          h.setId(r.getLong("id"));
+          h.setRecipeId(r.getLong("recipe_id"));
+          h.setUserId(user);
+          h.setCookedAt(java.time.LocalDateTime.parse(r.getString("cooked_at_text")));
+          h.setNotes(r.getString("notes"));
+          h.setImages(r.getString("images"));
+          h.setRecipeName(r.getString("recipe_name"));
+          h.setRecipeCover(r.getString("recipe_cover"));
+          return h;
+        },
+        args);
   }
 
   @Transactional

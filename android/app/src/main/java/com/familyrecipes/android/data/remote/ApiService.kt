@@ -53,6 +53,7 @@ interface ApiService {
     @POST("/api/recipes/{id}/adapt") suspend fun adaptRecipe(@Path("id") id:Long,@Body body:Map<String,Long>):Response<ApiResponse<Recipe>>
     @PUT("/api/recipes/{id}/known") suspend fun setKnown(@Path("id") id:Long,@Body body:Map<String,Boolean>):Response<ApiResponse<Unit>>
     @GET("/api/recipes/{id}/records") suspend fun cookingRecords(@Path("id") id:Long):Response<ApiResponse<List<CookingRecord>>>
+    @GET("/api/cooking-records") suspend fun allCookingRecords(@Query("recipe_id") recipeId:Long?=null):Response<ApiResponse<List<CookingRecord>>>
     @POST("/api/recipes/{id}/records") suspend fun saveCookingRecord(@Path("id") id:Long,@Body record:CookingRecord):Response<ApiResponse<Unit>>
     @POST("/api/fridge/items/{id}/status") suspend fun changeStockStatus(@Path("id") id:Long,@Body body:Map<String,String>):Response<ApiResponse<Unit>>
     @GET("/api/staples") suspend fun staples(@Query("kitchenId") kitchen:Long):Response<ApiResponse<List<KitchenStaple>>>

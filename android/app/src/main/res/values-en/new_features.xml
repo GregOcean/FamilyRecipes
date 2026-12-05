@@ -191,6 +191,7 @@ Open to see the brand, notes and photos
     <string name="meal_add_short">Add</string>
     <string name="meal_save_short">Save</string>
     <string name="meal_save_share">Save and share</string>
+    <string name="meal_save_as_prep">Save to my prep</string>
     <string name="meal_saved_copy">Saved to my prep</string>
 
     <string name="preference_share">Share</string>

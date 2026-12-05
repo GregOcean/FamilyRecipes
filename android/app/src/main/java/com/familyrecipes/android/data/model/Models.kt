@@ -408,7 +408,14 @@ data class SharedRecipePreference(
     @SerializedName("recipe_name") val recipeName:String="",
     @SerializedName("created_at") val createdAt:String?=null
 )
-data class CookingRecord(val id:Long?=null,@SerializedName("cooked_at") val cookedAt:String,val notes:String,val images:String="[]")
+data class CookingRecord(
+    val id:Long?=null,
+    @SerializedName("cooked_at") val cookedAt:String,
+    val notes:String,
+    val images:String="[]",
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    @SerializedName("recipe_name") val recipeName:String?=null,
+    @SerializedName("recipe_cover") val recipeCover:String?=null)
 
 
 data class ChatTranslationRequest(@SerializedName("group_id") val groupId: Long, val ids: List<Long>)

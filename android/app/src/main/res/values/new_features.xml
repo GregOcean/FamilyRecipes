@@ -191,6 +191,7 @@
     <string name="meal_add_short">添加</string>
     <string name="meal_save_short">保存</string>
     <string name="meal_save_share">保存并转发</string>
+    <string name="meal_save_as_prep">保存到我的备菜</string>
     <string name="meal_saved_copy">已保存到我的备菜</string>
 
     <string name="preference_share">分享</string>

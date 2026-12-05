@@ -15,6 +15,8 @@ public class CookingHistory {
     private Integer rating;
     private String notes;
     private String images;  // JSON数组字符串
+    private String recipeName;
+    private String recipeCover;
     
     // 关联数据
     private Recipe recipe;

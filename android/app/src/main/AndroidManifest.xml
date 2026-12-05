@@ -80,6 +80,19 @@
             android:name=".ui.recipe.RecipeDetailActivity"
             android:exported="false"
             android:theme="@style/Theme.FamilyRecipes" />
+
+        <!-- 沉浸式做菜模式 -->
+        <activity
+            android:name=".ui.recipe.CookingModeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FamilyRecipes"
+            android:windowSoftInputMode="stateHidden" />
+
+        <!-- 我的做菜记录 -->
+        <activity
+            android:name=".ui.recipe.CookingRecordsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FamilyRecipes" />
         
         <!-- 添加/编辑菜谱Activity -->
         <activity

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cooking_mode_start">开始做菜</string>
+    <string name="cooking_mode_back">返回菜谱</string>
+    <string name="cooking_mode_step">第 %1$d 步 / 共 %2$d 步</string>
+    <string name="cooking_mode_step_short">步骤 %1$d</string>
+    <string name="cooking_mode_done">已完成</string>
+    <string name="cooking_mode_now">进行中</string>
+    <string name="cooking_mode_todo">待做</string>
+    <string name="cooking_mode_up_next">下一步 · 第 %1$d 步</string>
+    <string name="cooking_mode_last_step">最后一步</string>
+    <string name="cooking_mode_last_hint">完成后记得记录这次做菜</string>
+    <string name="cooking_mode_prev_hint">上一步</string>
+    <string name="cooking_mode_next_hint">下一步</string>
+    <string name="cooking_mode_ingredients">食材</string>
+    <string name="cooking_mode_ingredients_title">所需食材</string>
+    <string name="cooking_mode_empty_steps">这个菜谱还没有做法步骤</string>
+    <string name="cooking_mode_no_ingredients">没有记录食材</string>
+    <string name="cooking_records_title">我的做菜记录</string>
+    <string name="cooking_records_subtitle">日历、照片和每次做菜的心得</string>
+    <string name="cooking_records_entry">做过记录</string>
+    <string name="cooking_records_entry_sub">按日历查看所有做菜记录</string>
+    <string name="cooking_records_all_recipes">全部菜谱</string>
+    <string name="cooking_records_empty">还没有做菜记录</string>
+    <string name="cooking_records_empty_filter">这个筛选下还没有记录</string>
+    <string name="cooking_records_count">%1$d 条记录</string>
+    <string name="cooking_records_month">%1$d年%2$d月</string>
+    <string name="cooking_records_today">今天</string>
+    <string name="cooking_records_clear_date">清除日期</string>
+    <string name="cooking_records_date">%1$d月%2$d日</string>
+    <string name="cooking_records_photos">%1$d 张照片</string>
+    <string name="cooking_records_no_notes">没有写心得</string>
+    <string name="cooking_records_recipe_missing">菜谱已不可用</string>
+    <string name="cooking_records_login">登录后查看做菜记录</string>
+</resources>

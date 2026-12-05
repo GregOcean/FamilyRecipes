@@ -28,7 +28,6 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var loadJob:Job?=null
     private var loadedContext=""
     private var loadedAccount=""
-    private var recordsJob:Job?=null
     private var commentsJob:Job?=null
     private var familyPreferencesJob:Job?=null
     private var pendingAction:(()->Unit)?=null
@@ -87,7 +86,7 @@ class RecipeDetailActivity : AppCompatActivity() {
                 authenticated(run)
             })
         }
-        action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_recipe_simple) {
+        action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_recipe_open_book) {
             startActivity(android.content.Intent(this,EditRecipeActivity::class.java).putExtra("adapt_source_id",recipeId))
         }
         val known=recipe.cooks.orEmpty().any { it.id==PreferenceManager.userId }
@@ -246,6 +245,20 @@ class RecipeDetailActivity : AppCompatActivity() {
         
         binding.gallery.removeAllViews()
         val ui=com.familyrecipes.android.ui.design.Ui
+        if(!recipe.steps.isNullOrEmpty()) {
+            binding.gallery.addView(Ui.button(this,getString(R.string.cooking_mode_start),true) {
+                startActivity(android.content.Intent(this,CookingModeActivity::class.java).putExtra("recipe_id",recipe.id ?: recipeId))
+            }, android.widget.LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=10.dp()})
+        }
+        binding.gallery.addView(Ui.entry(
+            this,
+            getString(R.string.cooking_records_entry),
+            getString(R.string.cooking_records_entry_sub),
+            R.drawable.ic_clock_filled
+        ) {
+            startActivity(android.content.Intent(this,CookingRecordsActivity::class.java)
+                .putExtra("recipe_id",recipe.id ?: recipeId).putExtra("recipe_name",recipe.name))
+        })
         recipe.sourceRecipeName?.let{binding.gallery.addView(ui.text(this,UiStrings.f(com.familyrecipes.android.R.string.adapted_value, it),15f))}
         if(!recipe.ingredients.isNullOrEmpty()) binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_ingredients),21f,true))
         recipe.ingredients.orEmpty().forEach{
@@ -265,9 +278,7 @@ class RecipeDetailActivity : AppCompatActivity() {
         galleryUrls.forEach{url->addPhoto(url,recipe.images.orEmpty().firstOrNull{it.url==url}?.caption)}
         if(recipe.description.isNullOrBlank() && recipe.steps.isNullOrEmpty() && recipe.ingredients.isNullOrEmpty())binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_empty),16f))
         binding.btnMore.setOnClickListener { showMoreActions(recipe) }
-        val history=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL};binding.gallery.addView(history)
-        recordsJob?.cancel()
-        recordsJob=lifecycleScope.launch{try{val records=ui.data(ApiClient.getService().cookingRecords(recipeId));if(records.isNotEmpty())history.addView(ui.text(this@RecipeDetailActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_a40e588383),21f,true));records.forEach{r->history.addView(ui.text(this@RecipeDetailActivity,"${r.cookedAt.take(10)}\n${r.notes}"));com.google.gson.Gson().fromJson(r.images,Array<String>::class.java).orEmpty().forEach{url->val image=android.widget.ImageView(this@RecipeDetailActivity).apply{adjustViewBounds=true};history.addView(image);Glide.with(this@RecipeDetailActivity).load(com.familyrecipes.android.util.MediaImages.model(url)).into(image)}}}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){history.addView(ui.text(this@RecipeDetailActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_f24e502e92)))}}
+        // 做菜记录统一收进独立日历页，不再把详情堆在菜谱正文下面。
         // 设置统计信息
         binding.tvViewCount.text = getString(R.string.recipe_views_compact, recipe.viewCount ?: 0)
         binding.tvFavoriteCount.text = getString(R.string.recipe_favorites_compact, recipe.favoriteCount ?: 0)
