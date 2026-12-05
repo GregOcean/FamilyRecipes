@@ -68,6 +68,7 @@ public class CatalogCleanupService {
     }
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("publicRecipesWithoutImage", missing.size());
+    out.put("publicRecipesWithoutImageIds", missing.stream().map(row -> row.get("id")).toList());
     out.put("publicRecipesWithoutImageSample", missing.stream().limit(20).toList());
     out.put("bilingualIngredients", bilingual);
     out.put("englishOnlyIngredients", english);
@@ -134,6 +135,7 @@ public class CatalogCleanupService {
 
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("deletedPublicRecipes", deleted);
+    out.put("deletedPublicRecipeIds", missingIds);
     out.put("renamedIngredients", renamed);
     out.put("mergedIngredients", merged);
     out.put("unresolvedEnglishIngredients", unresolved);
