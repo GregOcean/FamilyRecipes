@@ -14,7 +14,7 @@
     <string name="cooking_mode_next_hint">下一步</string>
     <string name="cooking_mode_ingredients">菜谱总览</string>
     <string name="cooking_mode_overview">菜谱总览</string>
-    <string name="cooking_mode_overview_short">总览</string>
+    <string name="cooking_mode_overview_short">菜谱总览</string>
     <string name="cooking_mode_overview_sub">食材、份量与做法速览</string>
     <string name="cooking_mode_steps_title">做法</string>
     <string name="cooking_mode_end">结束做菜</string>
@@ -89,7 +89,7 @@
     <string name="cooking_info_sub">这些按钮和手势分别做什么</string>
     <string name="cooking_info_swipe">左右滑动：切换当前菜谱的步骤。</string>
     <string name="cooking_info_timer">顶部“倒计时”：给当前步骤设置计时，到点会通知并响铃。</string>
-    <string name="cooking_info_overview">顶部倒计时左侧的“总览”：查看食材、份量和全部步骤。</string>
+    <string name="cooking_info_overview">顶部倒计时左侧的“菜谱总览”：查看食材、份量和全部步骤。</string>
     <string name="cooking_info_finish">底部进度条最右侧的“结束做菜”：结束当前菜；同时做多道菜时可以选择结束哪一道。</string>
     <string name="cooking_info_switch">顶部菜名：同时做多道菜时，点击切换菜谱。</string>
     <string name="cooking_info_manage">管理同时进行的菜</string>

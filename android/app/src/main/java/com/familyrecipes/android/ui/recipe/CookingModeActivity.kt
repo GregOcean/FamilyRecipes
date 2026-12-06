@@ -1023,17 +1023,29 @@ class CookingModeActivity : AppCompatActivity() {
             showIngredients()
         }.apply {
             contentDescription = getString(R.string.cooking_mode_overview)
+            textSize = 13f
+            minHeight = dp(40)
+            minimumHeight = dp(40)
+            minWidth = dp(80)
+            minimumWidth = dp(80)
+            setPadding(dp(10), 0, dp(10), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Ui.pale)
+                setStroke(dp(1), Ui.blue)
+            }
         }
-        bar.addView(overview, LinearLayout.LayoutParams(-2, dp(34)).apply { marginEnd = dp(4) })
+        bar.addView(overview, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(4) })
         timerButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
             minimumHeight = dp(40)
-            setPadding(dp(9), 0, dp(10), 0)
+            minimumWidth = dp(80)
+            setPadding(dp(8), 0, dp(8), 0)
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(20).toFloat()
                 setColor(Ui.pale)
                 setStroke(dp(1), Ui.blue)
             }
@@ -1044,7 +1056,7 @@ class CookingModeActivity : AppCompatActivity() {
             imageTintList = android.content.res.ColorStateList.valueOf(Ui.primaryDark)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        timerButton.addView(timerIcon, LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(5) })
+        timerButton.addView(timerIcon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(4) })
         timerLabel = Ui.text(this, getString(R.string.cooking_mode_timer_label), 13f, true).apply {
             setTextColor(Ui.primaryDark)
             setPadding(0, 0, 0, 0)
