@@ -50,7 +50,7 @@ class SocialLifecycleIntegrationTest {
         org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(request));
         try {
             var kitchen=kitchens.list(other).get(0);
-            assertEquals("My kitchen",kitchen.getName());
+            assertEquals("Personal kitchen",kitchen.getName());
             assertEquals("My kitchen group",groupMapper.getGroupById(kitchen.getGroupId()).getName());
             kitchens.rename(kitchen.getId(),"My own name",other);
             assertEquals("My own name",kitchens.list(other).get(0).getName());

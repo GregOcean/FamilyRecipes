@@ -529,7 +529,7 @@ class FoundationIntegrationTest {
         User user=users.register(email,"test-password-123","new user",codeFor(email));
         var initial = kitchens.list(user.getId());
         assertEquals(1, initial.size());
-        assertEquals("我的厨房", initial.get(0).getName());
+        assertEquals("个人厨房", initial.get(0).getName());
         assertEquals(1, groups.getGroupDetail(initial.get(0).getGroupId(), user.getId()).getMemberCount());
         String stored=db.queryForObject("SELECT password FROM user WHERE id=?",String.class,user.getId());
         assertTrue(stored.startsWith("$2a$"));assertNotEquals("test-password-123",stored);

@@ -275,7 +275,7 @@
   <string name="ui_c86435dc69" formatted="false">语言、字体与通知</string>
   <string name="ui_fe142a5429" formatted="false">请输入邮箱和密码</string>
   <string name="ui_f3a4f9ea11" formatted="false">最近看过的菜谱</string>
-  <string name="ui_eddeaaf2ee" formatted="false">我有权限的厨房</string>
+  <string name="ui_eddeaaf2ee" formatted="false">我的厨房</string>
   <string name="ui_152bbcb262" formatted="false">验证码发送失败</string>
   <string name="ui_227cc473cf" formatted="false">垃圾箱加载失败</string>
   <string name="ui_8e8b4dd2f9" formatted="false">设置加载失败</string>

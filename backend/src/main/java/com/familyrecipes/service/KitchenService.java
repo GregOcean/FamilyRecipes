@@ -22,7 +22,7 @@ public class KitchenService {
         // Serialize first-use initialization across concurrent requests for the same account.
         if (users.lockId(userId) == null) throw new ApiException(404,"用户不存在");
         List<Kitchen> existing = kitchens.list(userId);
-        if (existing.isEmpty()) createPersonalKitchen(defaultName("我的厨房","My kitchen"), userId);
+        if (existing.isEmpty()) createPersonalKitchen(defaultName("个人厨房","Personal kitchen"), userId);
         return kitchens.list(userId);
     }
     private Kitchen createPersonalKitchen(String name, Long userId) {

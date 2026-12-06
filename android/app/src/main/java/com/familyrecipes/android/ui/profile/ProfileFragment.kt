@@ -183,23 +183,23 @@ class ProfileFragment : Fragment() {
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_2869f51718),"",R.drawable.ic_ui_prep){openMeals("prep")},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        val shortcuts=listOf(Triple(UiStrings.s(com.familyrecipes.android.R.string.ui_ba330b9fe4),R.drawable.ic_ui_draft,"draft"),Triple(UiStrings.s(com.familyrecipes.android.R.string.ui_11d0c6e5bc),R.drawable.ic_ui_users,"shared"))
-        val shortcutRow=Ui.row(c)
-        shortcuts.forEach{(label,icon,key)->shortcutRow.addView(Ui.tile(c,label,icon,Ui.pale){if(key=="shared")Ui.chooseSheet(c,UiStrings.s(com.familyrecipes.android.R.string.ui_11d0c6e5bc),listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_7f649e7630),UiStrings.s(com.familyrecipes.android.R.string.ui_3138b7d701))){picked->if(picked.firstOrNull()==0)openRecipes("shared") else openMeals("prep")} else startActivity(Intent(c,com.familyrecipes.android.ui.recipe.DraftsActivity::class.java))},LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(c.dp(4),c.dp(4),c.dp(4),c.dp(4))})}
-        root.addView(shortcutRow)
+        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_ba330b9fe4),UiStrings.s(R.string.profile_drafts_sub),R.drawable.ic_ui_draft){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.DraftsActivity::class.java))},
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
+        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_11d0c6e5bc),UiStrings.s(R.string.profile_shared_sub),R.drawable.ic_ui_users){Ui.chooseSheet(c,UiStrings.s(com.familyrecipes.android.R.string.ui_11d0c6e5bc),listOf(UiStrings.s(com.familyrecipes.android.R.string.ui_7f649e7630),UiStrings.s(com.familyrecipes.android.R.string.ui_3138b7d701))){picked->if(picked.firstOrNull()==0)openRecipes("shared") else openMeals("prep")}},
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_eddeaaf2ee),21f,true))
         val kitchens=Ui.box(c,0);root.addView(kitchens)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val rows=Ui.data(ApiClient.getService().getKitchens())
-                rows.forEach{k->kitchens.addView(Ui.entry(c,k.name,if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_d2d6ba5b26) else UiStrings.s(com.familyrecipes.android.R.string.ui_c018eeb2d2),R.drawable.ic_ui_kitchen){PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId;(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock");requireActivity().recreate()})}
+                rows.forEach{k->kitchens.addView(Ui.entry(c,UiStrings.kitchenName(k.name),if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_d2d6ba5b26) else UiStrings.s(com.familyrecipes.android.R.string.ui_c018eeb2d2),R.drawable.ic_ui_kitchen){PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId;(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock");requireActivity().recreate()})}
                 if(rows.isEmpty())kitchens.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e22e0575cb)))
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){kitchens.addView(Ui.button(c,UiStrings.s(com.familyrecipes.android.R.string.ui_867f270c2e)){quickLinksAdded=false;showProfilePage()})}
         }
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_4fa105b9e2),20f,true))
         root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.cooking_records_title),c.getString(com.familyrecipes.android.R.string.cooking_records_subtitle),R.drawable.ic_clock_filled){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd),UiStrings.s(com.familyrecipes.android.R.string.ui_f3a4f9ea11),R.drawable.ic_history){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_favorite_border){startActivity(Intent(c,PreferencesActivity::class.java))})
+        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd),UiStrings.s(com.familyrecipes.android.R.string.ui_f3a4f9ea11),R.drawable.ic_history){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_c3af9f8f1d),UiStrings.s(com.familyrecipes.android.R.string.ui_a1d036fe76),R.drawable.ic_ui_draft){startActivity(Intent(c,com.familyrecipes.android.ui.profile.RecentlyDeletedActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),UiStrings.s(com.familyrecipes.android.R.string.ui_c86435dc69),R.drawable.ic_settings){startActivity(Intent(c,com.familyrecipes.android.ui.settings.SettingsActivity::class.java))},LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(10)})
         loadRecipeCounts()

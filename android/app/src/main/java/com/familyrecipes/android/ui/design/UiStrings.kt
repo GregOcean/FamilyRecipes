@@ -37,7 +37,7 @@ object UiStrings {
         else -> value
     }
     fun kitchenName(value:String):String =
-        if(value=="我的厨房") s(com.familyrecipes.android.R.string.default_kitchen_name) else value
+        if(value=="我的厨房" || value=="个人厨房") s(com.familyrecipes.android.R.string.default_kitchen_name) else value
     fun s(id:Int):String {
         val app=FamilyRecipesApp.instance
         val locales=AppCompatDelegate.getApplicationLocales()

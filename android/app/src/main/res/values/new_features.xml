@@ -109,6 +109,8 @@
     <string name="nav_groups">群组管理</string>
     <string name="preferences_title">我的偏好</string>
     <string name="preferences_subtitle">记下喜欢与忌口，也可以只针对某道菜。</string>
+    <string name="profile_drafts_sub">还没发布的菜谱草稿</string>
+    <string name="profile_shared_sub">家人分享的菜谱和备菜</string>
     <string name="preference_like">喜欢</string>
     <string name="preference_avoid">忌口</string>
     <string name="preference_add_ingredient">添加食材</string>
@@ -238,6 +240,6 @@
     <string name="taste_spicy_aromatic">香辣</string>
     <string name="taste_sweet_sour">酸甜</string>
     <string name="taste_mala">麻辣</string>
-    <string name="default_kitchen_name">我的厨房</string>
+    <string name="default_kitchen_name">个人厨房</string>
     <string name="settings_reminders">提醒设置</string>
 </resources>

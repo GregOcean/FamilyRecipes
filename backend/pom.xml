@@ -14,7 +14,7 @@
 
     <groupId>com.familyrecipes</groupId>
     <artifactId>backend</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>FamilyRecipes Backend</name>
     <description>家庭菜谱管理系统后端服务</description>
 
@@ -118,6 +118,8 @@
     </dependencies>
 
     <build>
+        <!-- 生产服务仍使用固定的 backend-1.0.0.jar 路径；项目版本以 1.1.0 为准。 -->
+        <finalName>backend-1.0.0</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
