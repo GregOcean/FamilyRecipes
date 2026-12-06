@@ -104,14 +104,14 @@ public class PreferenceService {
         r.getLong("id"),
         r.getString("kind"),
         (Long) r.getObject("ingredient_id"),
-        r.getString("ingredient_name"),
-        r.getString("note"),
+        text(r.getString("ingredient_name")),
+        text(r.getString("note")),
         (Long) r.getObject("recipe_id"),
-        r.getString("recipe_name"),
+        text(r.getString("recipe_name")),
         authorId,
-        r.getString("author_name"),
+        text(r.getString("author_name")),
         groupId,
-        r.getString("group_name"),
+        text(r.getString("group_name")),
         authorId == null || authorId.equals(viewerId),
         r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime());
   }
@@ -267,14 +267,14 @@ public class PreferenceService {
         r.getString("avatar"),
         r.getString("kind"),
         (Long) r.getObject("ingredient_id"),
-        r.getString("ingredient_name"),
-        r.getString("note"),
+        text(r.getString("ingredient_name")),
+        text(r.getString("note")),
         (Long) r.getObject("recipe_id"),
-        r.getString("recipe_name"),
+        text(r.getString("recipe_name")),
         authorId,
-        r.getString("author_name"),
+        text(r.getString("author_name")),
         (Long) r.getObject("group_id"),
-        r.getString("group_name"),
+        text(r.getString("group_name")),
         authorId != null && authorId.equals(viewerId),
         r.getTimestamp("created_at") == null
             ? null
@@ -662,6 +662,11 @@ public class PreferenceService {
     var text = value == null ? "" : value.trim();
     if (text.length() > max) throw new ApiException(400, "内容过长");
     return text;
+  }
+
+  /** API clients treat these labels as non-null strings; NULL breaks their parsers. */
+  private static String text(String value) {
+    return value == null ? "" : value;
   }
 
   private void requireUser(Long userId) {
