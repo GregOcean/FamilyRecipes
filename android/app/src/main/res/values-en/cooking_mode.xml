@@ -2,6 +2,7 @@
 <resources>
     <string name="cooking_mode_start">Start cooking</string>
     <string name="cooking_mode_overview">Recipe overview</string>
+    <string name="cooking_mode_overview_short">Overview</string>
     <string name="cooking_mode_overview_sub">Ingredients, amounts and method at a glance</string>
     <string name="cooking_mode_steps_title">Method</string>
     <string name="cooking_mode_end">Finish cooking</string>
@@ -88,8 +89,8 @@
     <string name="cooking_info_sub">What the buttons and gestures do</string>
     <string name="cooking_info_swipe">Swipe left or right to move through the steps of the current recipe.</string>
     <string name="cooking_info_timer">“Timer” at the top sets a countdown for this step. We notify you and ring when time is up.</string>
-    <string name="cooking_info_overview">“Recipe overview” at the bottom shows ingredients, amounts and every step.</string>
-    <string name="cooking_info_finish">“Finish cooking” at the bottom ends this dish. When cooking several dishes, choose which one to finish.</string>
+    <string name="cooking_info_overview">“Overview” left of the timer at the top shows ingredients, amounts and every step.</string>
+    <string name="cooking_info_finish">“Finish cooking” at the right end of the progress bar ends this dish. When cooking several dishes, choose which one to finish.</string>
     <string name="cooking_info_switch">Tap a recipe name at the top to switch when cooking several dishes.</string>
     <string name="cooking_info_manage">Manage dishes in progress</string>
     <string name="cooking_info_got_it">Got it</string>
