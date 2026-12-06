@@ -215,11 +215,11 @@ class CookingModeActivity : AppCompatActivity() {
 
         val stripBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             setBackgroundColor(Ui.surface)
         }
         nextRow = nextPreview()
-        stripBar.addView(nextRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        stripBar.addView(nextRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
         stripScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -229,7 +229,7 @@ class CookingModeActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         stripScroll.addView(strip)
-        stripBar.addView(stripScroll, LinearLayout.LayoutParams(-1, dp(44)))
+        stripBar.addView(stripScroll, LinearLayout.LayoutParams(-1, dp(34)))
         val progressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -909,34 +909,34 @@ class CookingModeActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(4), dp(8), dp(4))
+            minimumHeight = dp(30)
+            setPadding(dp(8), 0, dp(6), 0)
             isClickable = true
             isFocusable = true
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(15).toFloat()
                 setColor(Ui.pale)
                 setStroke(dp(1), Ui.outlineSoft)
             }
             setOnClickListener { goTo(currentStep + 1) }
         }
-        val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        nextLabel = Ui.text(this, "", 10f, true).apply {
+        nextLabel = Ui.text(this, "", 9f, true).apply {
             setTextColor(Ui.mustard)
-            letterSpacing = 0.1f
-            setPadding(0, 0, 0, dp(1))
+            letterSpacing = 0.08f
+            maxLines = 1
+            setPadding(0, 0, dp(6), 0)
         }
-        nextText = Ui.text(this, "", 14f, true).apply {
+        nextText = Ui.text(this, "", 12f, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, 0, 0, 0)
         }
-        copy.addView(nextLabel)
-        copy.addView(nextText)
-        row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
-        nextArrow = Ui.text(this, "→", 18f, true).apply {
+        row.addView(nextLabel)
+        row.addView(nextText, LinearLayout.LayoutParams(0, -2, 1f))
+        nextArrow = Ui.text(this, "→", 15f, true).apply {
             gravity = Gravity.CENTER
             setTextColor(Ui.primaryDark)
-            setPadding(dp(8), 0, dp(4), 0)
+            setPadding(dp(6), 0, dp(2), 0)
         }
         row.addView(nextArrow)
         return row
@@ -1212,13 +1212,19 @@ class CookingModeActivity : AppCompatActivity() {
             val completed = index < current
             val active = index == current
             val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(7), dp(2), dp(7), dp(2))
+                setPadding(dp(6), 0, dp(6), 0)
+                contentDescription = getString(R.string.cooking_mode_step_short, index + 1) + " " + getString(
+                    when {
+                        active -> R.string.cooking_mode_now
+                        completed -> R.string.cooking_mode_done
+                        else -> R.string.cooking_mode_todo
+                    })
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
+                    cornerRadius = dp(15).toFloat()
                     setColor(when {
                         active -> Ui.pale
                         completed -> Ui.green
@@ -1235,48 +1241,25 @@ class CookingModeActivity : AppCompatActivity() {
                 }
                 setOnClickListener { goTo(index) }
             }
-            val top = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            top.addView(Ui.text(this, getString(R.string.cooking_mode_step_short, index + 1), 9f, true).apply {
-                letterSpacing = 0.08f
+            item.addView(Ui.text(this, getString(R.string.cooking_mode_step_short, index + 1), 9f, true).apply {
+                letterSpacing = 0.06f
                 setTextColor(if (active) Ui.primaryDark else Ui.ink)
                 setPadding(0, 0, 0, 0)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (completed) {
-                top.addView(Ui.text(this, "★", 11f, true).apply {
+                item.addView(Ui.text(this, "★", 10f, true).apply {
                     setTextColor(Ui.mustard)
                     setPadding(dp(2), 0, 0, 0)
                 })
             }
-            item.addView(top)
-            item.addView(Ui.text(
-                this,
-                getString(when {
-                    active -> R.string.cooking_mode_now
-                    completed -> R.string.cooking_mode_done
-                    else -> R.string.cooking_mode_todo
-                }),
-                9f,
-                active
-            ).apply {
-                setTextColor(when {
-                    active -> Ui.primaryDark
-                    completed -> Ui.muted
-                    else -> Ui.muted
-                })
-                letterSpacing = 0.06f
-                setPadding(0, dp(1), 0, 0)
-            })
-            strip.addView(item, LinearLayout.LayoutParams(dp(68), dp(38)))
+            strip.addView(item, LinearLayout.LayoutParams(dp(64), dp(30)))
             stripItems.add(item)
             if (index < steps.lastIndex) {
-                strip.addView(Ui.text(this, "›", 16f, true).apply {
+                strip.addView(Ui.text(this, "›", 14f, true).apply {
                     gravity = Gravity.CENTER
                     setTextColor(Ui.outline)
                     setPadding(0, 0, 0, 0)
-                }, LinearLayout.LayoutParams(dp(8), dp(38)))
+                }, LinearLayout.LayoutParams(dp(6), dp(30)))
             }
         }
     }
