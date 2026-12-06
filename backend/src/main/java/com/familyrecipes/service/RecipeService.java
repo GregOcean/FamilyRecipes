@@ -283,9 +283,9 @@ public class RecipeService {
      */
     @Transactional
     public void deleteRecipe(Long recipeId, Long userId) {
-        access.requireEdit(recipeId, userId);
+        access.requireDelete(recipeId, userId);
         // Keep the recipe and its children intact for 24-hour restore.
-        db.update("UPDATE recipe SET deleted_at=NOW() WHERE id=? AND creator_id=? AND deleted_at IS NULL", recipeId, userId);
+        db.update("UPDATE recipe SET deleted_at=NOW(),updated_at=NOW() WHERE id=? AND deleted_at IS NULL", recipeId);
     }
 
     /**
@@ -307,6 +307,7 @@ public class RecipeService {
         recipe.setExternalRecipes(externalRecipeMapper.findByRecipeId(recipeId));
         recipe.getExternalRecipes().forEach(l->l.setSource(com.familyrecipes.util.ExternalLinkParser.sourceForUrl(l.getUrl())));
         recipe.setCooks(recipeCookMapper.findCooksByRecipeId(recipeId));
+        recipe.setCanDelete(access.canDelete(recipe, currentUserId));
 
         // 设置当前用户是否收藏
         if (currentUserId != null) {
@@ -400,6 +401,7 @@ public class RecipeService {
         for (Recipe recipe : recipes) {
             recipe.setCreator(creators.get(recipe.getCreatorId()));
             recipe.setTags(tagsByRecipe.getOrDefault(recipe.getId(), List.of()));
+            recipe.setCanDelete(access.canDelete(recipe, viewerId));
         }
 
         return new PageResult<>(recipes, total, pageNum, pageSize);

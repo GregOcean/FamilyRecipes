@@ -6,6 +6,7 @@ import com.familyrecipes.config.WebConfig;
 import com.familyrecipes.interceptor.AuthInterceptor;
 import com.familyrecipes.service.AdminMonitoringService;
 import com.familyrecipes.service.CatalogAdminService;
+import com.familyrecipes.service.CatalogCleanupService;
 import com.familyrecipes.translation.ContentTranslationAdvice;
 import com.familyrecipes.translation.TranslationService;
 import com.familyrecipes.util.JwtUtil;
@@ -45,6 +46,7 @@ class AdminRequestContractTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean CatalogAdminService admin;
+    @MockBean CatalogCleanupService cleanup;
     @MockBean AdminMonitoringService monitoring;
     @MockBean AiAdminService ai;
     @MockBean TranslationService translations;

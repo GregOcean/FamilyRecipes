@@ -7,6 +7,7 @@ import com.familyrecipes.mapper.GroupChatMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.util.*;
 
@@ -16,6 +17,7 @@ public class RecipeAccessService {
     @Autowired private GroupChatMapper groups;
     @Autowired private ObjectMapper json;
     @Autowired private KitchenService kitchens;
+    @Value("${app.catalog.admin-user-id:0}") private long adminUserId;
 
     public void requireRead(Long id, Long userId) {
         if (!recipes.isVisible(id, userId)) throw new ApiException(404, "菜谱不存在");
@@ -24,6 +26,19 @@ public class RecipeAccessService {
         Recipe recipe = recipes.lockById(id);
         if (recipe == null || userId == null || !userId.equals(recipe.getCreatorId()))
             throw new ApiException(404, "菜谱不存在或无权修改");
+        return recipe;
+    }
+    public boolean isAdmin(Long userId) {
+        return userId != null && adminUserId > 0 && userId == adminUserId;
+    }
+    public boolean canDelete(Recipe recipe, Long userId) {
+        return recipe != null && userId != null
+            && (userId.equals(recipe.getCreatorId()) || isAdmin(userId));
+    }
+    public Recipe requireDelete(Long id, Long userId) {
+        Recipe recipe = recipes.lockById(id);
+        if (!canDelete(recipe, userId))
+            throw new ApiException(404, "菜谱不存在或无权删除");
         return recipe;
     }
     public void validateSharing(Recipe recipe) {

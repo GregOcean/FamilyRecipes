@@ -81,4 +81,16 @@
     <string name="cooking_session_resume">继续做菜</string>
     <string name="cooking_session_add">加入做菜</string>
     <string name="cooking_session_resume_n">继续做菜 · %1$d 道</string>
+    <string name="cooking_mode_timer_label">倒计时</string>
+    <string name="cooking_mode_timer_done_short">完成</string>
+    <string name="cooking_mode_info">使用说明</string>
+    <string name="cooking_info_title">做菜页使用说明</string>
+    <string name="cooking_info_sub">这些按钮和手势分别做什么</string>
+    <string name="cooking_info_swipe">左右滑动：切换当前菜谱的步骤。</string>
+    <string name="cooking_info_timer">顶部“倒计时”：给当前步骤设置计时，到点会通知并响铃。</string>
+    <string name="cooking_info_overview">底部“菜谱总览”：查看食材、份量和全部步骤。</string>
+    <string name="cooking_info_finish">底部“结束做菜”：结束当前菜；同时做多道菜时可以选择结束哪一道。</string>
+    <string name="cooking_info_switch">顶部菜名：同时做多道菜时，点击切换菜谱。</string>
+    <string name="cooking_info_manage">管理同时进行的菜</string>
+    <string name="cooking_info_got_it">知道了</string>
 </resources>

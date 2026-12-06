@@ -79,7 +79,8 @@ data class Recipe(
     val cooks: List<User>?,
     @SerializedName("is_favorite") val isFavorite: Boolean?,
     @SerializedName("is_liked") val isLiked: Boolean? = null,
-    @SerializedName("is_disliked") val isDisliked: Boolean?
+    @SerializedName("is_disliked") val isDisliked: Boolean?,
+    @SerializedName("can_delete") val canDelete: Boolean = false
 )
 
 /**

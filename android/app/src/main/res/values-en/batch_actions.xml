@@ -9,7 +9,7 @@
 <string name="batch_mark_consumed">Used up</string>
 <string name="batch_delete_confirm">Delete the %1$d selected item(s)? This cannot be undone.</string>
 <string name="batch_share_confirm">Share the %1$d selected item(s) in the app?</string>
-<string name="batch_delete_skipped">%1$d recipes created by others were skipped</string>
+<string name="batch_delete_skipped">%1$d recipes could not be deleted and were skipped</string>
 <string name="batch_done_count">%1$d done</string>
 <string name="batch_failed_count">%1$d failed</string>
 <string name="batch_nothing_selected">Choose at least one item</string>

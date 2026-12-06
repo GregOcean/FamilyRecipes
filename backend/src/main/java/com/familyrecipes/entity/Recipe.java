@@ -45,6 +45,7 @@ public class Recipe {
     private Boolean isFavorite; // 当前用户是否收藏
     private Boolean isLiked; // 当前用户是否喜欢
     private Boolean isDisliked; // 当前用户是否差评
+    private Boolean canDelete; // 当前用户是否可删除（创建者或管理员）
     
     /**
      * 可见性枚举

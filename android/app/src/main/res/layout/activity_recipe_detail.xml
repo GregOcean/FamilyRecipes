@@ -219,10 +219,6 @@
                         android:textColor="@color/text_primary"
                         android:textSize="17sp"
                         tools:text="这是一道经典的川菜，鸡肉鲜嫩，花生酥脆，酸甜微辣，非常下饭。" />
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_expand_description" style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:minHeight="48dp" android:text="@string/review_expand_description" android:visibility="gone" />
                 <LinearLayout android:id="@+id/gallery" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" />
 

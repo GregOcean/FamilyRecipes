@@ -81,4 +81,16 @@
     <string name="cooking_session_resume">Keep cooking</string>
     <string name="cooking_session_add">Add to cooking</string>
     <string name="cooking_session_resume_n">Keep cooking · %1$d dishes</string>
+    <string name="cooking_mode_timer_label">Timer</string>
+    <string name="cooking_mode_timer_done_short">done</string>
+    <string name="cooking_mode_info">Cooking help</string>
+    <string name="cooking_info_title">How to use cooking mode</string>
+    <string name="cooking_info_sub">What the buttons and gestures do</string>
+    <string name="cooking_info_swipe">Swipe left or right to move through the steps of the current recipe.</string>
+    <string name="cooking_info_timer">“Timer” at the top sets a countdown for this step. We notify you and ring when time is up.</string>
+    <string name="cooking_info_overview">“Recipe overview” at the bottom shows ingredients, amounts and every step.</string>
+    <string name="cooking_info_finish">“Finish cooking” at the bottom ends this dish. When cooking several dishes, choose which one to finish.</string>
+    <string name="cooking_info_switch">Tap a recipe name at the top to switch when cooking several dishes.</string>
+    <string name="cooking_info_manage">Manage dishes in progress</string>
+    <string name="cooking_info_got_it">Got it</string>
 </resources>

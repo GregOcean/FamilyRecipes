@@ -58,6 +58,12 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private lateinit var selectionCount: TextView
     private val contextKey get() = "${LocalStore.account}:${PreferenceManager.currentKitchenId}:${ApiClient.contentLanguage()}"
     private val detail = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        val deletedId=result.data?.getLongExtra("deleted_recipe_id",0L) ?: 0L
+        if(result.resultCode == Activity.RESULT_OK && deletedId>0L) {
+            rows.removeAll{it.id==deletedId}
+            if(::list.isInitialized)draw()
+            return@registerForActivityResult
+        }
         if(result.resultCode == Activity.RESULT_OK) {
             val updated=runCatching {Gson().fromJson(result.data?.getStringExtra("updated_recipe"),Recipe::class.java)}.getOrNull()
             if(updated!=null) {
@@ -330,7 +336,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 }
             } finally {
                 cacheReady = true
-                if(rows.isEmpty())load()
+                // 先用本地缓存秒开，同时拉一次服务端，避免已删除菜谱长期停留在缓存里。
+                load()
                 loadLikeMembers()
             }
         }
@@ -729,7 +736,7 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private fun deleteSelected() {
         val chosen = selectedRows()
         if (chosen.isEmpty()) { Toast.makeText(requireContext(), com.familyrecipes.android.R.string.batch_nothing_selected, Toast.LENGTH_SHORT).show(); return }
-        val owned = chosen.filter { it.creatorId == PreferenceManager.userId && it.id != null }
+        val owned = chosen.filter { it.canDelete && it.id != null }
         val skipped = chosen.size - owned.size
         if (owned.isEmpty()) { Toast.makeText(requireContext(), getString(com.familyrecipes.android.R.string.batch_delete_skipped, skipped), Toast.LENGTH_SHORT).show(); return }
         androidx.appcompat.app.AlertDialog.Builder(requireContext())

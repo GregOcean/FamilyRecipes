@@ -63,6 +63,11 @@ class UserProfileActivity : AppCompatActivity() {
     }
 
     private fun load() {
+        if (!PreferenceManager.isLoggedIn()) {
+            AuthUtil.navigateToProfile(this)
+            finish()
+            return
+        }
         if (loading) return
         loading = true
         content.removeAllViews()
@@ -78,18 +83,32 @@ class UserProfileActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                content.removeAllViews()
-                if (e is HttpException && e.code() == 404) {
+                if ((e is HttpException && e.code() == 401) || !PreferenceManager.isLoggedIn()) {
+                    showLoginExpired()
+                } else if (e is HttpException && e.code() in listOf(403, 404)) {
+                    content.removeAllViews()
                     content.addView(Ui.text(this@UserProfileActivity, getString(R.string.shared_profile_no_access), 15f).apply {
                         setTextColor(Ui.muted)
                     })
                 } else {
+                    content.removeAllViews()
                     content.addView(Ui.button(this@UserProfileActivity, getString(R.string.shared_profile_load_failed)) { load() })
                 }
             } finally {
                 loading = false
             }
         }
+    }
+
+    private fun showLoginExpired() {
+        content.removeAllViews()
+        content.addView(Ui.text(this, getString(R.string.session_expired), 15f).apply {
+            setTextColor(Ui.muted)
+        })
+        content.addView(Ui.button(this, getString(R.string.login), true) {
+            AuthUtil.navigateToProfile(this)
+            finish()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 
     private fun render(profile: SharedPreferenceProfile) {

@@ -61,7 +61,8 @@ class CookingModeActivity : AppCompatActivity() {
     private var switchingRecipe = false
     private var suppressPageSave = false
     private lateinit var titleView: TextView
-    private lateinit var timerButton: TextView
+    private lateinit var timerButton: LinearLayout
+    private lateinit var timerLabel: TextView
     private lateinit var recipeTabs: LinearLayout
     private lateinit var recipeTabsScroll: HorizontalScrollView
     private lateinit var progressFill: View
@@ -957,13 +958,24 @@ class CookingModeActivity : AppCompatActivity() {
     }
 
     private fun updateTimerButton() {
-        if (!::timerButton.isInitialized) return
+        if (!::timerButton.isInitialized || !::timerLabel.isInitialized) return
         val active = CookingTimerScheduler.timer(this, recipe?.id ?: 0L, currentStep)
-        timerButton.text = if (active == null) "⏱" else {
+        val label = if (active == null) {
+            getString(R.string.cooking_mode_timer_label)
+        } else {
             val remaining = active.endAt - System.currentTimeMillis()
-            if (remaining <= 0L) "⏱ ✓" else "⏱ " + formatRemaining(remaining)
+            if (remaining <= 0L) {
+                getString(R.string.cooking_mode_timer_label) + " " + getString(R.string.cooking_mode_timer_done_short)
+            } else {
+                getString(R.string.cooking_mode_timer_label) + " " + formatRemaining(remaining)
+            }
         }
-        timerButton.contentDescription = getString(R.string.cooking_mode_timer)
+        timerLabel.text = label
+        timerButton.contentDescription = if (active == null) {
+            getString(R.string.cooking_mode_timer_label)
+        } else {
+            label
+        }
     }
 
     private fun endCooking() {
@@ -997,24 +1009,84 @@ class CookingModeActivity : AppCompatActivity() {
             setPadding(dp(2), 0, dp(8), 0)
         }
         bar.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
-        timerButton = Ui.pillButton(this, "⏱", action = { showTimerSheet(currentStep) }).apply {
-            minimumHeight = dp(40)
-            minHeight = dp(40)
+        timerButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
-            contentDescription = getString(R.string.cooking_mode_timer)
-        }
-        updateTimerButton()
-        bar.addView(timerButton, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(4) })
-        bar.addView(Ui.text(this, "⋯", 22f, true).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Ui.primaryDark)
             isClickable = true
             isFocusable = true
-            contentDescription = getString(R.string.cooking_session_manage)
-            setOnClickListener { showSessionSheet(null) }
-        }, LinearLayout.LayoutParams(dp(34), dp(40)).apply { marginEnd = dp(2) })
+            minimumHeight = dp(40)
+            setPadding(dp(9), 0, dp(10), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Ui.pale)
+                setStroke(dp(1), Ui.blue)
+            }
+            setOnClickListener { showTimerSheet(currentStep) }
+        }
+        val timerIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_timer_alarm)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.primaryDark)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        timerButton.addView(timerIcon, LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(5) })
+        timerLabel = Ui.text(this, getString(R.string.cooking_mode_timer_label), 13f, true).apply {
+            setTextColor(Ui.primaryDark)
+            setPadding(0, 0, 0, 0)
+        }
+        timerButton.addView(timerLabel)
+        updateTimerButton()
+        bar.addView(timerButton, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(2) })
+        val info = androidx.appcompat.widget.AppCompatImageButton(this).apply {
+            setImageResource(R.drawable.ic_info)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.primaryDark)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            contentDescription = getString(R.string.cooking_mode_info)
+            val value = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+            setBackgroundResource(value.resourceId)
+            setOnClickListener { showCookingInfo() }
+        }
+        bar.addView(info, LinearLayout.LayoutParams(dp(40), dp(40)))
         return bar
+    }
+
+    private fun showCookingInfo() {
+        val sheet = BottomSheetDialog(this)
+        val content = Ui.box(this)
+        content.addView(Ui.text(this, getString(R.string.cooking_info_title), 22f, true))
+        content.addView(Ui.text(this, getString(R.string.cooking_info_sub), 13f).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, dp(2), 0, dp(10))
+        })
+        listOf(
+            R.string.cooking_info_swipe,
+            R.string.cooking_info_timer,
+            R.string.cooking_info_overview,
+            R.string.cooking_info_finish,
+            R.string.cooking_info_switch
+        ).forEach { textRes ->
+            val row = Ui.row(this).apply { setPadding(0, dp(7), 0, dp(7)) }
+            row.addView(Ui.text(this, "•", 18f, true).apply {
+                setTextColor(Ui.mustard)
+                setPadding(0, 0, dp(9), 0)
+            })
+            row.addView(Ui.text(this, getString(textRes), 15f).apply {
+                setLineSpacing(dp(2).toFloat(), 1.05f)
+                setPadding(0, 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(row)
+        }
+        content.addView(Ui.button(this, getString(R.string.cooking_info_got_it), true) {
+            sheet.dismiss()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        if (CookingSessionStore.items(this).size > 1) {
+            content.addView(Ui.button(this, getString(R.string.cooking_info_manage)) {
+                sheet.dismiss()
+                showSessionSheet(null)
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+        }
+        sheet.setContentView(Ui.scroll(this, content))
+        sheet.show()
     }
 
     private fun showIngredients() {

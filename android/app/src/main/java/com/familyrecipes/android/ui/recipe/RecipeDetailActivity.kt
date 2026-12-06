@@ -3,7 +3,6 @@ package com.familyrecipes.android.ui.recipe
 import com.familyrecipes.android.ui.design.UiStrings
 import android.os.Bundle
 import android.view.View
-import androidx.core.view.doOnLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -125,8 +124,37 @@ class RecipeDetailActivity : AppCompatActivity() {
         action(getString(R.string.ui_00f9d79879),R.drawable.ic_clock_filled) {
             editLauncher.launch(android.content.Intent(this,CookingRecordActivity::class.java).putExtra("recipe_id",recipe.id))
         }
+        if(recipe.canDelete) {
+            action(getString(R.string.recipe_action_delete),R.drawable.ic_delete) {
+                confirmDelete(recipe)
+            }
+        }
         sheet.setContentView(ui.scroll(this,content))
         sheet.show()
+    }
+
+    private fun confirmDelete(recipe: Recipe) {
+        val id=recipe.id ?: return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setMessage(getString(R.string.recipe_delete_confirm,recipe.name))
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.delete) { _, _ -> deleteRecipe(id) }
+            .show()
+    }
+
+    private fun deleteRecipe(id: Long) {
+        lifecycleScope.launch {
+            try {
+                Ui.ok(ApiClient.getService().deleteRecipe(id))
+                val account=com.familyrecipes.android.data.local.LocalStore.account
+                val records=com.familyrecipes.android.data.local.LocalStore.instance.records()
+                runCatching { records.delete(account,"recipe_detail","$id:${ApiClient.contentLanguage()}") }
+                runCatching { records.delete(account,"recipe_history",id.toString()) }
+                setResult(RESULT_OK,android.content.Intent().putExtra("deleted_recipe_id",id))
+                finish()
+            } catch(e:CancellationException) { throw e }
+              catch(e:Exception) { Ui.toast(this@RecipeDetailActivity,e) }
+        }
     }
 
     private fun updateStartCookingLabel() {
@@ -252,19 +280,12 @@ class RecipeDetailActivity : AppCompatActivity() {
             binding.tvDescription.text = com.familyrecipes.android.util.RecipeDocument.render(com.familyrecipes.android.util.RecipeText.clean(recipe.description.orEmpty()))
             binding.tvDescription.visibility = View.VISIBLE
             binding.descriptionHeading.visibility=View.VISIBLE
-            val collapsed=!recipe.steps.isNullOrEmpty()
-            binding.tvDescription.maxLines=if(collapsed)4 else Int.MAX_VALUE
-            binding.tvDescription.ellipsize=if(collapsed)android.text.TextUtils.TruncateAt.END else null
-            binding.btnExpandDescription.visibility=View.GONE
-            binding.tvDescription.doOnLayout {
-                val layout=binding.tvDescription.layout
-                binding.btnExpandDescription.visibility=if(collapsed && layout!=null && (0 until layout.lineCount).any{layout.getEllipsisCount(it)>0})View.VISIBLE else View.GONE
-            }
-            binding.btnExpandDescription.setOnClickListener {binding.tvDescription.maxLines=Int.MAX_VALUE;binding.tvDescription.ellipsize=null;binding.btnExpandDescription.visibility=View.GONE}
+            // 简介始终完整展示，不再折叠，也不显示“展开”按钮。
+            binding.tvDescription.maxLines=Int.MAX_VALUE
+            binding.tvDescription.ellipsize=null
         } else {
             binding.tvDescription.visibility = View.GONE
             binding.descriptionHeading.visibility=View.GONE
-            binding.btnExpandDescription.visibility=View.GONE
         }
         
         val startId = recipe.id ?: recipeId
