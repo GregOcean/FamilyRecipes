@@ -27,7 +27,6 @@
     <string name="cooking_mode_timer_title">Step %1$d timer</string>
     <string name="cooking_mode_timer_hint">Pick a duration. We will notify you and ring when time is up.</string>
     <string name="cooking_mode_timer_suggested">Recipe suggests %1$d min</string>
-    <string name="cooking_mode_timer_custom_hint">Custom minutes</string>
     <string name="cooking_mode_timer_start">Start timer</string>
     <string name="cooking_mode_timer_restart">Restart timer</string>
     <string name="cooking_mode_timer_cancel">Cancel timer</string>
@@ -37,7 +36,11 @@
     <string name="cooking_mode_timer_exact_hint">Exact alarms are off. If the app is closed, the ring may be slightly delayed.</string>
     <string name="cooking_mode_timer_exact_settings">Allow exact alarms</string>
     <string name="cooking_mode_timer_notification_hint">Allow notifications so the timer can alert you.</string>
-    <string name="cooking_mode_timer_invalid">Enter 1-180 minutes</string>
+    <string name="cooking_mode_timer_invalid">Set at least 1 second</string>
+    <string name="cooking_mode_timer_hour_unit">h</string>
+    <string name="cooking_mode_timer_minute_unit">m</string>
+    <string name="cooking_mode_timer_second_unit">s</string>
+    <string name="cooking_mode_timer_wheel_hint">Scroll to set the duration</string>
     <string name="cooking_mode_timer_recipe">this recipe</string>
     <string name="cooking_mode_cover_image">Cover photo</string>
     <string name="cooking_mode_minutes">%1$d min</string>

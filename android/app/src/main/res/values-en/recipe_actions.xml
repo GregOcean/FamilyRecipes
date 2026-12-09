@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="recipe_action_share">Share in app</string>
+    <string name="recipe_action_share_link">Share recipe link</string>
+    <string name="recipe_share_link_creating">Creating share link…</string>
+    <string name="recipe_action_share_external">Share to other apps</string>
+    <string name="recipe_share_chooser">Share recipe</string>
+    <string name="recipe_share_signature">From Family Recipes</string>
     <string name="recipe_action_edit">Edit recipe</string>
     <string name="recipe_action_delete">Delete recipe</string>
     <string name="recipe_delete_confirm">Delete “%1$s”? This can’t be undone.</string>

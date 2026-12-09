@@ -193,6 +193,15 @@ class StaplesActivity:AppCompatActivity(){
   editing=false;selecting=false;selected.clear()
   val s=model!!;header(R.string.staples_title)
   root.addView(Ui.text(this,s.name,22f,true));root.addView(Ui.text(this,s.brand))
+  s.ingredientId?.let{id->
+   val row=Ui.row(this).apply{setPadding(0,dp(6),0,dp(6))}
+   val label=Ui.text(this,getString(R.string.staple_link_value,"#${id}"),14f).apply{setTextColor(Ui.muted)}
+   row.addView(label,LinearLayout.LayoutParams(0,-2,1f));root.addView(row)
+   lifecycleScope.launch{
+    try{val ingredient=Ui.data(api.getIngredient(id));if(model?.ingredientId==id)label.text=getString(R.string.staple_link_value,ingredient.name)}
+    catch(e:CancellationException){throw e}catch(_:Exception){}
+   }
+  }
   s.images.forEach{photo(root,it)}
   if(s.notes.isNotBlank())root.addView(Ui.text(this,s.notes))
  }
@@ -200,8 +209,58 @@ class StaplesActivity:AppCompatActivity(){
   editing=true;header(R.string.staple_edit);val s=model!!
   fun field(label:Int,value:String,multi:Boolean=false,change:(String)->Unit){val f=Ui.field(this,getString(label),value,multi);root.addView(f);f.doAfterTextChanged{change(it.toString());persist()}}
   field(R.string.receipt_name,s.name){model=model!!.copy(name=it)};field(R.string.staple_brand,s.brand){model=model!!.copy(brand=it)};field(R.string.staple_notes,s.notes,true){model=model!!.copy(notes=it)}
+  val linkRow=Ui.row(this).apply{setPadding(0,dp(8),0,dp(4))}
+  val linkLabel=Ui.text(this,getString(R.string.staple_link_none),14f,true).apply{setTextColor(Ui.muted)}
+  linkRow.addView(linkLabel,LinearLayout.LayoutParams(0,-2,1f))
+  linkRow.addView(Ui.pillButton(this,getString(R.string.staple_link_ingredient)){pickIngredient()},LinearLayout.LayoutParams(-2,-2).apply{marginEnd=dp(6)})
+  if(s.ingredientId!=null)linkRow.addView(Ui.pillButton(this,getString(R.string.staple_link_clear)){
+   model=model!!.copy(ingredientId=null);persist();editor()
+  })
+  root.addView(linkRow)
+  s.ingredientId?.let{id->
+   linkLabel.text=getString(R.string.staple_link_value,"#${id}")
+   lifecycleScope.launch{
+    try{val ingredient=Ui.data(api.getIngredient(id));if(model?.ingredientId==id)linkLabel.text=getString(R.string.staple_link_value,ingredient.name)}
+    catch(e:CancellationException){throw e}catch(_:Exception){}
+   }
+  }
   s.images.forEachIndexed{i,url->photo(root,url);root.addView(Ui.button(this,getString(R.string.staple_remove_photo)){model=model!!.copy(images=model!!.images.filterIndexed{j,_->i!=j});persist();editor()})}
   if(s.images.size<6)root.addView(Ui.button(this,getString(R.string.staple_photos)){gallery.launch("image/*")})
   root.addView(Ui.button(this,getString(R.string.staple_save),true){if(model!!.name.isBlank()||model!!.images.isEmpty()){Toast.makeText(this,R.string.staple_required,Toast.LENGTH_SHORT).show();return@button};runTask{model=Ui.data(api.saveStaple(model!!));DraftWrites.clear(account,draftKey);detail()}})
+ }
+
+ private fun pickIngredient(){
+  val search=Ui.field(this,getString(R.string.staple_link_search),"")
+  val results=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+  val scroll=ScrollView(this).apply{addView(results,LinearLayout.LayoutParams(-1,-2))}
+  val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),dp(8));addView(search);addView(scroll,LinearLayout.LayoutParams(-1,dp(300)))}
+  val dialog=AlertDialog.Builder(this).setTitle(R.string.staple_link_title).setView(content).setNegativeButton(android.R.string.cancel,null).create()
+  var job:Job?=null
+  fun searchNow(keyword:String){
+   job?.cancel()
+   job=lifecycleScope.launch{
+    results.removeAllViews();results.addView(Ui.text(this@StaplesActivity,getString(R.string.loading),14f))
+    try{
+     val list=Ui.data(api.searchIngredients(keyword.trim())).take(20)
+     results.removeAllViews()
+     if(list.isEmpty()){results.addView(Ui.text(this@StaplesActivity,getString(R.string.staple_link_empty),14f).apply{setTextColor(Ui.muted)})}
+     list.forEach{ingredient->
+      val row=Ui.row(this@StaplesActivity).apply{
+       setPadding(0,dp(9),0,dp(9));isClickable=true;isFocusable=true
+       addView(Ui.text(this@StaplesActivity,ingredient.name,16f),LinearLayout.LayoutParams(0,-2,1f))
+       ingredient.category?.takeIf{it.isNotBlank()}?.let{addView(Ui.text(this@StaplesActivity,it,12f).apply{setTextColor(Ui.muted)})}
+       setOnClickListener{model=model?.copy(ingredientId=ingredient.id);persist();dialog.dismiss();editor()}
+      }
+      results.addView(row)
+     }
+    }catch(e:CancellationException){throw e}catch(e:Exception){
+     results.removeAllViews();results.addView(Ui.text(this@StaplesActivity,Ui.errorMessage(this@StaplesActivity,e),13f).apply{setTextColor(Ui.muted)})
+    }
+   }
+  }
+  search.doAfterTextChanged{searchNow(it.toString())}
+  dialog.setOnDismissListener{job?.cancel()}
+  dialog.show()
+  searchNow("")
  }
 }

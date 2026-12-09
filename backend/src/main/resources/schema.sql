@@ -680,3 +680,17 @@ CREATE TABLE IF NOT EXISTS public_preference_share (
  UNIQUE KEY uk_preference_share_token(token),
  INDEX idx_preference_share_owner(owner_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 菜谱公开快照：主动分享时保存副本，不继承群权限，可撤销。
+CREATE TABLE IF NOT EXISTS recipe_share (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ recipe_id BIGINT NOT NULL,
+ created_by BIGINT NOT NULL,
+ token VARCHAR(64) NOT NULL,
+ payload JSON NOT NULL,
+ expires_at DATETIME NOT NULL,
+ revoked_at DATETIME NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uk_recipe_share_token(token),
+ INDEX idx_recipe_share_owner(recipe_id, created_by, revoked_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

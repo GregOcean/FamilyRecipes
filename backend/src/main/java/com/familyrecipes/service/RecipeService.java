@@ -286,6 +286,8 @@ public class RecipeService {
         access.requireDelete(recipeId, userId);
         // Keep the recipe and its children intact for 24-hour restore.
         db.update("UPDATE recipe SET deleted_at=NOW(),updated_at=NOW() WHERE id=? AND deleted_at IS NULL", recipeId);
+        // A deleted recipe should not keep working public links.
+        db.update("UPDATE recipe_share SET revoked_at=NOW() WHERE recipe_id=? AND revoked_at IS NULL", recipeId);
     }
 
     /**

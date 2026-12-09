@@ -542,7 +542,18 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         val c = requireContext()
         val previousScroll=if(list.childCount>0)scroll.scrollY else scrollPosition
         list.removeAllViews()
-        if (rows.isEmpty()) list.addView(Ui.text(c, UiStrings.s(com.familyrecipes.android.R.string.ui_705ea281fb)))
+        if (rows.isEmpty()) {
+            val message = if (sources == "created") {
+                getString(com.familyrecipes.android.R.string.recipe_empty_created)
+            } else {
+                getString(com.familyrecipes.android.R.string.recipe_empty_add)
+            }
+            list.addView(Ui.text(c, message, 14f).apply {
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Ui.muted)
+                setPadding(c.dp(24), c.dp(36), c.dp(24), c.dp(36))
+            })
+        }
         rows.chunked(2).forEach { pair ->
             val line = Ui.row(c)
             pair.forEach { r ->
@@ -592,6 +603,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                             -1, headerHeight))
                     com.bumptech.glide.Glide.with(this)
                         .load(com.familyrecipes.android.util.MediaImages.model(r.coverImage))
+                        .placeholder(com.familyrecipes.android.R.drawable.placeholder_recipe)
+                        .error(com.familyrecipes.android.R.drawable.placeholder_recipe)
                         .into(image)
                 }
                 if (selecting)

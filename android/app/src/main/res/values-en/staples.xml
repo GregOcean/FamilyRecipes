@@ -31,4 +31,13 @@
 <string name="menu_send">Forward in app</string>
 <string name="menu_quick">What are we eating?</string>
 <string name="menu_input_hint">One dish per line. Optional: dish: ingredients to buy</string>
+<string name="staple_match_badge">In kitchen</string>
+<string name="staple_match_open">Open kitchen staple: %1$s</string>
+<string name="staple_link_ingredient">Linked ingredient</string>
+<string name="staple_link_none">No linked ingredient</string>
+<string name="staple_link_title">Choose linked ingredient</string>
+<string name="staple_link_search">Search ingredients</string>
+<string name="staple_link_clear">Clear link</string>
+<string name="staple_link_value">Linked: %1$s</string>
+<string name="staple_link_empty">No matching ingredients</string>
 </resources>

@@ -337,6 +337,7 @@ data class MealArrangement(val id:Long?=null,@SerializedName("owner_id") val own
 data class PublicMealShare(val token:String,val path:String)
 data class PublicStapleShare(val token:String,val path:String)
 data class PublicPreferenceShare(val token:String,val path:String)
+data class PublicRecipeShare(val token:String,val path:String)
 data class PreferenceShareRequest(val ids:List<Long>)
 data class TrashEntry(
     val type:String,
@@ -475,3 +476,4 @@ data class RecipeComment(
 
 
 data class KitchenStaple(val id:Long?=null,@SerializedName("kitchen_id") val kitchenId:Long?,val name:String="",val brand:String="",val notes:String="",@SerializedName("ingredient_id") val ingredientId:Long?=null,val images:List<String> = emptyList(),val editable:Boolean=true)
+data class StapleMatch(val id:Long,@SerializedName("ingredient_id") val ingredientId:Long?=null,val name:String="",val brand:String="",val image:String?=null)

@@ -20,6 +20,7 @@ public class StapleService {
  @Autowired GroupChatMapper groups;
  @Autowired ObjectMapper json;
  public record Staple(Long id,Long kitchenId,String name,String brand,String notes,Long ingredientId,List<String> images,boolean editable) {}
+ public record StapleMatch(Long id,Long ingredientId,String name,String brand,String image) {}
  private Staple row(java.sql.ResultSet r,int n) throws java.sql.SQLException {
   try {return new Staple(r.getLong("id"),r.getLong("kitchen_id"),r.getString("name"),r.getString("brand"),r.getString("notes"),(Long)r.getObject("ingredient_id"),Arrays.asList(json.readValue(r.getString("images"),String[].class)),false);}
   catch(Exception e){throw new java.sql.SQLException(e);}
@@ -27,6 +28,18 @@ public class StapleService {
  private boolean member(Long kitchen,Long user){return db.queryForObject("SELECT COUNT(*) FROM kitchen k JOIN group_member g ON g.group_id=k.group_id WHERE k.id=? AND g.user_id=?",Integer.class,kitchen,user)>0;}
  private String ownedCopy(String url,Long user){String copy=media.copyForOwner(url,user);media.requireOwned(copy,user);return copy;}
  public List<Staple> list(Long kitchen,Long user){kitchens.requireMember(kitchen,user);return db.query("SELECT * FROM kitchen_staple WHERE kitchen_id=? AND deleted=FALSE AND deleted_at IS NULL ORDER BY updated_at DESC,id DESC",this::row,kitchen).stream().map(s->editable(s,true)).toList();}
+ public List<StapleMatch> matches(Long kitchen,List<Long> ingredientIds,Long user){
+  kitchens.requireMember(kitchen,user);
+  if(ingredientIds==null||ingredientIds.isEmpty())return List.of();
+  List<Long> ids=ingredientIds.stream().filter(Objects::nonNull).distinct().limit(100).toList();
+  if(ids.isEmpty())return List.of();
+  String marks=String.join(",",java.util.Collections.nCopies(ids.size(),"?"));
+  List<Object> args=new ArrayList<>();args.add(kitchen);args.addAll(ids);
+  return db.query("SELECT id,ingredient_id,name,brand,JSON_UNQUOTE(JSON_EXTRACT(images,'$[0]')) AS image "
+      +"FROM kitchen_staple WHERE kitchen_id=? AND deleted=FALSE AND deleted_at IS NULL "
+      +"AND ingredient_id IN ("+marks+") ORDER BY ingredient_id,updated_at DESC,id DESC",
+      (rs,n)->new StapleMatch(rs.getLong("id"),rs.getLong("ingredient_id"),rs.getString("name"),rs.getString("brand"),rs.getString("image")),args.toArray());
+ }
  private Staple editable(Staple s,boolean v){return new Staple(s.id,s.kitchenId,s.name,s.brand,s.notes,s.ingredientId,s.images,v);}
  public Staple get(Long id,Long user){
   var rows=db.query("SELECT * FROM kitchen_staple WHERE id=? AND deleted=FALSE",this::row,id);

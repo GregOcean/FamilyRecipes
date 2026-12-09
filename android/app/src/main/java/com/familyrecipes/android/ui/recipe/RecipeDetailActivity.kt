@@ -33,6 +33,8 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var pendingAction:(()->Unit)?=null
     private var reactionBusy=false
     private var externalLinkAdapter: ExternalLinkDetailAdapter? = null
+    private var stapleMatchJob:Job?=null
+    private val stapleBadgeHosts=mutableMapOf<Long,MutableList<android.widget.LinearLayout>>()
     private fun Int.dp()=(this*resources.displayMetrics.density).toInt()
     private val contextKey get()="${com.familyrecipes.android.data.local.LocalStore.account}:${ApiClient.contentLanguage()}"
     private val editLauncher=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
@@ -91,16 +93,53 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun difficultyLabel(value:Int):String = when(value) {
+        1 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d517acb6)
+        2 -> UiStrings.s(com.familyrecipes.android.R.string.enum_bee8c357)
+        3 -> UiStrings.s(com.familyrecipes.android.R.string.enum_24ebacb2)
+        4 -> UiStrings.s(com.familyrecipes.android.R.string.enum_de4d8ec4)
+        5 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d6f39fd5)
+        else -> UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b)
+    }
+
+    private fun shareRecipeLink(recipe:Recipe) {
+        lifecycleScope.launch {
+            try {
+                android.widget.Toast.makeText(this@RecipeDetailActivity,
+                    getString(R.string.recipe_share_link_creating), android.widget.Toast.LENGTH_SHORT).show()
+                val share=Ui.data(ApiClient.getService().publicShareRecipe(recipe.id ?: recipeId))
+                val url=ApiClient.publicShareUrl(share.path)
+                val message=buildString {
+                    append(recipe.name)
+                    append('\n')
+                    append(url)
+                    append("\n\n")
+                    append(getString(R.string.recipe_share_signature))
+                }
+                val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type="text/plain"
+                    putExtra(android.content.Intent.EXTRA_SUBJECT,recipe.name)
+                    putExtra(android.content.Intent.EXTRA_TEXT,message)
+                }
+                startActivity(android.content.Intent.createChooser(send,getString(R.string.recipe_share_chooser)))
+            } catch(e:CancellationException) { throw e }
+              catch(e:Exception) { Ui.toast(this@RecipeDetailActivity,e) }
+        }
+    }
+
     private fun showMoreActions(recipe:Recipe) {
         val ui=com.familyrecipes.android.ui.design.Ui
         val sheet=com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val content=ui.box(this)
         content.addView(ui.text(this,getString(R.string.recipe_more_actions),22f,true))
-        fun action(label:String,icon:Int,run:()->Unit) {
+        fun action(label:String,icon:Int,requiresAuth:Boolean=true,run:()->Unit) {
             content.addView(ui.entry(this,label,"",icon) {
                 sheet.dismiss()
-                authenticated(run)
+                if(requiresAuth)authenticated(run) else run()
             })
+        }
+        action(getString(R.string.recipe_action_share_link),R.drawable.ic_share) {
+            shareRecipeLink(recipe)
         }
         action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_edit) {
             startActivity(android.content.Intent(this,EditRecipeActivity::class.java).putExtra("adapt_source_id",recipeId))
@@ -222,6 +261,19 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun loadStapleMatches(recipe: Recipe) {
+        val ids=recipe.ingredients.orEmpty().mapNotNull{it.ingredientId}.filter{it>0L}.distinct()
+        if(ids.isEmpty())return
+        stapleMatchJob=lifecycleScope.launch{
+            val matches=com.familyrecipes.android.util.StapleMatcher.load(ids)
+            if(matches.isEmpty())return@launch
+            stapleBadgeHosts.forEach{(id,hosts)->
+                matches[id]?.firstOrNull()?.let{com.familyrecipes.android.util.StapleMatcher.attach(this@RecipeDetailActivity,hosts,it)}
+            }
+        }
+    }
+
     private fun displayRecipe(recipe: Recipe) {
         binding.contentLayout.visibility = View.VISIBLE
         
@@ -240,6 +292,7 @@ class RecipeDetailActivity : AppCompatActivity() {
                 .load(com.familyrecipes.android.util.MediaImages.model(recipe.coverImage))
                 .signature(com.bumptech.glide.signature.ObjectKey(com.familyrecipes.android.data.local.PreferenceManager.userId))
                 .placeholder(R.drawable.placeholder_recipe)
+                .error(R.drawable.placeholder_recipe)
                 .into(binding.ivCover)
             binding.ivCover.visibility = View.VISIBLE
         } else {
@@ -308,6 +361,8 @@ class RecipeDetailActivity : AppCompatActivity() {
         checkCookingDiary(diaryEntry)
         recipe.sourceRecipeName?.let{binding.gallery.addView(ui.text(this,UiStrings.f(com.familyrecipes.android.R.string.adapted_value, it),15f))}
         if(!recipe.ingredients.isNullOrEmpty()) binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_ingredients),21f,true))
+        stapleMatchJob?.cancel()
+        stapleBadgeHosts.clear()
         recipe.ingredients.orEmpty().forEach{
             val row=ui.row(this).apply{setPadding(0,3.dp(),0,3.dp())}
             val name=it.ingredient?.name.orEmpty()
@@ -321,9 +376,18 @@ class RecipeDetailActivity : AppCompatActivity() {
             }
             row.addView(thumb,android.widget.LinearLayout.LayoutParams(36.dp(),36.dp()).apply{marginEnd=10.dp()})
             row.addView(ui.text(this,name,17f),android.widget.LinearLayout.LayoutParams(0,-2,1f))
+            it.ingredientId?.takeIf{id->id>0}?.let{id->
+                val host=android.widget.LinearLayout(this).apply{
+                    orientation=android.widget.LinearLayout.HORIZONTAL
+                    gravity=android.view.Gravity.CENTER_VERTICAL
+                }
+                row.addView(host,android.widget.LinearLayout.LayoutParams(-2,-2).apply{marginStart=6.dp()})
+                stapleBadgeHosts.getOrPut(id){mutableListOf()}.add(host)
+            }
             row.addView(ui.text(this,it.amount.orEmpty(),16f).apply{setTextColor(Ui.muted);maxWidth=(resources.displayMetrics.widthPixels*0.35f).toInt();setPadding(12.dp(),0,0,0)})
             binding.gallery.addView(row)
         }
+        loadStapleMatches(recipe)
         if(!recipe.steps.isNullOrEmpty()) binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_steps),21f,true))
         recipe.steps.orEmpty().forEach{step->
             binding.gallery.addView(ui.text(this,getString(R.string.review_recipe_step,step.stepNumber),15f,true).apply{setTextColor(Ui.blue);setPadding(0,16.dp(),0,6.dp())})
@@ -350,14 +414,7 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         
         if (recipe.difficulty != null) {
-            binding.tvDifficulty.text = when (recipe.difficulty) {
-                1 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d517acb6)
-                2 -> UiStrings.s(com.familyrecipes.android.R.string.enum_bee8c357)
-                3 -> UiStrings.s(com.familyrecipes.android.R.string.enum_24ebacb2)
-                4 -> UiStrings.s(com.familyrecipes.android.R.string.enum_de4d8ec4)
-                5 -> UiStrings.s(com.familyrecipes.android.R.string.enum_d6f39fd5)
-                else -> UiStrings.s(com.familyrecipes.android.R.string.ui_1622dc9b6b)
-            }
+            binding.tvDifficulty.text = difficultyLabel(recipe.difficulty)
             binding.tvDifficulty.visibility = View.VISIBLE
         } else {
             binding.tvDifficulty.visibility = View.GONE

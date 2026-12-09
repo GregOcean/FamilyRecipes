@@ -6,12 +6,14 @@ import com.familyrecipes.model.ChatShareRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 @RestController @RequestMapping("/api/staples")
 public class StapleController {
  @Autowired StapleService service;
  @Autowired com.familyrecipes.service.PublicStapleService publicShare;
  private Long user(HttpServletRequest r){return (Long)r.getAttribute("userId");}
  @GetMapping public Result<?> list(@RequestParam Long kitchenId,HttpServletRequest r){return Result.success(service.list(kitchenId,user(r)));}
+ @GetMapping("/matches") public Result<?> matches(@RequestParam Long kitchenId,@RequestParam(required=false) List<Long> ingredientIds,HttpServletRequest r){return Result.success(service.matches(kitchenId,ingredientIds,user(r)));}
  @GetMapping("/{id}") public Result<?> get(@PathVariable Long id,HttpServletRequest r){return Result.success(service.get(id,user(r)));}
  @PostMapping public Result<?> save(@RequestBody StapleService.Staple s,HttpServletRequest r){return Result.success(service.save(s,user(r)));}
  @DeleteMapping("/{id}") public Result<?> delete(@PathVariable Long id,HttpServletRequest r){service.delete(id,user(r));return Result.success();}

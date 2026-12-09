@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -379,7 +380,7 @@ class CookingModeActivity : AppCompatActivity() {
                 }
                 thumb.addView(image, FrameLayout.LayoutParams(-1, -1))
                 Glide.with(this).load(com.familyrecipes.android.util.MediaImages.model(item.coverImage))
-                    .placeholder(R.drawable.placeholder_recipe).centerCrop().into(image)
+                    .placeholder(R.drawable.placeholder_recipe).error(R.drawable.placeholder_recipe).centerCrop().into(image)
             } else {
                 thumb.addView(Ui.text(this, "🍲", 15f).apply {
                     gravity = Gravity.CENTER
@@ -705,10 +706,11 @@ class CookingModeActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
         }
 
-        if ((step.duration ?: 0) > 0) {
+        val suggestedSeconds = ((step.duration ?: 0).coerceAtLeast(0) * 60)
+        if (suggestedSeconds > 0) {
             content.addView(Ui.text(
                 this,
-                getString(R.string.cooking_mode_timer_suggested, step.duration),
+                getString(R.string.cooking_mode_timer_suggested, step.duration ?: 0),
                 13f,
                 true
             ).apply {
@@ -717,98 +719,91 @@ class CookingModeActivity : AppCompatActivity() {
             })
         }
 
-        val presets = listOf(1, 3, 5, 10, 15, 20, 30)
-        var selected = step.duration?.takeIf { it in presets } ?: 5
-        lateinit var customInput: EditText
-        val chips = mutableListOf<Pair<Int, TextView>>()
-        val chipRows = listOf(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            },
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-        )
-        fun paintChips() {
-            chips.forEach { (minutes, chip) ->
-                val active = minutes == selected
-                chip.setTextColor(if (active) Ui.onBlue else Ui.ink)
-                chip.background = GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
-                    setColor(if (active) Ui.primaryDark else Ui.surfaceAlt)
-                    setStroke(dp(1), if (active) Ui.primaryDark else Ui.outlineSoft)
+        fun timerPicker(max: Int, initial: Int): NumberPicker =
+            NumberPicker(this).apply {
+                minValue = 0
+                maxValue = max
+                value = initial.coerceIn(0, max)
+                wrapSelectorWheel = true
+                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                setBackgroundColor(Color.TRANSPARENT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    setSelectionDividerHeight(0)
+                }
+                setFormatter { String.format(Locale.US, "%02d", it) }
+                post {
+                    for (i in 0 until childCount) {
+                        val child = getChildAt(i)
+                        if (child is EditText) {
+                            child.setTextSize(30f)
+                            child.setTextColor(Ui.ink)
+                            child.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+                            child.setBackgroundColor(Color.TRANSPARENT)
+                            child.gravity = Gravity.CENTER
+                            child.setPadding(0, 0, 0, 0)
+                            child.isFocusable = false
+                            child.isClickable = false
+                        }
+                    }
                 }
             }
-        }
-        fun select(minutes: Int) {
-            selected = minutes
-            customInput.setText("")
-            customInput.clearFocus()
-            getSystemService(InputMethodManager::class.java)
-                ?.hideSoftInputFromWindow(customInput.windowToken, 0)
-            paintChips()
-        }
-        presets.forEachIndexed { index, minutes ->
-            val chip = TextView(this).apply {
-                text = getString(R.string.cooking_mode_minutes, minutes)
-                textSize = 14f
-                gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { select(minutes) }
-            }
-            chips += minutes to chip
-            val row = chipRows[if (index < 4) 0 else 1]
-            row.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginEnd = dp(8)
-            })
-        }
-        chipRows[0].getChildAt(3).layoutParams = (chipRows[0].getChildAt(3).layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0 }
-        chipRows[1].getChildAt(chipRows[1].childCount - 1).layoutParams =
-            (chipRows[1].getChildAt(chipRows[1].childCount - 1).layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0 }
-        content.addView(chipRows[0], LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(4)
-            bottomMargin = dp(6)
-        })
-        content.addView(chipRows[1], LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
-        })
 
-        val custom = EditText(this).apply {
-            hint = getString(R.string.cooking_mode_timer_custom_hint)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(InputFilter.LengthFilter(3))
-            textSize = 16f
-            setTextColor(Ui.ink)
-            setHintTextColor(Ui.muted)
-            minHeight = dp(48)
-            val suggested = step.duration ?: 0
-            if (suggested > 0 && suggested !in presets) setText(suggested.toString())
-        }
-        customInput = custom
-        custom.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                if (!s.isNullOrEmpty()) {
-                    selected = -1
-                    paintChips()
-                }
+        val remainingSeconds = current?.let {
+            (((it.endAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)).toInt()
+        } ?: 0
+        val initialTotal = if (remainingSeconds > 0) remainingSeconds
+        else suggestedSeconds.takeIf { it > 0 } ?: 300
+        val hourPicker = timerPicker(23, (initialTotal / 3600).coerceAtMost(23))
+        val minutePicker = timerPicker(59, (initialTotal % 3600) / 60)
+        val secondPicker = timerPicker(59, initialTotal % 60)
+
+        fun unitColumn(picker: NumberPicker, unit: String): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(picker, LinearLayout.LayoutParams(-1, dp(154)))
+                addView(Ui.text(this@CookingModeActivity, unit, 13f, true).apply {
+                    setTextColor(Ui.muted)
+                    gravity = Gravity.CENTER
+                    setPadding(0, 0, 0, 0)
+                }, LinearLayout.LayoutParams(-1, -2))
             }
-        })
-        if (custom.text.isNotEmpty()) selected = -1
-        val customRow = Ui.row(this)
-        customRow.addView(custom, LinearLayout.LayoutParams(0, -2, 1f))
-        customRow.addView(Ui.text(this, getString(R.string.cooking_mode_minutes_unit), 14f).apply {
-            setTextColor(Ui.muted)
-            setPadding(dp(8), 0, 0, 0)
-        })
-        content.addView(customRow, LinearLayout.LayoutParams(-1, -2))
-        paintChips()
+
+        val wheelCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Ui.surface)
+                setStroke(dp(1), Ui.pale)
+            }
+            addView(LinearLayout(this@CookingModeActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    unitColumn(hourPicker, getString(R.string.cooking_mode_timer_hour_unit)),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+                addView(
+                    unitColumn(minutePicker, getString(R.string.cooking_mode_timer_minute_unit)),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+                addView(
+                    unitColumn(secondPicker, getString(R.string.cooking_mode_timer_second_unit)),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(Ui.text(
+                this@CookingModeActivity,
+                getString(R.string.cooking_mode_timer_wheel_hint),
+                12f
+            ).apply {
+                setTextColor(Ui.muted)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(2), 0, 0)
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        content.addView(wheelCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !CookingTimerScheduler.canScheduleExactAlarms(this)
@@ -829,15 +824,15 @@ class CookingModeActivity : AppCompatActivity() {
             else R.string.cooking_mode_timer_start),
             true
         ) {
-            val minutes = custom.text.toString().toIntOrNull() ?: selected
-            if (minutes !in 1..180) {
+            val seconds = hourPicker.value * 3600 + minutePicker.value * 60 + secondPicker.value
+            if (seconds < 1) {
                 Toast.makeText(
                     this@CookingModeActivity,
                     getString(R.string.cooking_mode_timer_invalid),
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
-                startTimer(stepIndex, minutes)
+                startTimer(stepIndex, seconds)
                 sheet.dismiss()
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -846,7 +841,7 @@ class CookingModeActivity : AppCompatActivity() {
         sheet.show()
     }
 
-    private fun startTimer(stepIndex: Int, minutes: Int) {
+    private fun startTimer(stepIndex: Int, seconds: Int) {
         val recipe = recipe ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -859,7 +854,7 @@ class CookingModeActivity : AppCompatActivity() {
                 Toast.LENGTH_LONG
             ).show()
         }
-        CookingTimerScheduler.start(this, recipe, stepIndex, minutes)
+        CookingTimerScheduler.start(this, recipe, stepIndex, seconds)
         pager.adapter?.notifyItemChanged(stepIndex)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !CookingTimerScheduler.canScheduleExactAlarms(this)
@@ -1144,12 +1139,13 @@ class CookingModeActivity : AppCompatActivity() {
                 bottomMargin = dp(8)
             })
             Glide.with(this).load(com.familyrecipes.android.util.MediaImages.model(recipe.coverImage))
-                .placeholder(R.drawable.placeholder_recipe).centerCrop().into(cover)
+                .placeholder(R.drawable.placeholder_recipe).error(R.drawable.placeholder_recipe).centerCrop().into(cover)
         }
         content.addView(Ui.text(this, getString(R.string.cooking_mode_ingredients_title), 18f, true).apply {
             setPadding(0, dp(8), 0, dp(2))
         })
         val ingredients = recipe.ingredients.orEmpty()
+        val badgeHosts = mutableMapOf<Long, MutableList<LinearLayout>>()
         if (ingredients.isEmpty()) {
             content.addView(Ui.text(this, getString(R.string.cooking_mode_no_ingredients), 16f))
         } else {
@@ -1172,11 +1168,28 @@ class CookingModeActivity : AppCompatActivity() {
                 row.addView(Ui.text(this, name, 18f).apply {
                     setPadding(0, 0, 0, 0)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
+                item.ingredientId?.takeIf { it > 0L }?.let { id ->
+                    val host = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    row.addView(host, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                    badgeHosts.getOrPut(id) { mutableListOf() }.add(host)
+                }
                 row.addView(Ui.text(this, item.amount.orEmpty(), 16f).apply {
                     setTextColor(Ui.muted)
                     setPadding(0, 0, 0, 0)
                 })
                 content.addView(row)
+            }
+            if (badgeHosts.isNotEmpty()) lifecycleScope.launch {
+                val matches = com.familyrecipes.android.util.StapleMatcher.load(badgeHosts.keys)
+                if (!sheet.isShowing || matches.isEmpty()) return@launch
+                badgeHosts.forEach { (id, hosts) ->
+                    matches[id]?.firstOrNull()?.let {
+                        com.familyrecipes.android.util.StapleMatcher.attach(this@CookingModeActivity, hosts, it)
+                    }
+                }
             }
         }
         val overviewSteps = recipe.steps.orEmpty().sortedBy { it.stepNumber }
@@ -1322,6 +1335,7 @@ class CookingModeActivity : AppCompatActivity() {
                 Glide.with(this@CookingModeActivity)
                     .load(com.familyrecipes.android.util.MediaImages.model(imageUrl))
                     .placeholder(R.drawable.placeholder_recipe)
+                    .error(R.drawable.placeholder_recipe)
                     .centerCrop()
                     .into(image)
             }

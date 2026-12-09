@@ -57,6 +57,7 @@ interface ApiService {
     @POST("/api/recipes/{id}/records") suspend fun saveCookingRecord(@Path("id") id:Long,@Body record:CookingRecord):Response<ApiResponse<Unit>>
     @POST("/api/fridge/items/{id}/status") suspend fun changeStockStatus(@Path("id") id:Long,@Body body:Map<String,String>):Response<ApiResponse<Unit>>
     @GET("/api/staples") suspend fun staples(@Query("kitchenId") kitchen:Long):Response<ApiResponse<List<KitchenStaple>>>
+    @GET("/api/staples/matches") suspend fun matchStaples(@Query("kitchenId") kitchen:Long,@Query("ingredientIds") ingredientIds:List<Long>):Response<ApiResponse<List<StapleMatch>>>
     @GET("/api/staples/{id}") suspend fun staple(@Path("id") id:Long):Response<ApiResponse<KitchenStaple>>
     @POST("/api/staples") suspend fun saveStaple(@Body item:KitchenStaple):Response<ApiResponse<KitchenStaple>>
     @DELETE("/api/staples/{id}") suspend fun deleteStaple(@Path("id") id:Long):Response<ApiResponse<Unit>>
@@ -130,6 +131,8 @@ interface ApiService {
     @DELETE("/api/recipes/{id}")
     suspend fun deleteRecipe(@Path("id") id: Long): Response<ApiResponse<Unit>>
 
+    @POST("/api/recipes/{id}/public-share")
+    suspend fun publicShareRecipe(@Path("id") id:Long):Response<ApiResponse<PublicRecipeShare>>
     @GET("/api/recipes/{id}")
     suspend fun getRecipeDetail(@Path("id") id: Long, @Header("X-Content-Original") original: Boolean = false): Response<ApiResponse<Recipe>>
 
@@ -252,6 +255,9 @@ interface ApiService {
     // ========== 食材相关 ==========
     @GET("/api/fridge/ingredients/search")
     suspend fun searchIngredients(@Query("keyword") keyword: String): Response<ApiResponse<List<Ingredient>>>
+
+    @GET("/api/fridge/ingredients/{id}")
+    suspend fun getIngredient(@Path("id") id: Long): Response<ApiResponse<Ingredient>>
 
     @GET("/api/fridge/ingredients/preview")
     suspend fun previewIngredient(@Query("name") name: String): Response<ApiResponse<Ingredient>>

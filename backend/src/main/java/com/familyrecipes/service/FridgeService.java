@@ -248,6 +248,12 @@ public class FridgeService {
         return ingredientMapper.searchByName(keyword);
     }
 
+    public Ingredient getIngredient(Long id) {
+        Ingredient ingredient = ingredientMapper.findById(id);
+        if (ingredient == null) throw new com.familyrecipes.common.ApiException(404, "食材不存在");
+        return ingredient;
+    }
+
     /**
      * 创建食材（如果不存在）
      */

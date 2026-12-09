@@ -88,8 +88,17 @@ public class AuthController {
     @PostMapping("/registration-code")
     public Result<java.util.Map<String,Integer>> sendRegistrationCode(@jakarta.validation.Valid @RequestBody CodeRequest request,
             HttpServletRequest httpRequest) {
-        emailCodes.sendRegistrationCode(request.getEmail(), com.familyrecipes.util.ClientAddress.of(httpRequest));
+        emailCodes.sendRegistrationCode(request.getEmail(), com.familyrecipes.util.ClientAddress.of(httpRequest),
+                requestLanguage(httpRequest));
         return Result.success(java.util.Map.of("expires_in",600,"retry_after",60));
+    }
+
+    /** 注册验证码邮件按客户端 Accept-Language 出中/英两版，默认中文。 */
+    static String requestLanguage(HttpServletRequest request) {
+        String header = request.getHeader("Accept-Language");
+        if (header == null || header.isBlank()) return "zh";
+        String preferred = header.split(",")[0].trim().toLowerCase(java.util.Locale.ROOT);
+        return preferred.startsWith("en") ? "en" : "zh";
     }
     @Autowired private com.familyrecipes.service.PasswordResetService passwordReset;
     @PostMapping("/password-reset-code")

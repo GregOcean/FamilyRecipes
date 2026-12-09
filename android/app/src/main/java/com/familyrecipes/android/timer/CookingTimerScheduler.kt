@@ -98,7 +98,7 @@ object CookingTimerScheduler {
         manager.createNotificationChannel(ringing)
     }
 
-    fun start(context: Context, recipe: Recipe, stepIndex: Int, minutes: Int): ActiveTimer {
+    fun start(context: Context, recipe: Recipe, stepIndex: Int, seconds: Int): ActiveTimer {
         val recipeId = recipe.id ?: 0L
         val targetId = timerId(recipeId, stepIndex)
         val previous = timers(context)
@@ -110,7 +110,7 @@ object CookingTimerScheduler {
             recipeName = recipe.name,
             stepIndex = stepIndex,
             stepNumber = stepIndex + 1,
-            endAt = now + minutes.coerceIn(1, 180) * 60_000L,
+            endAt = now + seconds.coerceIn(1, 24 * 60 * 60 - 1) * 1_000L,
             requestCode = requestCode(targetId)
         )
         save(context, previous.filterNot { it.id == targetId } + timer)

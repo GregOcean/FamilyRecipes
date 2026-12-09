@@ -32,7 +32,7 @@ import com.familyrecipes.android.data.local.LocalStore
 
 class MainActivity : AppCompatActivity() {
     private lateinit var drawer: DrawerLayout
-    private lateinit var recipeSearch: com.google.android.material.button.MaterialButton
+    private lateinit var recipeSearch: TextView
     private lateinit var inventorySearch: EditText
     private lateinit var messageSearch: EditText
     private lateinit var headerSpacer: android.view.View
@@ -101,21 +101,40 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Ui.primaryDark)
             minHeight = 0
             minimumHeight = 0
+            setPadding(4.dp(), 0, 4.dp(), 0)
             background = null
             stateListAnimator = null
             elevation = 0f
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        top.addView(kitchenLabel, LinearLayout.LayoutParams(112.dp(), -2))
-        recipeSearch=Ui.button(this,getString(R.string.recipe_search_short)){openRecipeSearch()}.apply {
-            maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;textSize=14f
-            setIconResource(R.drawable.ic_search);iconSize=18.dp();iconPadding=5.dp()
-            iconTint=android.content.res.ColorStateList.valueOf(Ui.ink)
+        top.addView(kitchenLabel, LinearLayout.LayoutParams(126.dp(), -2))
+        recipeSearch=TextView(this).apply {
+            text=getString(R.string.recipe_search_short)
+            maxLines=1
+            ellipsize=android.text.TextUtils.TruncateAt.END
+            textSize=14f
+            typeface=android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.NORMAL)
             setTextColor(Ui.muted)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Ui.surface)
-            strokeColor = android.content.res.ColorStateList.valueOf(Ui.outline)
-            strokeWidth = 1.dp()
+            setCompoundDrawablesRelativeWithIntrinsicBounds(
+                androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_search)
+                    ?.mutate()?.apply {
+                        setTint(Ui.ink)
+                        setBounds(0, 0, 18.dp(), 18.dp())
+                    },
+                null, null, null)
+            compoundDrawablePadding=7.dp()
+            background=android.graphics.drawable.GradientDrawable().apply {
+                shape=android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius=20.dp().toFloat()
+                setColor(Ui.surface)
+                setStroke(1.dp(), Ui.outline)
+            }
             setPadding(12.dp(),0,12.dp(),0)
             gravity=Gravity.START or Gravity.CENTER_VERTICAL
+            isClickable=true
+            isFocusable=true
+            setOnClickListener{openRecipeSearch()}
         }
         top.addView(recipeSearch,LinearLayout.LayoutParams(0,40.dp(),1f).apply{marginEnd=4.dp()})
         inventorySearch = EditText(this).apply {
@@ -225,7 +244,6 @@ class MainActivity : AppCompatActivity() {
         })
         drawer.addView(shell, DrawerLayout.LayoutParams(-1, -1))
         val panel = Ui.box(this,12)
-        panel.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_3e90c5117d), 24f, true).apply { setTextColor(Ui.ink); setPadding(8.dp(), 2.dp(), 8.dp(), 8.dp()) })
         fun section(label: String) {
             panel.addView(Ui.text(this, label, 13f, true).apply {
                 setTextColor(Ui.muted)
@@ -258,6 +276,9 @@ class MainActivity : AppCompatActivity() {
         }
         entry(getString(R.string.preferences_title), R.drawable.ic_favorite_border) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
+        }
+        entry(UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd), R.drawable.ic_history) {
+            startActivity(Intent(this, com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))
         }
         entry(getString(R.string.nav_my_orders), R.drawable.ic_ui_order) {
             mealTab = "order"
@@ -586,7 +607,10 @@ class MainActivity : AppCompatActivity() {
             filters=arrayOf(android.text.InputFilter.LengthFilter(100))
             selectAll()
         }
-        val box=Ui.box(this,16).apply{addView(input)}
+        val box=Ui.box(this,24).apply{
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            addView(input)
+        }
         val dialog=androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.recipe_search_short).setView(box)
             .setPositiveButton(R.string.recipe_search_short){_,_->recipes.performSearch(input.text.toString().trim())}

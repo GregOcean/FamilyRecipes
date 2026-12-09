@@ -166,6 +166,11 @@ public class FridgeController {
         return Result.success(ingredients);
     }
 
+    @GetMapping("/ingredients/{id}")
+    public Result<Ingredient> ingredient(@PathVariable Long id) {
+        return Result.success(fridgeService.getIngredient(id));
+    }
+
     @GetMapping("/ingredients/preview")
     public Result<Ingredient> previewIngredient(@RequestParam String name) {
         return Result.success(fridgeService.previewIngredient(name));

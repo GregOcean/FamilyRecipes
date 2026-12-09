@@ -31,4 +31,13 @@
 <string name="menu_send">应用内转发</string>
 <string name="menu_quick">这次吃什么</string>
 <string name="menu_input_hint">想吃什么？每行一道菜，可写“菜名：需要购买的食材”</string>
+<string name="staple_match_badge">常用品</string>
+<string name="staple_match_open">打开厨房常用品：%1$s</string>
+<string name="staple_link_ingredient">关联食材</string>
+<string name="staple_link_none">未关联食材</string>
+<string name="staple_link_title">选择关联食材</string>
+<string name="staple_link_search">搜索食材</string>
+<string name="staple_link_clear">清除关联</string>
+<string name="staple_link_value">已关联：%1$s</string>
+<string name="staple_link_empty">没有匹配食材</string>
 </resources>

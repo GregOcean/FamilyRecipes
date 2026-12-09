@@ -34,6 +34,9 @@ public class EmailVerificationService {
         } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
     }
     public void sendRegistrationCode(String rawEmail, String address) {
+        sendRegistrationCode(rawEmail, address, "zh");
+    }
+    public void sendRegistrationCode(String rawEmail, String address, String language) {
         String email = normalize(rawEmail);
         long now = clock.millis();
         String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
@@ -60,7 +63,7 @@ public class EmailVerificationService {
                 digest, now, now + 600000, emailCount == 0 ? now : emailStart, emailCount + 1, email);
         });
         try {
-            mail.send(email, code);
+            mail.send(email, code, language);
             db.update("UPDATE registration_email_code SET active=TRUE WHERE email=? AND code_hash=? AND consumed=FALSE", email, digest);
         } catch (org.springframework.mail.MailException e) {
             // Failed delivery may retry immediately; hourly abuse limits still count attempts.

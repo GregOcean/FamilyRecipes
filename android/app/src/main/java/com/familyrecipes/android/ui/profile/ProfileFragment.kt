@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.familyrecipes.android.data.local.PreferenceManager
@@ -89,7 +91,15 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         isLoginMode=savedInstanceState?.getBoolean("login_mode",true) ?: true
+        // 切换语言会触发 Activity 重建，这里恢复已输入的内容（密码不写入 Bundle）。
+        savedInstanceState?.let { state ->
+            state.getString("login_email")?.takeIf { it.isNotEmpty() }?.let { binding.etEmail.setText(it) }
+            state.getString("login_username")?.takeIf { it.isNotEmpty() }?.let { binding.etUsername.setText(it) }
+            state.getString("login_code")?.takeIf { it.isNotEmpty() }?.let { binding.etVerificationCode.setText(it) }
+        }
         binding.btnSendCode.setOnClickListener { requestRegistrationCode() }
+        binding.tvLoginLanguageZh.setOnClickListener { switchUiLanguage("zh-CN") }
+        binding.tvLoginLanguageEn.setOnClickListener { switchUiLanguage("en") }
         binding.etEmail.doAfterTextChanged { binding.etVerificationCode.setText("");refreshCodeButton() }
         checkLoginStatus()
     }
@@ -110,10 +120,46 @@ class ProfileFragment : Fragment() {
     private fun showLoginPage() {
         binding.layoutLogin.visibility = View.VISIBLE
         binding.layoutProfile.visibility = View.GONE
-        
+        binding.layoutLoginLanguage.visibility = View.VISIBLE
+
         renderLoginMode()
+        styleLoginLanguage()
         setupLoginListeners()
         addSwitchCancelButton()
+    }
+
+    /** 登录/注册页右上角的中文 / EN 切换，与设置页的“应用语言”共用同一份语言设置。 */
+    private fun currentUiLanguage():String {
+        val locales=AppCompatDelegate.getApplicationLocales()
+        return if(locales.isEmpty) java.util.Locale.getDefault().language else locales[0]?.language ?: "zh"
+    }
+
+    private fun styleLoginLanguage() {
+        val c=requireContext()
+        val english=currentUiLanguage()=="en"
+        binding.layoutLoginLanguage.background=android.graphics.drawable.GradientDrawable().apply{
+            setColor(Ui.surface);cornerRadius=c.dp(18).toFloat();setStroke(c.dp(1),Ui.outline)
+        }
+        fun pill(target:TextView,active:Boolean,label:String) {
+            target.text=label
+            target.setTextColor(if(active) Ui.onBlue else Ui.ink)
+            target.background=android.graphics.drawable.GradientDrawable().apply{
+                cornerRadius=c.dp(15).toFloat()
+                setColor(if(active) Ui.blue else android.graphics.Color.TRANSPARENT)
+            }
+            target.isClickable=true
+            target.isFocusable=true
+            target.contentDescription=label
+        }
+        pill(binding.tvLoginLanguageZh,!english,"中文")
+        pill(binding.tvLoginLanguageEn,english,"EN")
+    }
+
+    private fun switchUiLanguage(tag:String) {
+        val current=currentUiLanguage()
+        if((tag=="en")==(current=="en")) return
+        // 切换后会跟随配置变化重建界面，输入内容在 onSaveInstanceState 里保留。
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
     }
 
     /** 切换账号是独立页面，未完成登录前当前账号保持不变；这里提供返回入口。 */
@@ -142,6 +188,7 @@ class ProfileFragment : Fragment() {
     private fun showProfilePage() {
         binding.layoutLogin.visibility=View.GONE
         binding.layoutProfile.visibility=View.VISIBLE
+        binding.layoutLoginLanguage.visibility=View.GONE
         if(quickLinksAdded)return
         quickLinksAdded=true
         val c=requireContext()
@@ -199,7 +246,6 @@ class ProfileFragment : Fragment() {
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_4fa105b9e2),20f,true))
         root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.cooking_records_title),c.getString(com.familyrecipes.android.R.string.cooking_records_subtitle),R.drawable.ic_clock_filled){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_favorite_border){startActivity(Intent(c,PreferencesActivity::class.java))})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd),UiStrings.s(com.familyrecipes.android.R.string.ui_f3a4f9ea11),R.drawable.ic_history){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_c3af9f8f1d),UiStrings.s(com.familyrecipes.android.R.string.ui_a1d036fe76),R.drawable.ic_ui_draft){startActivity(Intent(c,com.familyrecipes.android.ui.profile.RecentlyDeletedActivity::class.java))})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),UiStrings.s(com.familyrecipes.android.R.string.ui_c86435dc69),R.drawable.ic_settings){startActivity(Intent(c,com.familyrecipes.android.ui.settings.SettingsActivity::class.java))},LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(10)})
         loadRecipeCounts()
@@ -257,6 +303,11 @@ class ProfileFragment : Fragment() {
 
     override fun onSaveInstanceState(outState:Bundle) {
         outState.putBoolean("login_mode",isLoginMode)
+        _binding?.let { b ->
+            outState.putString("login_email",b.etEmail.text?.toString().orEmpty())
+            outState.putString("login_username",b.etUsername.text?.toString().orEmpty())
+            outState.putString("login_code",b.etVerificationCode.text?.toString().orEmpty())
+        }
         super.onSaveInstanceState(outState)
     }
 

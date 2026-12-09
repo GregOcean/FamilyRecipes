@@ -1,11 +1,13 @@
 <resources>
     <string name="filter_source">Source</string>
-    <string name="source_all">All</string>
-    <string name="source_created">Created by me</string>
-    <string name="source_known">I can cook</string>
-    <string name="source_favorites">My favorites</string>
-    <string name="source_shared">Shared with me</string>
+    <string name="source_all">Any</string>
+    <string name="source_created">Mine</string>
+    <string name="source_known">Can cook</string>
+    <string name="source_favorites">Saved</string>
+    <string name="source_shared">Shared</string>
     <string name="source_selected_count">%1$d selected</string>
     <string name="recipe_search_short">Search recipes</string>
     <string name="recipe_search_clear">Clear search</string>
+    <string name="recipe_empty_created">You haven\'t created any recipes yet. Tap + to add your first one.</string>
+    <string name="recipe_empty_add">No matching recipes. Try broader filters, or tap + to add one.</string>
 </resources>

@@ -27,7 +27,6 @@
     <string name="cooking_mode_timer_title">第 %1$d 步计时</string>
     <string name="cooking_mode_timer_hint">选择时长，到时间会通知并响铃。</string>
     <string name="cooking_mode_timer_suggested">菜谱建议 %1$d 分钟</string>
-    <string name="cooking_mode_timer_custom_hint">自定义分钟</string>
     <string name="cooking_mode_timer_start">开始计时</string>
     <string name="cooking_mode_timer_restart">重新计时</string>
     <string name="cooking_mode_timer_cancel">取消计时</string>
@@ -37,7 +36,11 @@
     <string name="cooking_mode_timer_exact_hint">系统未允许精确闹钟；应用被系统关闭时，响铃可能略有延迟。</string>
     <string name="cooking_mode_timer_exact_settings">去开启精确闹钟</string>
     <string name="cooking_mode_timer_notification_hint">请允许通知，计时结束才能提醒你。</string>
-    <string name="cooking_mode_timer_invalid">请输入 1-180 分钟</string>
+    <string name="cooking_mode_timer_invalid">请选择至少 1 秒</string>
+    <string name="cooking_mode_timer_hour_unit">时</string>
+    <string name="cooking_mode_timer_minute_unit">分</string>
+    <string name="cooking_mode_timer_second_unit">秒</string>
+    <string name="cooking_mode_timer_wheel_hint">上下滑动选择时长</string>
     <string name="cooking_mode_timer_recipe">这道菜</string>
     <string name="cooking_mode_cover_image">封面图</string>
     <string name="cooking_mode_minutes">%1$d 分钟</string>

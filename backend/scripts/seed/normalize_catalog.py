@@ -4,9 +4,92 @@ import hashlib
 import html
 import json
 import re
+import urllib.parse
 from pathlib import Path
 from collect_open_sources import OUT, write_json
 from recipe_text import clean as clean_artifacts, strip_templates
+
+IMAGE_REF = re.compile(r"!\[[^\]]*\]\(((?:[^()\n]|\([^()]*\))+)\)")
+
+
+def image_refs(text):
+    return [match.group(1).strip().split(' "')[0].strip('<>') for match in IMAGE_REF.finditer(text)]
+
+
+def numbered_blocks(text):
+    starts = list(re.finditer(r'(?m)^\s*\d+[.)]\s+', text))
+    return [text[start.start():(starts[i + 1].start() if i + 1 < len(starts) else len(text))]
+            for i, start in enumerate(starts)]
+
+
+def map_step_images(raw, procedure, steps, media, source, raw_markdown):
+    """Attach only images whose source position clearly belongs to a numbered step.
+
+    HowToCook has two common layouts: an image directly under every numbered step, or a
+    gallery dumped after the last step. We use inline placement first; a trailing gallery is
+    matched in source order, one photo per step. Extra photos stay in the gallery.
+    """
+    if source != 'HowToCook' or not steps or not media:
+        return {}
+    by_local = {item['local_path']: item for item in media if item.get('local_path')}
+    if not by_local:
+        return {}
+    source_root = (OUT / 'howtocook' / 'raw').resolve()
+    raw_file = (OUT / raw_markdown).resolve()
+    mapping = {}
+
+    def resolve(ref):
+        if urllib.parse.urlparse(ref).scheme:
+            return None
+        local = (raw_file.parent / urllib.parse.unquote(ref)).resolve()
+        if not local.is_relative_to(source_root):
+            return None
+        relative = str(local.relative_to(OUT.resolve()))
+        return relative if relative in by_local else None
+
+    blocks = numbered_blocks(procedure)
+    for index, block in enumerate(blocks):
+        refs = image_refs(block)
+        # More than one image at the end of a step is usually a gallery, not one step photo.
+        if len(refs) != 1:
+            continue
+        target = index if len(blocks) == len(steps) else None
+        if target is None:
+            text = clean(re.sub(r'^\s*\d+[.)]\s+', '', block), False)
+            for position, step in enumerate(steps):
+                description = step.get('description') or ''
+                if description and (description == text or description in text or text in description):
+                    target = position
+                    break
+        if target is None or target >= len(steps) or target in mapping:
+            continue
+        for ref in refs:
+            relative = resolve(ref)
+            if relative:
+                mapping[target] = relative
+                break
+
+    # Some recipes dump all photos after the last step. Match those in source order,
+    # one photo per step; extra photos stay in the gallery.
+    if not mapping and blocks:
+        trailing = []
+        for ref in image_refs(blocks[-1]):
+            relative = resolve(ref)
+            if relative and relative not in trailing:
+                trailing.append(relative)
+        cover = media[0].get('local_path')
+        trailing = [path for path in trailing if path != cover]
+        if len(trailing) > 1:
+            for index, path in enumerate(trailing[:len(steps)]):
+                mapping[index] = path
+
+    # Some recipes put the cover first and then exactly one photo per step at the end.
+    if not mapping and len(media) - 1 == len(steps):
+        for index in range(len(steps)):
+            path = media[index + 1].get('local_path')
+            if path:
+                mapping[index] = path
+    return mapping
 
 
 def clean(text, wiki=False):
@@ -33,7 +116,7 @@ def sections(text,wiki=False):
 
 def normalize(r):
     source=r['source']; recipe={'name':r['title'].removeprefix('Cookbook:').removesuffix('的做法'),'visibility':'public'}
-    ingredients=[]; steps=[]; tags=[]; gaps=[]; media=[]
+    ingredients=[]; steps=[]; tags=[]; gaps=[]; media=[]; raw=''; procedure=''
     if source=='UniTools':
         row=r['original'];recipe.update(description=row['summary']['en'],servings=row.get('baseServings'),cooking_time=(row.get('prepMinutes') or 0)+(row.get('cookMinutes') or 0))
         ingredients=[dict(name=i['name']['en'],amount=str(i.get('quantity') or '')+' '+(i.get('unit') or '')+(' ('+i['note']['en']+')' if i.get('note') else ''),is_main=False) for i in row['ingredients']]
@@ -81,13 +164,29 @@ def normalize(r):
             elif lic in ('cc0','cc0-1.0','public-domain'):metadata['license_url']='https://creativecommons.org/publicdomain/zero/1.0/'
             else:continue
         metadata['sha256']=hashlib.sha256(file.read_bytes()).hexdigest()
+        if any(existing.get('local_path')==metadata.get('local_path') for existing in media):
+            continue
         media.append(metadata)
+    step_images=map_step_images(raw,procedure,steps,media,source,r.get('raw_markdown',''))
+    by_local={item['local_path']:item for item in media if item.get('local_path')}
+    for index,path in step_images.items():
+        if index>=len(steps) or path not in by_local:continue
+        steps[index]['image']='local:'+path
+        by_local[path]['role']='step'
+        by_local[path]['step_number']=index+1
     if media:
-        # A lead photo is a display cover; other photos are gallery images, not fabricated step images.
-        recipe['cover_image']='local:'+media[0]['local_path']
-        recipe['images']=[dict(url='local:'+i['local_path'],category='cover' if n==0 else 'screenshot',position=n) for n,i in enumerate(media[:30])]
+        # A lead photo is a display cover. Images that clearly belong to a numbered step are
+        # stored on the step and removed from the gallery; ambiguous photos stay in the gallery.
+        cover=media[0]['local_path']
+        cover_meta=by_local.get(cover)
+        if cover_meta:cover_meta['role']='cover'
+        used=set(step_images.values())
+        gallery=[item for item in media if item['local_path'] not in used or item['local_path']==cover]
+        recipe['cover_image']='local:'+cover
+        recipe['images']=[dict(url='local:'+item['local_path'],category='cover' if n==0 else 'screenshot',position=n) for n,item in enumerate(gallery[:30])]
     else:gaps.append('no_verified_cover')
-    gaps.append('no_verified_step_photo')
+    if step_images:gaps=[gap for gap in gaps if gap!='no_verified_step_photo']
+    else:gaps.append('no_verified_step_photo')
     if len(recipe['name'])>100 or not recipe['name']:return None,'invalid title length'
     if len(steps)>100 or any(len(s['description'])>10000 for s in steps):return None,'step length/count exceeds application limits'
     if recipe.get('cooking_time')==0:recipe.pop('cooking_time')
@@ -126,7 +225,7 @@ def main():
             else:skipped.append(dict(source=r['source'],id=r['source_id'],reason=error))
     (target/'recipes.jsonl').write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in records))
     report=dict(records=len(records),sources={s:sum(r['provenance']['source']==s for r in records) for s in ('HowToCook','UniTools','Wikibooks')},
-        with_cover=sum(bool(r['recipe'].get('cover_image')) for r in records),with_verified_step_photo=0,skipped=skipped,
+        with_cover=sum(bool(r['recipe'].get('cover_image')) for r in records),with_verified_step_photo=sum(any(s.get('image') for s in r['steps']) for r in records),skipped=skipped,
         note='No popularity ranking or deduplication. Incomplete media explicitly retained as gaps; no invented steps/photos.')
     write_json(target/'report.json',report);print(json.dumps({k:v for k,v in report.items() if k!='skipped'},ensure_ascii=False))
 
