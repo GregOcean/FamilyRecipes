@@ -27,18 +27,18 @@ public class AchievementService {
 
   public static final List<Definition> DEFINITIONS =
       List.of(
-          new Definition("first_recipe", "📖", "第一道菜谱", "First recipe", "创建你的第一道菜谱", "Create your first recipe", 1, "recipes", "#F2A93B"),
-          new Definition("recipe_ten", "🍲", "私房十道", "Ten dishes", "拥有 10 道自己的菜谱", "Keep 10 recipes of your own", 10, "recipes", "#E07A3F"),
-          new Definition("first_cook", "🔥", "第一次下厨", "First cook", "第一次做菜并留下记录", "Cook a recipe and log it", 1, "cooks", "#D9564A"),
-          new Definition("cook_ten", "🥘", "厨房常客", "Kitchen regular", "累计做菜 10 次", "Cook 10 times in total", 10, "cooks", "#C2493F"),
-          new Definition("cook_thirty", "👨‍🍳", "掌勺大厨", "Head chef", "累计做菜 30 次", "Cook 30 times in total", 30, "cooks", "#8E3B34"),
-          new Definition("first_friend", "🤝", "第一位好友", "First friend", "和家人或朋友成为好友", "Add your first friend", 1, "friends", "#3F8E7A"),
-          new Definition("first_family_group", "🏠", "有了家庭群", "Family group", "创建或加入第一个家庭群", "Create or join a family group", 1, "groups", "#2F7D8C"),
-          new Definition("first_menu", "🧾", "第一份菜单", "First menu", "创建第一份点菜或备菜", "Plan your first menu", 1, "menus", "#7A6BC4"),
-          new Definition("first_share", "📤", "第一次分享", "First share", "把菜谱分享到群里或做成公开链接", "Share a recipe with the family", 1, "shares", "#4C6FBF"),
-          new Definition("first_staple", "🧂", "常用品入库", "Pantry started", "第一次记录厨房常用品", "Add your first pantry item", 1, "staples", "#B08A3E"),
-          new Definition("first_favorite", "⭐", "第一颗星", "First favourite", "收藏第一道喜欢的菜", "Save your first favourite dish", 1, "favorites", "#C9A227"),
-          new Definition("first_preference", "🌿", "记录口味", "Taste noted", "第一次记录自己或家人的口味偏好", "Note a taste preference", 1, "preferences", "#5C8F4A"));
+          new Definition("first_recipe", "📖", "开卷有食", "First page", "创建你的第一道菜谱", "Create your first recipe", 1, "recipes", "#F2A93B"),
+          new Definition("first_link", "🌊", "海纳百川", "All rivers in", "给菜谱添加一条外部教程链接", "Add an external link to a recipe", 1, "links", "#3D7EA6"),
+          new Definition("first_cook", "🔥", "牛刀小试", "First cut", "第一次做菜并留下记录", "Cook a recipe and log it", 1, "cooks", "#D9564A"),
+          new Definition("cook_thirty", "👨‍🍳", "炉火纯青", "Forged in fire", "累计做菜 30 次", "Cook 30 times in total", 30, "cooks", "#8E3B34"),
+          new Definition("first_friend", "🤝", "高山流水", "Kindred spirit", "和家人或朋友成为好友", "Add your first friend", 1, "friends", "#3F8E7A"),
+          new Definition("first_family_group", "🏠", "阖家团圆", "Family reunion", "创建或加入第一个家庭群", "Create or join a family group", 1, "groups", "#2F7D8C"),
+          new Definition("first_menu", "🧾", "未雨绸缪", "Plan ahead", "创建第一份点菜或备菜", "Plan your first menu", 1, "menus", "#7A6BC4"),
+          new Definition("first_share", "📤", "广而告之", "Spread the word", "把菜谱分享到群里或做成公开链接", "Share a recipe with the family", 1, "shares", "#4C6FBF"),
+          new Definition("first_staple", "🧂", "积谷防饥", "Stock the larder", "第一次记录厨房常用品", "Add your first pantry item", 1, "staples", "#B08A3E"),
+          new Definition("first_favorite", "⭐", "情有独钟", "One favourite", "收藏第一道喜欢的菜", "Save your first favourite dish", 1, "favorites", "#C9A227"),
+          new Definition("first_preference", "🌿", "投其所好", "To each their taste", "第一次记录自己或家人的口味偏好", "Note a taste preference", 1, "preferences", "#5C8F4A"),
+          new Definition("first_tag", "🏷️", "口碑载道", "Word of mouth", "收到家人给你的第一个标签", "Receive your first tag", 1, "tags", "#C05C86"));
 
   @Autowired JdbcTemplate db;
 
@@ -57,6 +57,9 @@ public class AchievementService {
     m.put("shares", count("SELECT (SELECT COUNT(*) FROM recipe_chat_share WHERE shared_by=?)+(SELECT COUNT(*) FROM recipe_share WHERE created_by=?)", user, user));
     m.put("staples", count("SELECT COUNT(*) FROM kitchen_staple WHERE created_by=? AND deleted=0", user));
     m.put("favorites", count("SELECT COUNT(*) FROM user_favorite WHERE user_id=?", user));
+    m.put("links", count("SELECT COUNT(*) FROM external_recipe e JOIN recipe r ON r.id=e.recipe_id "
+        + "WHERE e.added_by=? AND r.deleted_at IS NULL", user));
+    m.put("tags", count("SELECT COUNT(*) FROM user_tag WHERE target_user_id=?", user));
     m.put("preferences", count("SELECT COUNT(*) FROM user_preference WHERE author_id=?", user));
     return m;
   }
