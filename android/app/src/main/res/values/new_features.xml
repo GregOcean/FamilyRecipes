@@ -39,7 +39,7 @@
 <string name="kitchen_group_label">所属群组：%1$s</string>
 <string name="app_version">版本</string>
 <string name="about_title">软件说明</string>
-<string name="about_description">家肴，随时随地，家的味道。收藏菜谱、管理厨房食材，与同伴点菜、备菜和交流。切换厨房会切换库存及相关安排；菜谱支持公开或群组可见。</string>
+<string name="about_description">家肴，三餐四季，岁月静好。收藏菜谱、管理厨房食材，与同伴点菜、备菜和交流。切换厨房会切换库存及相关安排；菜谱支持公开或群组可见。</string>
 <string name="about_learning_sources">知识内容来源</string>
 <string name="about_learning_note">学习内容采用 Unlicense，做了离线打包与版式调整。</string>
 <string name="meal_dish_list">菜品清单</string>
