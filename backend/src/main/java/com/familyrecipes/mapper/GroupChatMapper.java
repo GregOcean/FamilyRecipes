@@ -37,6 +37,10 @@ public interface GroupChatMapper {
             "WHERE gm.user_id = #{userId} " +
             "ORDER BY g.updated_at DESC")
     List<GroupChat> getUserGroups(@Param("userId") Long userId);
+
+    @Select("SELECT COUNT(*) FROM group_chat g JOIN group_member m ON m.group_id=g.id "
+        + "WHERE m.user_id=#{userId} AND g.personal=1")
+    int countPersonalGroups(@Param("userId") Long userId);
     
     /**
      * 更新群组信息

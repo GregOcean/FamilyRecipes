@@ -22,7 +22,10 @@ public class KitchenService {
         // Serialize first-use initialization across concurrent requests for the same account.
         if (users.lockId(userId) == null) throw new ApiException(404,"用户不存在");
         List<Kitchen> existing = kitchens.list(userId);
-        if (existing.isEmpty()) createPersonalKitchen(defaultName("个人厨房","Personal kitchen"), userId);
+        // 老用户的历史默认群可能已经拉过人（迁移时故意没标记成个人空间），
+        // 这种情况下补一个只属于自己的空间，老群保持普通家庭群不动。
+        if (existing.isEmpty() || groups.countPersonalGroups(userId) == 0)
+            createPersonalKitchen(defaultName("个人厨房","Personal kitchen"), userId);
         return kitchens.list(userId);
     }
     private Kitchen createPersonalKitchen(String name, Long userId) {

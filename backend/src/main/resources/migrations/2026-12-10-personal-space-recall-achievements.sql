@@ -1,6 +1,6 @@
 -- 1.1.3：个人空间群、消息撤回、成就徽章
 ALTER TABLE group_chat ADD COLUMN personal TINYINT(1) NOT NULL DEFAULT 0 COMMENT '个人空间（仅自己，不可加人）';
-UPDATE group_chat SET personal = 1
+UPDATE group_chat SET personal = 1, max_members = 1
  WHERE member_count = 1
    AND creator_id = manager_id
    AND name IN ('我的厨房群', 'My kitchen group');

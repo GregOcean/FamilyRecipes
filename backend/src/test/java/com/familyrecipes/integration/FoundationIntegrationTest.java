@@ -561,9 +561,11 @@ class FoundationIntegrationTest {
         var second = kitchens.create(initial.get(0).getGroupId(), "另一处厨房", outsider);
         assertEquals(initial.get(0).getGroupId(), second.getGroupId());
         assertEquals(2, kitchens.list(outsider).size());
-        // Existing shared kitchens remain intact; visiting does not create another household.
-        assertEquals(kitchen, kitchens.list(owner).get(0).getId());
-        assertEquals(1, kitchens.list(owner).size());
+        // 已有共享厨房的用户也会补一个只属于自己的空间，原厨房保持不变。
+        var ownerList = kitchens.list(owner);
+        assertEquals(kitchen, ownerList.get(0).getId());
+        assertEquals(2, ownerList.size());
+        assertTrue(groups.getGroupDetail(ownerList.get(1).getGroupId(), owner).getPersonal());
     }
     @Test void kitchenCanBeCreatedWithoutPreexistingGroup() {
         var created = kitchens.create(null, "一个人的厨房", outsider);
