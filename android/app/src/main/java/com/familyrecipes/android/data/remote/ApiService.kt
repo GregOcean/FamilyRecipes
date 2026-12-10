@@ -74,9 +74,9 @@ interface ApiService {
     @POST("/api/meals/{id}/dishes/{index}/cooked") suspend fun markDishCooked(@Path("id") id:Long,
         @Path("index") index:Int, @Body body:Map<String,Boolean>):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals/{id}/dishes/{index}/recipe") suspend fun draftDishRecipe(@Path("id") id:Long,
-        @Path("index") index:Int):Response<ApiResponse<Map<String,Any?>>>
+        @Path("index") index:Int):Response<ApiResponse<DraftDishAck>>
     @GET("/api/achievements") suspend fun achievements():Response<ApiResponse<AchievementsOverview>>
-    @POST("/api/achievements/seen") suspend fun markAchievementsSeen(@Body body:Map<String,List<String>>):Response<ApiResponse<Unit>>
+    @POST("/api/achievements/seen") suspend fun markAchievementsSeen(@Body body:AchievementsSeenRequest):Response<ApiResponse<Unit>>
     @GET("/api/meals/{id}") suspend fun meal(@Path("id") id:Long, @Header("X-Content-Original") original:Boolean = true):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals") suspend fun saveMeal(@Body meal:MealArrangement):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals/{id}/share") suspend fun shareMeal(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
@@ -377,7 +377,11 @@ interface ApiService {
 
     @POST("/api/recipes/{id}/share-chat") suspend fun shareRecipeChat(@Path("id") id: Long, @Body body: ChatShareRequest): Response<ApiResponse<Message>>
 
-    @POST("/api/recipes/{id}/share-to") suspend fun shareRecipeToUser(@Path("id") id: Long, @Body body: Map<String, Long>): Response<ApiResponse<Map<String, Any>>>
+    @POST("/api/recipes/{id}/share-to") suspend fun shareRecipeToUser(@Path("id") id: Long, @Body body: Map<String, Long>): Response<ApiResponse<RecipeUserShareAck>>
+
+    @GET("/api/recipes/{id}/like-members") suspend fun recipeLikeMembers(@Path("id") id: Long, @Query("kitchenId") kitchenId: Long): Response<ApiResponse<List<GroupLikeMember>>>
+
+    @POST("/api/recipes/{id}/like-for") suspend fun markLikeFor(@Path("id") id: Long, @Body body: LikeForRequest): Response<ApiResponse<Boolean>>
 
     // ========== 消息相关 ==========
     @POST("/api/messages/send")
@@ -407,7 +411,7 @@ interface ApiService {
 
     @GET("/api/messages/sync") suspend fun syncMessages(@Query("groupId") groupId: Long,
         @Query("afterId") afterId: Long, @Query("limit") limit: Int = 200): Response<ApiResponse<List<Message>>>
-    @GET("/api/upload/trash") suspend fun getMediaTrash(): Response<ApiResponse<List<Map<String,Any?>>>>
+    @GET("/api/upload/trash") suspend fun getMediaTrash(): Response<ApiResponse<List<MediaTrashItem>>>
     @GET("/api/trash") suspend fun getTrash(): Response<ApiResponse<List<TrashEntry>>>
     @POST("/api/trash/{type}/{id}/restore") suspend fun restoreTrash(@Path("type") type:String,@Path("id") id:String): Response<ApiResponse<Unit>>
     @POST("/api/upload/files/{filename}/restore") suspend fun restoreMedia(@Path("filename") filename:String): Response<ApiResponse<Unit>>

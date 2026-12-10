@@ -37,7 +37,7 @@ object AchievementCelebration {
                 val data = Ui.data(ApiClient.getService().achievements())
                 val code = data.newUnlocks.firstOrNull() ?: return@launch
                 val item = data.items.firstOrNull { it.code == code } ?: return@launch
-                ApiClient.getService().markAchievementsSeen(mapOf("codes" to listOf(code)))
+                ApiClient.getService().markAchievementsSeen(com.familyrecipes.android.data.model.AchievementsSeenRequest(listOf(code)))
                 show(activity, item, activity.resources.configuration.locales[0].language == "zh")
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* 成就提示失败不该打扰用户 */ }

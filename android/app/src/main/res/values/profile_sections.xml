@@ -5,4 +5,10 @@
     <string name="share_no_friends">还没有好友，先去「好友」里添加对方</string>
     <string name="share_to_friend_done">已分享给 %1$s，对方可在「分享给我的」里看到</string>
     <string name="recipe_empty_shared">还没有人分享给你：让好友在菜谱详情页点「⋯ → 分享给好友」即可</string>
+    <string name="family_likes_action">家人爱吃</string>
+    <string name="family_likes_title">谁爱吃这道菜</string>
+    <string name="family_likes_hint">勾选后，首页按这位家人筛选就能看到；取消勾选即移除标记</string>
+    <string name="family_likes_saved">已更新家人的口味标记</string>
+    <string name="family_likes_none">这个家庭群还没有其他成员</string>
+    <string name="family_likes_kitchen">请先选择厨房</string>
 </resources>

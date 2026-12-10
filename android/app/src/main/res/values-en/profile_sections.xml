@@ -5,4 +5,10 @@
     <string name="share_no_friends">No friends yet. Add one in Friends first.</string>
     <string name="share_to_friend_done">Shared with %1$s — it now appears in “Shared with me”.</string>
     <string name="recipe_empty_shared">Nothing shared with you yet — ask a friend to open a recipe and choose “Share with a friend”.</string>
+    <string name="family_likes_action">Family favourites</string>
+    <string name="family_likes_title">Who likes this dish</string>
+    <string name="family_likes_hint">Tick a family member and the home filter will show these dishes for them; untick to remove.</string>
+    <string name="family_likes_saved">Family taste tags updated</string>
+    <string name="family_likes_none">No other members in this family group yet</string>
+    <string name="family_likes_kitchen">Pick a kitchen first</string>
 </resources>

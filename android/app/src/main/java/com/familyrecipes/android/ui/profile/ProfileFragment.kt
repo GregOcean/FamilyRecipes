@@ -561,11 +561,11 @@ class ProfileFragment : Fragment() {
                 check(response.isSuccessful && response.body()?.code==200)
                 val files=response.body()?.data.orEmpty()
                 Ui.chooseSheet(requireContext(),UiStrings.s(com.familyrecipes.android.R.string.ui_3aa47b363c),
-                    files.map { "${it["category"]} · ${it["filename"]}${if(it["purged_at"]!=null) getString(R.string.review_purged) else ""}" }) { picked ->
+                    files.map { "${it.category} · ${it.filename}${if(it.purgedAt!=null) getString(R.string.review_purged) else ""}" }) { picked ->
                         val file=files.getOrNull(picked.firstOrNull()?:return@chooseSheet) ?: return@chooseSheet
-                        if(file["purged_at"]==null) androidx.appcompat.app.AlertDialog.Builder(requireContext()).setMessage(UiStrings.s(com.familyrecipes.android.R.string.ui_34053f01aa))
+                        if(file.purgedAt==null) androidx.appcompat.app.AlertDialog.Builder(requireContext()).setMessage(UiStrings.s(com.familyrecipes.android.R.string.ui_34053f01aa))
                             .setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_c7db6d4f1a)) { _,_ -> viewLifecycleOwner.lifecycleScope.launch {
-                                try { val result=ApiClient.getService().restoreMedia(file["filename"].toString())
+                                try { val result=ApiClient.getService().restoreMedia(file.filename)
                                     check(result.isSuccessful && result.body()?.code==200);showTrash()
                                 } catch(e:kotlinx.coroutines.CancellationException) { throw e }
                                   catch(_:Exception) { android.widget.Toast.makeText(context,UiStrings.s(com.familyrecipes.android.R.string.ui_2e827d23cb),android.widget.Toast.LENGTH_SHORT).show() }

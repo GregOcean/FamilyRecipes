@@ -60,7 +60,7 @@ class AchievementsActivity : AppCompatActivity() {
                     // 每次启动只提示一个，看到就标记已读，之后不再打扰
                     val code = data.newUnlocks.first()
                     val item = data.items.firstOrNull { it.code == code }
-                    ApiClient.getService().markAchievementsSeen(mapOf("codes" to listOf(code)))
+                    ApiClient.getService().markAchievementsSeen(com.familyrecipes.android.data.model.AchievementsSeenRequest(listOf(code)))
                     if (item != null) AchievementCelebration.show(this@AchievementsActivity, item, isChinese)
                 }
             } catch (e: CancellationException) { throw e }

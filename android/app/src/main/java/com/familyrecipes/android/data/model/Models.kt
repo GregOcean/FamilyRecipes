@@ -411,7 +411,8 @@ data class GroupLikeMember(
     val username:String="",
     val avatar:String?=null,
     val nickname:String?=null,
-    @SerializedName("like_count") val likeCount:Long=0
+    @SerializedName("like_count") val likeCount:Long=0,
+    val liked:Boolean=false
 ) {
     val displayName:String get()=nickname?.takeIf{it.isNotBlank()} ?: username
 }
@@ -489,6 +490,31 @@ data class AchievementItem(
     val desc:String="", val descEn:String="", val target:Int=1, val progress:Int=0,
     val unlocked:Boolean=false, val color:String="#F2A93B", val unlockedAt:String?=null
 )
+data class DraftDishAck(
+    @SerializedName("recipeId") val recipeId: Long? = null,
+    val name: String? = null,
+    val created: Boolean = false
+)
+
+data class MediaTrashItem(
+    val category: String? = null,
+    val filename: String = "",
+    @SerializedName("purged_at") val purgedAt: String? = null
+)
+
+data class AchievementsSeenRequest(val codes: List<String>)
+
+data class LikeForRequest(
+    @SerializedName("user_id") val userId: Long,
+    val liked: Boolean
+)
+
+data class RecipeUserShareAck(
+    val ok: Boolean = false,
+    @SerializedName("recipe_id") val recipeId: Long? = null,
+    @SerializedName("to_user") val toUser: Long? = null
+)
+
 data class AchievementsOverview(
     val total:Int=0, val unlockedCount:Int=0,
     val items:List<AchievementItem> = emptyList(), val newUnlocks:List<String> = emptyList()

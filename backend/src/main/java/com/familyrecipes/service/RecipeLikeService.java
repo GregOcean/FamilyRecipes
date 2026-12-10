@@ -29,6 +29,7 @@ public class RecipeLikeService {
     private String avatar;
     private String nickname;
     private Long likeCount;
+    private Boolean liked;
 
     public GroupLikeMember() {}
 
@@ -50,6 +51,8 @@ public class RecipeLikeService {
     public void setNickname(String nickname) { this.nickname = nickname; }
     public Long getLikeCount() { return likeCount; }
     public void setLikeCount(Long likeCount) { this.likeCount = likeCount; }
+    public Boolean getLiked() { return liked; }
+    public void setLiked(Boolean liked) { this.liked = liked; }
   }
 
   public boolean isLiked(Long userId, Long recipeId) {
@@ -94,6 +97,31 @@ public class RecipeLikeService {
     if (kitchenId == null) throw new ApiException(400, "请先选择厨房");
     Kitchen kitchen = kitchens.requireMember(kitchenId, viewerId);
     return likes.groupMembers(kitchen.getGroupId(), viewerId);
+  }
+
+  /** 家庭群里每位成员对这道菜是否「爱吃」，用于代家人标记。 */
+  public List<GroupLikeMember> likeMembers(Long kitchenId, Long recipeId, Long viewerId) {
+    if (kitchenId == null) throw new ApiException(400, "请先选择厨房");
+    access.requireRead(recipeId, viewerId);
+    Kitchen kitchen = kitchens.requireMember(kitchenId, viewerId);
+    return likes.membersWithLike(kitchen.getGroupId(), recipeId);
+  }
+
+  /** 代同家庭群的成员标记/取消「爱吃」，让首页可以按他/她过滤。 */
+  @Transactional
+  public boolean toggleFor(Long actor, Long recipeId, Long target, boolean liked) {
+    if (target == null) throw new ApiException(400, "请选择要标记的家人");
+    if (target.equals(actor)) throw new ApiException(400, "自己的口味请直接点喜欢");
+    access.requireRead(recipeId, actor);
+    if (likes.sharedGroups(actor, target) == 0)
+      throw new ApiException(403, "只能标记同一家庭群里的成员");
+    recipes.lockById(recipeId);
+    if (!liked) {
+      if (likes.delete(target, recipeId) > 0) recipes.decrementLikeCount(recipeId);
+      return false;
+    }
+    if (likes.insert(target, recipeId) > 0) recipes.incrementLikeCount(recipeId);
+    return true;
   }
 
   /** 过滤条件必须限定在当前厨房的家庭群内，避免借 likedBy 探测其他群。 */

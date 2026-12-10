@@ -296,7 +296,7 @@ class MealEditorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val result = Ui.data(ApiClient.getService().draftDishRecipe(mealId, index))
-                val recipeId = (result["recipeId"] as? Number)?.toLong() ?: return@launch
+                val recipeId = result.recipeId ?: return@launch
                 model = model.copy(dishes = model.dishes.mapIndexed { i, d ->
                     if (i == index) d.copy(recipeId = recipeId) else d
                 })

@@ -27,6 +27,24 @@ public interface UserRecipeLikeMapper {
   @Delete("DELETE FROM user_recipe_like WHERE user_id=#{userId} AND recipe_id=#{recipeId}")
   int delete(@Param("userId") Long userId, @Param("recipeId") Long recipeId);
 
+  @Select("SELECT COUNT(*) FROM group_member a JOIN group_member b ON b.group_id=a.group_id "
+      + "WHERE a.user_id=#{actor} AND b.user_id=#{target}")
+  int sharedGroups(@Param("actor") Long actor, @Param("target") Long target);
+
+  @Select("SELECT u.id,u.username,u.avatar,gm.nickname, "
+      + "EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.user_id=u.id AND l.recipe_id=#{recipeId}) AS liked "
+      + "FROM group_member gm JOIN user u ON u.id=gm.user_id "
+      + "WHERE gm.group_id=#{groupId} "
+      + "ORDER BY (gm.role='manager') DESC, gm.joined_at, u.id")
+  @Results({
+    @Result(property = "id", column = "id"),
+    @Result(property = "username", column = "username"),
+    @Result(property = "avatar", column = "avatar"),
+    @Result(property = "nickname", column = "nickname"),
+    @Result(property = "liked", column = "liked")
+  })
+  List<GroupLikeMember> membersWithLike(@Param("groupId") Long groupId, @Param("recipeId") Long recipeId);
+
   @Select("SELECT COUNT(*) FROM user_recipe_like WHERE user_id=#{userId} AND recipe_id=#{recipeId}")
   int exists(@Param("userId") Long userId, @Param("recipeId") Long recipeId);
 

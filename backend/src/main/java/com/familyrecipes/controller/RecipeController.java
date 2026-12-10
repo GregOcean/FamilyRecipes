@@ -214,6 +214,24 @@ public class RecipeController {
         return Result.success(recipeLikeService.groupMembers(kitchenId,userId));
     }
 
+    /** 家庭成员对这道菜是否爱吃，用于代标记面板。 */
+    @GetMapping("/{id}/like-members")
+    public Result<List<com.familyrecipes.service.RecipeLikeService.GroupLikeMember>> likeMembers(
+            @PathVariable Long id, @RequestParam Long kitchenId, HttpServletRequest request) {
+        Long userId=(Long)request.getAttribute("userId");
+        return Result.success(recipeLikeService.likeMembers(kitchenId, id, userId));
+    }
+
+    /** 代家人标记「爱吃」，之后首页可按该成员过滤。 */
+    @PostMapping("/{id}/like-for")
+    public Result<Boolean> toggleLikeFor(@PathVariable Long id, @RequestBody java.util.Map<String,Object> body,
+                                         HttpServletRequest request) {
+        Long userId=(Long)request.getAttribute("userId");
+        Long target = body.get("user_id") == null ? null : ((Number) body.get("user_id")).longValue();
+        boolean liked = !Boolean.FALSE.equals(body.get("liked"));
+        return Result.success(recipeLikeService.toggleFor(userId, id, target, liked));
+    }
+
     /** 喜欢/取消喜欢（heart）。 */
     @PostMapping("/{id}/like")
     public Result<Boolean> toggleLike(@PathVariable Long id, HttpServletRequest request) {

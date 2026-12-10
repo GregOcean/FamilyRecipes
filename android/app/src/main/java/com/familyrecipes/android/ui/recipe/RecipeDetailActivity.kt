@@ -128,6 +128,58 @@ class RecipeDetailActivity : AppCompatActivity() {
     }
 
     /** 直接把菜谱分享给某位好友，对方会在「分享给我的」里看到，无需建群。 */
+    /** 家人爱吃：勾选同家庭群的成员，首页按成员筛选即可看到这些菜。 */
+    private fun editFamilyLikes(recipe: Recipe) {
+        val kitchen = PreferenceManager.currentKitchenId
+        if (kitchen == null || kitchen <= 0) {
+            android.widget.Toast.makeText(this, getString(R.string.family_likes_kitchen), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val members = Ui.data(ApiClient.getService().recipeLikeMembers(recipeId, kitchen))
+                    .filter { it.id != PreferenceManager.userId }
+                if (members.isEmpty()) {
+                    android.widget.Toast.makeText(this@RecipeDetailActivity, getString(R.string.family_likes_none), android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                val checked = members.indices.filter { members[it].liked }.toSet()
+                Ui.chooseSheet(
+                    this@RecipeDetailActivity,
+                    getString(R.string.family_likes_title),
+                    members.map { it.displayName },
+                    checked = checked,
+                    multi = true,
+                    showAll = false
+                ) { picked ->
+                    val changed = mutableListOf<Pair<Long, Boolean>>()
+                    members.forEachIndexed { index, member ->
+                        val now = index in picked
+                        if (now != member.liked) changed += member.id to now
+                    }
+                    if (changed.isEmpty()) return@chooseSheet
+                    lifecycleScope.launch {
+                        try {
+                            changed.forEach { (target, liked) ->
+                                ApiClient.getService().markLikeFor(recipeId, com.familyrecipes.android.data.model.LikeForRequest(target, liked))
+                            }
+                            android.widget.Toast.makeText(this@RecipeDetailActivity, getString(R.string.family_likes_saved), android.widget.Toast.LENGTH_SHORT).show()
+                            loadRecipeDetail()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Ui.toast(this@RecipeDetailActivity, e)
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Ui.toast(this@RecipeDetailActivity, e)
+            }
+        }
+    }
+
     private fun shareToFriend(recipe: Recipe) {
         lifecycleScope.launch {
             try {
@@ -182,6 +234,9 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         action(getString(R.string.share_to_friend),R.drawable.ic_ui_users) {
             shareToFriend(recipe)
+        }
+        action(getString(R.string.family_likes_action),R.drawable.ic_ui_users) {
+            editFamilyLikes(recipe)
         }
         action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_edit) {
             startActivity(android.content.Intent(this,EditRecipeActivity::class.java).putExtra("adapt_source_id",recipeId))
