@@ -71,6 +71,12 @@ interface ApiService {
     @POST("/api/staples/{id}/stock") suspend fun stockStaple(@Path("id") id:Long,@Body item:FridgeItem):Response<ApiResponse<FridgeItem>>
     @POST("/api/staples/{id}/public-share") suspend fun publicShareStaple(@Path("id") id:Long):Response<ApiResponse<PublicStapleShare>>
     @GET("/api/meals") suspend fun meals(@Query("kitchenId") kitchenId:Long):Response<ApiResponse<List<MealArrangement>>>
+    @POST("/api/meals/{id}/dishes/{index}/cooked") suspend fun markDishCooked(@Path("id") id:Long,
+        @Path("index") index:Int, @Body body:Map<String,Boolean>):Response<ApiResponse<MealArrangement>>
+    @POST("/api/meals/{id}/dishes/{index}/recipe") suspend fun draftDishRecipe(@Path("id") id:Long,
+        @Path("index") index:Int):Response<ApiResponse<Map<String,Any?>>>
+    @GET("/api/achievements") suspend fun achievements():Response<ApiResponse<AchievementsOverview>>
+    @POST("/api/achievements/seen") suspend fun markAchievementsSeen(@Body body:Map<String,List<String>>):Response<ApiResponse<Unit>>
     @GET("/api/meals/{id}") suspend fun meal(@Path("id") id:Long, @Header("X-Content-Original") original:Boolean = true):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals") suspend fun saveMeal(@Body meal:MealArrangement):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals/{id}/share") suspend fun shareMeal(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
@@ -381,6 +387,9 @@ interface ApiService {
         @Query("pageNum") pageNum: Int = 1,
         @Query("pageSize") pageSize: Int = 50
     ): Response<ApiResponse<List<Message>>>
+
+    @POST("/api/messages/recall")
+    suspend fun recallMessage(@Body request: Map<String, Long>): Response<ApiResponse<Message>>
 
     @POST("/api/messages/read")
     suspend fun markAsRead(@Body request: Map<String, Long>): Response<ApiResponse<Unit>>

@@ -29,7 +29,8 @@ import com.familyrecipes.android.util.MediaImages
 import com.familyrecipes.android.util.ChatTime
 
 class MessageAdapter(private val messages:List<Message>,private val currentUserId:Long,
-    private val pendingAction:(Message)->Unit,private val translateAction:(Message)->Unit):RecyclerView.Adapter<MessageAdapter.Holder>(){
+    private val pendingAction:(Message)->Unit,private val translateAction:(Message)->Unit,
+    private val recallAction:(Message)->Unit = {}):RecyclerView.Adapter<MessageAdapter.Holder>(){
     var members:List<GroupMember> = emptyList()
     var translating:Set<Long> = emptySet()
     class Holder(val root:LinearLayout):RecyclerView.ViewHolder(root)
@@ -54,6 +55,11 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         val member=members.find{it.userId==message.senderId}
         val name=member?.nickname?.takeIf{it.isNotBlank()}?:message.sender?.username?:member?.user?.username?:
             (if(sent)PreferenceManager.userName else null)?:c.getString(R.string.chat_member_fallback,message.senderId?:0)
+        if(message.isRecalled){
+            val who=if(sent)c.getString(R.string.chat_you_recalled) else c.getString(R.string.chat_other_recalled,name)
+            root.addView(Ui.text(c,who,13f).apply{gravity=Gravity.CENTER;setTextColor(Ui.muted);setPadding(dp(24),dp(6),dp(24),dp(6))})
+            return
+        }
         val row=Ui.row(c).apply{gravity=Gravity.TOP;layoutParams=LinearLayout.LayoutParams(-1,-2)}
         val avatar=if(sameSender)Space(c) else UserAvatar.create(c,name,message.sender?.avatar?:member?.user?.avatar)
         val senderId=message.senderId
@@ -158,6 +164,18 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             bubble.addView(block,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         }
         column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
+        // 自己的消息在 2 分钟内可以撤回（与微信一致，不区分群类型）
+        if(sent && message.id!=null && message.messageType!="system"){
+            val age=ChatTime.instant(message.createdAt)?.let{java.time.Duration.between(it,java.time.Instant.now()).seconds}
+            if(age!=null && age in 0..120){
+                column.addView(Ui.row(c).apply{
+                    gravity=Gravity.END;setPadding(0,dp(2),dp(4),0)
+                    addView(Ui.pillButton(c,c.getString(R.string.chat_recall)){recallAction(message)}.apply{
+                        textSize=11f;minHeight=dp(26);minimumHeight=dp(26);setPadding(dp(8),dp(1),dp(8),dp(1))
+                    },LinearLayout.LayoutParams(-2,-2))
+                },LinearLayout.LayoutParams(-1,-2))
+            }
+        }
         val plain=ChatContent.plain(message.content)
         val translatable=message.id!=null && !sent && message.messageType=="text" && link==null &&
             plain.isNotBlank() && needsTranslation(plain)

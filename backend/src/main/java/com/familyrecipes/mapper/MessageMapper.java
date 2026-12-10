@@ -12,6 +12,11 @@ import java.util.Map;
  */
 @Mapper
 public interface MessageMapper {
+    /** 撤回：清空正文并记下时间，行本身保留，保证顺序与未读数不变。 */
+    @Update("UPDATE message SET content='', recalled_at=NOW() WHERE id=#{id} AND recalled_at IS NULL"
+        + " AND created_at >= NOW() - INTERVAL 120 SECOND")
+    int recall(Long id);
+
     @Select("SELECT m.*, u.id AS 'sender.id', u.username AS 'sender.username', u.avatar AS 'sender.avatar' " +
         "FROM message m JOIN group_member gm ON gm.group_id=m.group_id AND gm.user_id=#{userId} " +
         "LEFT JOIN user u ON u.id=m.sender_id WHERE m.message_type='text' " +

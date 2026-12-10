@@ -568,7 +568,9 @@ class FoundationIntegrationTest {
     @Test void kitchenCanBeCreatedWithoutPreexistingGroup() {
         var created = kitchens.create(null, "一个人的厨房", outsider);
         assertEquals(outsider, groups.getGroupDetail(created.getGroupId(), outsider).getManagerId());
-        assertEquals(10, groups.getGroupDetail(created.getGroupId(), outsider).getMaxMembers());
+        // 个人空间是只有自己的群，上限就是 1，想邀请家人要另建群
+        assertEquals(1, groups.getGroupDetail(created.getGroupId(), outsider).getMaxMembers());
+        assertTrue(groups.getGroupDetail(created.getGroupId(), outsider).getPersonal());
         assertEquals(created.getId(), kitchens.list(outsider).get(0).getId());
     }
     @Test void stockClassificationOverrideNeverChangesTheSharedIngredient() {
@@ -852,11 +854,11 @@ class FoundationIntegrationTest {
     @Test void smtpFailureNeverActivatesCodeAndStillLimitsSending() {
         String email=UUID.randomUUID()+"@example.com";
         org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("test failure")).when(mail)
-            .send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString());
+            .send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
         assertEquals(503,assertThrows(ApiException.class,()->codeFor(email)).getStatus());
         assertFalse(db.queryForObject("SELECT active FROM registration_email_code WHERE email=?",Boolean.class,email));
         assertEquals(0L,db.queryForObject("SELECT issued_at FROM registration_email_code WHERE email=?",Long.class,email));
-        org.mockito.Mockito.doNothing().when(mail).send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doNothing().when(mail).send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
         assertDoesNotThrow(()->codeFor(email));
         assertEquals(429,assertThrows(ApiException.class,()->codeFor(email)).getStatus());
     }

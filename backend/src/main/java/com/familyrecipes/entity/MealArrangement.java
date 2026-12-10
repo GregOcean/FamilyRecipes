@@ -19,6 +19,9 @@ public class MealArrangement {
     private String name;
     /** 这道菜需要采购的食材，用于“菜 → 所需食材”的备菜结构。 */
     private List<String> ingredients;
+    /** 是否已经做完这道菜，用于回写点菜记录。 */
+    private boolean cooked;
+    private java.time.Instant cookedAt;
   }
 
   @Data

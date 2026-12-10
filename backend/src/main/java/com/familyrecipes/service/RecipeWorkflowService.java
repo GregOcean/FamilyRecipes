@@ -19,6 +19,7 @@ public class RecipeWorkflowService {
   @Autowired MediaService media;
   @Autowired ObjectMapper json;
   @Autowired RecipeLikeService likes;
+  @Autowired MealService meals;
 
   public PageResult<Recipe> browse(
       Long user,
@@ -364,6 +365,8 @@ public class RecipeWorkflowService {
           h.getCookedAt(),
           h.getNotes(),
           json.writeValueAsString(images));
+      // 做完这道菜，就顺手把今天菜单里同一道菜标成已完成
+      meals.markCookedByRecipe(user, id);
     } catch (ApiException e) {
       throw e;
     } catch (Exception e) {

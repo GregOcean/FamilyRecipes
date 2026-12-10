@@ -124,7 +124,7 @@ class GroupChatActivity : AppCompatActivity() {
             if(beforeWindow.value!=Long.MAX_VALUE){beforeWindow.value=Long.MAX_VALUE;window.value=100;searchTargetLocated=true}
             if(messages.isNotEmpty())binding.rvMessages.smoothScrollToPosition(messages.lastIndex)
         }
-        adapter = MessageAdapter(messages, userId, ::pendingAction, ::translateMessage)
+        adapter = MessageAdapter(messages, userId, ::pendingAction, ::translateMessage, ::recallMessage)
         binding.rvMessages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.rvMessages.adapter = adapter
         binding.rvMessages.addOnScrollListener(object:androidx.recyclerview.widget.RecyclerView.OnScrollListener(){
@@ -273,7 +273,10 @@ class GroupChatActivity : AppCompatActivity() {
             if(account!=LocalStore.account) return false
             GroupCache.saveDetail(account,group)
             members = group.members.orEmpty()
-            binding.tvGroupName.text = resources.getQuantityString(R.plurals.social_chat_group_count,members.size,group.name,members.size)
+            // 个人空间只属于自己：不展示成员入口，避免出现“加人”的可能
+            binding.btnMembers.visibility = if(group.personal) View.GONE else View.VISIBLE
+            binding.tvGroupName.text = if(group.personal) getString(R.string.chat_personal_space_name)
+                else resources.getQuantityString(R.plurals.social_chat_group_count,members.size,group.name,members.size)
             adapter.members = members
             adapter.notifyDataSetChanged()
             true
@@ -563,6 +566,21 @@ class GroupChatActivity : AppCompatActivity() {
                 adapter.translating = translatingIds.toSet()
                 adapter.notifyDataSetChanged()
             }
+        }
+    }
+
+    /** 撤回自己 2 分钟内的消息；服务端做时间与身份校验。 */
+    private fun recallMessage(message: Message) {
+        val id = message.id ?: return
+        lifecycleScope.launch {
+            try {
+                val updated = Ui.data(ApiClient.getAccountService(account).recallMessage(
+                    mapOf("group_id" to groupId, "message_id" to id)))
+                val index = messages.indexOfFirst { it.id == id }
+                if (index >= 0) messages[index] = updated else messages.add(updated)
+                adapter.notifyDataSetChanged()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Ui.toast(this@GroupChatActivity, e) }
         }
     }
 

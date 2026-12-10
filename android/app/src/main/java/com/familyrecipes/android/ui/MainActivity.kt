@@ -480,7 +480,8 @@ class MainActivity : AppCompatActivity() {
         setRecipeSearchQuery(query)
     }
 
-    override fun onResume(){super.onResume();lastBackAt=0;if(::kitchenLabel.isInitialized)initializeKitchen()}
+    override fun onResume(){super.onResume();lastBackAt=0;if(::kitchenLabel.isInitialized)initializeKitchen()
+        com.familyrecipes.android.ui.profile.AchievementCelebration.maybeShow(this)}
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 

@@ -262,6 +262,7 @@ data class GroupChat(
     @SerializedName("max_members") val maxMembers: Int?,
     val description: String?,
     @SerializedName("allow_member_preferences") val allowMemberPreferences: Boolean? = null,
+    val personal: Boolean = false,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("updated_at") val updatedAt: String?,
     val members: List<GroupMember>?,
@@ -312,8 +313,11 @@ data class Message(
     val content: String,
     @SerializedName("message_type") val messageType: String?,
     @SerializedName("created_at") val createdAt: String?,
+    val recalled: Boolean = false,
+    @SerializedName("recalled_at") val recalledAt: String? = null,
     val sender: User?
 ) {
+    val isRecalled get() = recalled || recalledAt != null
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
@@ -326,7 +330,8 @@ data class Kitchen(val id: Long? = null, @SerializedName("group_id") val groupId
     val name: String, @SerializedName("group_name") val groupName: String? = null)
 data class RecipeImage(val url: String, val category: String = "screenshot", val caption: String? = null, val position: Int = 0)
 
-data class MealDish(@SerializedName("recipe_id") val recipeId:Long?=null,val name:String,val ingredients:List<String>?=null)
+data class MealDish(@SerializedName("recipe_id") val recipeId:Long?=null,val name:String,val ingredients:List<String>?=null,
+    val cooked:Boolean=false,@SerializedName("cooked_at") val cookedAt:String?=null)
 data class ShoppingItem(val name:String,val done:Boolean=false)
 data class MealArrangement(val id:Long?=null,@SerializedName("owner_id") val ownerId:Long?=null,
  @SerializedName("kitchen_id") val kitchenId:Long?,val kind:String="order",val title:String="",
@@ -477,3 +482,14 @@ data class RecipeComment(
 
 data class KitchenStaple(val id:Long?=null,@SerializedName("kitchen_id") val kitchenId:Long?,val name:String="",val brand:String="",val notes:String="",@SerializedName("ingredient_id") val ingredientId:Long?=null,val images:List<String> = emptyList(),val editable:Boolean=true)
 data class StapleMatch(val id:Long,@SerializedName("ingredient_id") val ingredientId:Long?=null,val name:String="",val brand:String="",val image:String?=null)
+
+/** 成就徽章 */
+data class AchievementItem(
+    val code:String="", val icon:String="", val title:String="", val titleEn:String="",
+    val desc:String="", val descEn:String="", val target:Int=1, val progress:Int=0,
+    val unlocked:Boolean=false, val color:String="#F2A93B", val unlockedAt:String?=null
+)
+data class AchievementsOverview(
+    val total:Int=0, val unlockedCount:Int=0,
+    val items:List<AchievementItem> = emptyList(), val newUnlocks:List<String> = emptyList()
+)

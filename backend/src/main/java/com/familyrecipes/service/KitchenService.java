@@ -28,7 +28,7 @@ public class KitchenService {
     private Kitchen createPersonalKitchen(String name, Long userId) {
         var group = new com.familyrecipes.model.GroupChat();
         group.setName(defaultName("我的厨房群","My kitchen group")); group.setCreatorId(userId); group.setManagerId(userId);
-        group.setMemberCount(1); group.setMaxMembers(10);
+        group.setMemberCount(1); group.setMaxMembers(1); group.setPersonal(true);
         groups.insertGroup(group);
         var member = new com.familyrecipes.model.GroupMember();
         member.setGroupId(group.getId()); member.setUserId(userId);

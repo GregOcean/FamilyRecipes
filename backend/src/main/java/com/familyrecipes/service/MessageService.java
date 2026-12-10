@@ -88,6 +88,31 @@ public class MessageService {
         return saved;
     }
     
+    /** 撤回窗口：所有群统一 2 分钟，只有发送者本人可以撤回。 */
+    public static final long RECALL_SECONDS = 120;
+
+    @org.springframework.transaction.annotation.Transactional
+    public Message recall(Long groupId, Long messageId, Long userId) {
+        if (groupChatMapper.getGroupById(groupId) == null) throw new com.familyrecipes.common.ApiException(404, "群组不存在");
+        if (!groupChatMapper.isGroupMember(groupId, userId)) throw new com.familyrecipes.common.ApiException(404, "群组不存在或不可访问");
+        Message message = messageId == null ? null : messageMapper.findById(messageId);
+        if (message == null || !groupId.equals(message.getGroupId())) throw new com.familyrecipes.common.ApiException(404, "消息不存在");
+        if (!userId.equals(message.getSenderId())) throw new com.familyrecipes.common.ApiException(403, "只能撤回自己发送的消息");
+        if (message.getMessageType() == Message.MessageType.system) throw new com.familyrecipes.common.ApiException(400, "系统消息不能撤回");
+        if (message.getRecalledAt() != null) throw new com.familyrecipes.common.ApiException(400, "消息已撤回");
+        // 时间窗口交给数据库比较，避免应用与数据库时区换算带来偏差
+        if (messageMapper.recall(messageId) != 1) {
+            Message latest = messageMapper.findById(messageId);
+            if (latest != null && latest.getRecalledAt() != null)
+                throw new com.familyrecipes.common.ApiException(400, "消息已撤回");
+            throw new com.familyrecipes.common.ApiException(400, "超过 2 分钟的消息不能撤回");
+        }
+        Message saved = messageMapper.findById(messageId);
+        events.publishEvent(saved);
+        log.info("用户{}在群组{}撤回消息{}", userId, groupId, messageId);
+        return saved;
+    }
+
     /** Retry a share without duplicating messages, even if the source was later edited. */
     public Message findSharedMessage(Long user, String clientId, Long group, String link) {
         if (clientId == null) return null;

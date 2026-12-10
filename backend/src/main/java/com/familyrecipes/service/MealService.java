@@ -19,6 +19,7 @@ public class MealService {
   @Autowired RecipeAccessService recipes;
   @Autowired GroupChatMapper groups;
   @Autowired MessageService messages;
+  @Autowired com.familyrecipes.mapper.RecipeMapper recipeMapper;
 
   private String encode(Object x) {
     try {
@@ -160,6 +161,81 @@ public class MealService {
           != 1) throw new ApiException(409, "菜单已更新，请重新打开后编辑");
     }
     return get(m.getId(), user);
+  }
+
+  /** 做菜结束时回写：把今天菜单里同一道菜标记为已完成，不创建新行。 */
+  @Transactional
+  public int markCookedByRecipe(Long userId, Long recipeId) {
+    if (userId == null || recipeId == null) return 0;
+    var meals =
+        db.query(
+            "SELECT m.* FROM meal_arrangement m WHERE m.owner_id=? AND m.meal_date=? ORDER BY m.id DESC",
+            this::row,
+            userId,
+            java.time.LocalDate.now());
+    int changed = 0;
+    for (MealArrangement m : meals) {
+      if (m.getDishes() == null) continue;
+      boolean touched = false;
+      for (MealArrangement.Dish d : m.getDishes()) {
+        if (recipeId.equals(d.getRecipeId()) && !d.isCooked()) {
+          d.setCooked(true);
+          d.setCookedAt(java.time.Instant.now());
+          touched = true;
+        }
+      }
+      if (touched) {
+        db.update(
+            "UPDATE meal_arrangement SET dishes=?,revision=revision+1 WHERE id=? AND owner_id=?",
+            encode(m.getDishes()),
+            m.getId(),
+            userId);
+        changed++;
+      }
+    }
+    return changed;
+  }
+
+  /** 手动勾选/取消某道菜已完成。 */
+  @Transactional
+  public MealArrangement setDishCooked(Long mealId, Long user, int index, boolean cooked) {
+    var m = get(mealId, user);
+    if (!user.equals(m.getOwnerId())) throw new ApiException(403, "只有创建者可以更新自己的菜单");
+    if (index < 0 || index >= m.getDishes().size()) throw new ApiException(400, "菜品不存在");
+    var dish = m.getDishes().get(index);
+    dish.setCooked(cooked);
+    dish.setCookedAt(cooked ? java.time.Instant.now() : null);
+    db.update(
+        "UPDATE meal_arrangement SET dishes=?,revision=revision+1 WHERE id=? AND owner_id=?",
+        encode(m.getDishes()),
+        mealId,
+        user);
+    return get(mealId, user);
+  }
+
+  /** 备菜里没有菜谱的菜，直接存成自己的菜谱草稿，并把菜品回链到它。 */
+  @Transactional
+  public Map<String, Object> draftRecipeFromDish(Long mealId, Long user, int index) {
+    var m = get(mealId, user);
+    if (!user.equals(m.getOwnerId())) throw new ApiException(403, "只有创建者可以把菜品存为菜谱");
+    if (index < 0 || index >= m.getDishes().size()) throw new ApiException(400, "菜品不存在");
+    var dish = m.getDishes().get(index);
+    if (dish.getRecipeId() != null)
+      return Map.of("recipeId", dish.getRecipeId(), "name", dish.getName(), "created", false);
+    var recipe = new com.familyrecipes.entity.Recipe();
+    recipe.setName(dish.getName());
+    recipe.setDescription("从「" + m.getTitle() + "」的备菜生成，可继续补充步骤");
+    recipe.setCreatorId(user);
+    recipe.setServings(2);
+    recipe.setVisibility("private");
+    recipeMapper.insert(recipe);
+    dish.setRecipeId(recipe.getId());
+    db.update(
+        "UPDATE meal_arrangement SET dishes=?,revision=revision+1 WHERE id=? AND owner_id=?",
+        encode(m.getDishes()),
+        mealId,
+        user);
+    return Map.of("recipeId", recipe.getId(), "name", recipe.getName(), "created", true);
   }
 
   @Transactional

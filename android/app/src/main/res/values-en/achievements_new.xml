@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_you_recalled">You recalled a message</string>
+    <string name="chat_other_recalled">%1$s recalled a message</string>
+    <string name="chat_recall">Recall</string>
+    <string name="chat_personal_space_name">My personal space</string>
+    <string name="meal_dish_done">Done</string>
+    <string name="meal_mark_cooked">Mark as cooked</string>
+    <string name="meal_mark_not_cooked">Mark as not cooked</string>
+    <string name="meal_save_as_recipe">Save as recipe draft</string>
+    <string name="meal_saved_as_recipe">Saved as a recipe draft</string>
+    <string name="achievements_title">Achievements</string>
+    <string name="achievements_subtitle">Every little cooking step, turned into a badge</string>
+    <string name="achievements_login">Sign in to see your badges</string>
+    <string name="achievements_counter">%1$d / %2$d unlocked</string>
+    <string name="achievements_counter_hint">Keep cooking, sharing and noting to unlock more</string>
+    <string name="achievements_progress">%1$d / %2$d</string>
+    <string name="achievements_unlocked">Unlocked</string>
+    <string name="achievements_unlocked_celebration">Achievement unlocked</string>
+    <string name="achievements_celebrate_ok">Nice!</string>
+    <string name="achievement_toast_on">Achievement popups on</string>
+    <string name="achievement_toast_off">Achievement popups off</string>
+</resources>

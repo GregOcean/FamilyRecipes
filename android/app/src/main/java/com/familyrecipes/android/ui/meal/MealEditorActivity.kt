@@ -276,6 +276,40 @@ class MealEditorActivity : AppCompatActivity() {
         ready = true
     }
 
+    /** 手动标记这道菜已做完，菜单会记住，不必依赖做菜记录自动回写。 */
+    private fun toggleDishCooked(index: Int, dish: MealDish) {
+        val mealId = model.id ?: return
+        lifecycleScope.launch {
+            try {
+                val updated = Ui.data(ApiClient.getService().markDishCooked(mealId, index, mapOf("cooked" to !dish.cooked)))
+                model = model.copy(dishes = updated.dishes, revision = updated.revision)
+                saved = true
+                renderDishes(); draft()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Ui.toast(this@MealEditorActivity, e) }
+        }
+    }
+
+    /** 备菜里没有菜谱的菜，一键存成自己的菜谱草稿，并把这道菜回链过去。 */
+    private fun saveDishAsRecipe(index: Int) {
+        val mealId = model.id ?: return
+        lifecycleScope.launch {
+            try {
+                val result = Ui.data(ApiClient.getService().draftDishRecipe(mealId, index))
+                val recipeId = (result["recipeId"] as? Number)?.toLong() ?: return@launch
+                model = model.copy(dishes = model.dishes.mapIndexed { i, d ->
+                    if (i == index) d.copy(recipeId = recipeId) else d
+                })
+                saved = false
+                renderDishes(); draft()
+                Toast.makeText(this@MealEditorActivity, getString(R.string.meal_saved_as_recipe), Toast.LENGTH_SHORT).show()
+                startActivity(Intent(this@MealEditorActivity, com.familyrecipes.android.ui.recipe.RecipeDetailActivity::class.java)
+                    .putExtra("recipe_id", recipeId))
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Ui.toast(this@MealEditorActivity, e) }
+        }
+    }
+
     private fun renderDishes() {
         dishList.removeAllViews()
         val editable=model.ownerId==null || model.ownerId==PreferenceManager.userId
@@ -290,6 +324,7 @@ class MealEditorActivity : AppCompatActivity() {
                 add(getString(if(dish.recipeId!=null)R.string.meal_recipe_linked else R.string.meal_manual_dish))
                 dish.ingredients.orEmpty().takeIf { it.isNotEmpty() }?.let { add(it.joinToString("、")) }
                 if (isPrep && dish.ingredients.isNullOrEmpty()) add(getString(R.string.meal_no_ingredients))
+                if (dish.cooked) add(getString(R.string.meal_dish_done))
             }.joinToString(" · ")
             info.addView(Ui.text(this, summary, 13f).apply {
                 setTextColor(Ui.muted)
@@ -331,6 +366,8 @@ class MealEditorActivity : AppCompatActivity() {
                     setPadding(dp(12),dp(12),dp(12),dp(12))
                     setOnClickListener {anchor->PopupMenu(this@MealEditorActivity,anchor).apply {
                         if(dish.recipeId!=null)menu.add(0,0,0,R.string.meal_open_recipe)
+                        if(model.id!=null)menu.add(0,5,5,if(dish.cooked)R.string.meal_mark_not_cooked else R.string.meal_mark_cooked)
+                        if(dish.recipeId==null && model.id!=null)menu.add(0,6,6,R.string.meal_save_as_recipe)
                         menu.add(0,1,1,R.string.meal_rename_dish)
                         if(isPrep)menu.add(0,2,2,R.string.meal_dish_ingredients)
                         if(isPrep)menu.add(0,4,4,if(dish.recipeId!=null)R.string.meal_change_recipe else R.string.meal_link_recipe)
@@ -341,6 +378,8 @@ class MealEditorActivity : AppCompatActivity() {
                             2->editIngredients()
                             3->{model=model.copy(dishes=model.dishes.filterIndexed { i,_->i!=index });saved=false;renderDishes();if(::shoppingList.isInitialized)renderShopping();draft()}
                             4->{linkingDish=index;linkPicker.launch(Intent(this@MealEditorActivity,RecipePickerActivity::class.java).putExtra("pick_one",true).putExtra("query",dish.name))}
+                            5->toggleDishCooked(index,dish)
+                            6->saveDishAsRecipe(index)
                             else->{}
                         };true};show()
                     }}

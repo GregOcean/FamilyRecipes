@@ -78,6 +78,16 @@ class SettingsActivity: AppCompatActivity(){
         }
         root.addView(notificationButton)
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
+        var achievementSwitch:Button?=null
+        fun achievementLabel():String=getString(if(PreferenceManager.achievementToasts)
+            com.familyrecipes.android.R.string.achievement_toast_on else com.familyrecipes.android.R.string.achievement_toast_off)
+        achievementSwitch=Ui.button(this,achievementLabel()){
+            PreferenceManager.achievementToasts=!PreferenceManager.achievementToasts
+            achievementSwitch?.text=achievementLabel()
+        }
+        root.addView(achievementSwitch)
+        }
+        if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
             root.addView(Ui.entry(
                 this,
                 getString(com.familyrecipes.android.R.string.tag_alerts),

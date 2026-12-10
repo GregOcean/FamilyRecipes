@@ -134,7 +134,7 @@ class GroupsAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val group = groups[position]
         
-        holder.tvName.text = group.name
+        holder.tvName.text = if(group.personal) holder.itemView.context.getString(R.string.chat_personal_space_name) else group.name
         holder.tvDescription.text = group.description ?: UiStrings.s(com.familyrecipes.android.R.string.ui_1f2d6b1b2c)
         val count=group.memberCount?:0
         holder.tvMemberCount.text = holder.itemView.resources.getQuantityString(R.plurals.social_member_count,count,count)

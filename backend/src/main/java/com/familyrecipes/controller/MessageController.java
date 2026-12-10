@@ -118,6 +118,14 @@ public class MessageController {
         }
     }
     
+    /** 撤回自己 2 分钟内发出的消息。 */
+    @PostMapping("/recall")
+    public Result<Message> recall(@RequestBody RecallRequest request, HttpServletRequest httpRequest) {
+        if (request.getGroupId() == null || request.getMessageId() == null) return Result.error("参数错误");
+        return Result.success(messageService.recall(request.getGroupId(), request.getMessageId(),
+            (Long) httpRequest.getAttribute("userId")));
+    }
+
     @GetMapping("/sync")
     public Result<List<Message>> sync(@RequestParam Long groupId,@RequestParam(defaultValue="0") Long afterId,
         @RequestParam(defaultValue="200") int limit,HttpServletRequest r) {
@@ -134,6 +142,12 @@ public class MessageController {
     public Result<List<Message>> search(@RequestParam String query,
         @RequestParam(defaultValue="9223372036854775807") Long beforeId,HttpServletRequest request) {
         return Result.success(messageService.search((Long)request.getAttribute("userId"),query,beforeId));
+    }
+
+    @Data
+    static class RecallRequest {
+        private Long groupId;
+        private Long messageId;
     }
 
     @Data

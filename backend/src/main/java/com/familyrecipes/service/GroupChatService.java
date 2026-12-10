@@ -51,12 +51,19 @@ public class GroupChatService {
         GroupMember operator=groupChatMapper.getGroupMember(groupId,operatorId);
         if(operator==null || operator.getRole()!=GroupMember.MemberRole.manager)
             throw new com.familyrecipes.common.ApiException(403,"只有群管理员可以转让管理权");
+        if(isPersonal(groupId)) throw new com.familyrecipes.common.ApiException(400,"个人空间没有其他成员可转让");
         if(targetId==null || targetId.equals(operatorId) || !groupChatMapper.isGroupMember(groupId,targetId))
             throw new com.familyrecipes.common.ApiException(400,"请选择群内其他成员");
         groupChatMapper.updateMemberRole(groupId,operatorId,"member");
         groupChatMapper.updateMemberRole(groupId,targetId,"manager");
         db.update("UPDATE group_chat SET manager_id=? WHERE id=?",targetId,groupId);
         systemMessage(groupId,operatorId,"已将群管理员转让给 "+memberName(targetId));
+    }
+
+    /** 个人空间群：属性是群，但只有自己，不允许加人。 */
+    public boolean isPersonal(Long groupId) {
+        GroupChat g = groupId == null ? null : groupChatMapper.getGroupById(groupId);
+        return g != null && Boolean.TRUE.equals(g.getPersonal());
     }
 
     private void lockGroup(Long groupId) {
@@ -205,6 +212,8 @@ public class GroupChatService {
         if (operator == null) {
             throw new com.familyrecipes.common.ApiException(400, "您不在该群组中");
         }
+        // 个人空间只属于自己，任何成员都不可加入
+        if (isPersonal(groupId)) throw new com.familyrecipes.common.ApiException(400, "个人空间不能添加成员");
         
         userIds = userIds == null ? List.of() : userIds.stream().filter(java.util.Objects::nonNull)
             .distinct().filter(id -> !groupChatMapper.isGroupMember(groupId, id)).toList();

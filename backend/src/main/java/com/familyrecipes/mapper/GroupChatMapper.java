@@ -18,8 +18,8 @@ public interface GroupChatMapper {
     /**
      * 创建群组
      */
-    @Insert("INSERT INTO group_chat (name, avatar, creator_id, manager_id, member_count, max_members, description) " +
-            "VALUES (#{name}, #{avatar}, #{creatorId}, #{managerId}, #{memberCount}, #{maxMembers}, #{description})")
+    @Insert("INSERT INTO group_chat (name, avatar, creator_id, manager_id, member_count, max_members, description, personal) " +
+            "VALUES (#{name}, #{avatar}, #{creatorId}, #{managerId}, #{memberCount}, #{maxMembers}, #{description}, COALESCE(#{personal},0))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertGroup(GroupChat group);
     

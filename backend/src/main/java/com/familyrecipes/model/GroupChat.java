@@ -23,6 +23,7 @@ public class GroupChat {
     private Integer maxMembers;  // 固定上限10人
     private String description;
     private Boolean allowMemberPreferences;
+    private Boolean personal; // 个人空间：仅自己，不可加人
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     

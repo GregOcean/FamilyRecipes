@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_you_recalled">你撤回了一条消息</string>
+    <string name="chat_other_recalled">%1$s 撤回了一条消息</string>
+    <string name="chat_recall">撤回</string>
+    <string name="chat_personal_space_name">我的个人空间</string>
+    <string name="meal_dish_done">已完成</string>
+    <string name="meal_mark_cooked">标记已做</string>
+    <string name="meal_mark_not_cooked">标记为未做</string>
+    <string name="meal_save_as_recipe">存为菜谱草稿</string>
+    <string name="meal_saved_as_recipe">已存为菜谱草稿</string>
+    <string name="achievements_title">成就徽章</string>
+    <string name="achievements_subtitle">把每一点做饭的进步，都变成一枚徽章</string>
+    <string name="achievements_login">登录后查看你的成就徽章</string>
+    <string name="achievements_counter">%1$d / %2$d 已解锁</string>
+    <string name="achievements_counter_hint">继续做菜、分享和记录，解锁更多徽章</string>
+    <string name="achievements_progress">%1$d / %2$d</string>
+    <string name="achievements_unlocked">已解锁</string>
+    <string name="achievements_unlocked_celebration">新成就解锁</string>
+    <string name="achievements_celebrate_ok">太棒了</string>
+    <string name="achievement_toast_on">成就提示已开启</string>
+    <string name="achievement_toast_off">成就提示已关闭</string>
+</resources>

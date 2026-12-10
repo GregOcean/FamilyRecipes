@@ -254,6 +254,7 @@ CREATE TABLE `group_chat` (
     `max_members` INT DEFAULT 10 COMMENT '最大成员数',
     `description` VARCHAR(500) COMMENT '群组描述',
     `allow_member_preferences` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '允许群主代成员记录偏好',
+    `personal` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '个人空间（仅自己，不可加人）',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     FOREIGN KEY (`creator_id`) REFERENCES `user`(`id`),
@@ -300,6 +301,7 @@ CREATE TABLE `message` (
     `sender_id` BIGINT NOT NULL COMMENT '发送者ID',
     `content` TEXT NOT NULL COMMENT '消息内容',
     `message_type` ENUM('text', 'sticker', 'system') DEFAULT 'text' COMMENT '消息类型',
+    `recalled_at` TIMESTAMP NULL DEFAULT NULL COMMENT '撤回时间',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '发送时间',
     FOREIGN KEY (`group_id`) REFERENCES `group_chat`(`id`) ON DELETE CASCADE,
     FOREIGN KEY (`sender_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
@@ -694,3 +696,15 @@ CREATE TABLE IF NOT EXISTS recipe_share (
  UNIQUE KEY uk_recipe_share_token(token),
  INDEX idx_recipe_share_owner(recipe_id, created_by, revoked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 用户成就徽章
+CREATE TABLE `user_achievement` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `code` VARCHAR(40) NOT NULL,
+    `unlocked_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `seen` TINYINT(1) NOT NULL DEFAULT 0,
+    UNIQUE KEY `uk_user_code` (`user_id`, `code`),
+    INDEX `idx_user` (`user_id`),
+    FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户成就徽章';

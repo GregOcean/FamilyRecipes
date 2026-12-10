@@ -43,6 +43,11 @@ object PreferenceManager {
         get() = prefs.getString(KEY_USER_NAME, null)
         set(value) = prefs.edit().putString(KEY_USER_NAME, value).apply()
 
+    /** 解锁成就时的庆祝弹窗总开关，默认开启。 */
+    var achievementToasts: Boolean
+        get() = prefs.getBoolean("achievement_toasts", true)
+        set(value) = prefs.edit().putBoolean("achievement_toasts", value).apply()
+
     // 服务器地址 - 自动根据编译类型选择
     var baseUrl: String
         get() = prefs.getString(KEY_BASE_URL, BuildConfig.API_BASE_URL) ?: BuildConfig.API_BASE_URL
