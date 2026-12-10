@@ -483,6 +483,14 @@ CREATE TABLE IF NOT EXISTS recipe_chat_share (
   PRIMARY KEY (recipe_id, group_id),
   INDEX idx_recipe_chat_group (group_id)
 );
+CREATE TABLE IF NOT EXISTS recipe_user_share (
+  recipe_id BIGINT NOT NULL,
+  from_user BIGINT NOT NULL,
+  to_user BIGINT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (recipe_id, to_user),
+  INDEX idx_recipe_user_share_to (to_user)
+);
 CREATE TABLE IF NOT EXISTS content_translations (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  source_hash CHAR(64) NOT NULL,

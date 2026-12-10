@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_section_traits">我的特点</string>
+    <string name="share_to_friend">分享给好友</string>
+    <string name="share_no_friends">还没有好友，先去「好友」里添加对方</string>
+    <string name="share_to_friend_done">已分享给 %1$s，对方可在「分享给我的」里看到</string>
+    <string name="recipe_empty_shared">还没有人分享给你：让好友在菜谱详情页点「⋯ → 分享给好友」即可</string>
+</resources>

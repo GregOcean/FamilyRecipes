@@ -545,6 +545,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         if (rows.isEmpty()) {
             val message = if (sources == "created") {
                 getString(com.familyrecipes.android.R.string.recipe_empty_created)
+            } else if (sources.split(",").contains("shared")) {
+                getString(com.familyrecipes.android.R.string.recipe_empty_shared)
             } else {
                 getString(com.familyrecipes.android.R.string.recipe_empty_add)
             }

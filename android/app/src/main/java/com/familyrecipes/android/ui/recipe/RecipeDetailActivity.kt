@@ -127,6 +127,45 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
+    /** 直接把菜谱分享给某位好友，对方会在「分享给我的」里看到，无需建群。 */
+    private fun shareToFriend(recipe: Recipe) {
+        lifecycleScope.launch {
+            try {
+                val friends = com.familyrecipes.android.ui.design.Ui.data(ApiClient.getService().getFriendsList())
+                    .mapNotNull { fr ->
+                        val friend = fr.friend ?: return@mapNotNull null
+                        (fr.nickname?.takeIf { it.isNotBlank() } ?: friend.username) to friend.id
+                    }
+                if (friends.isEmpty()) {
+                    android.widget.Toast.makeText(this@RecipeDetailActivity, getString(R.string.share_no_friends), android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                com.familyrecipes.android.ui.design.Ui.chooseSheet(
+                    this@RecipeDetailActivity,
+                    getString(R.string.share_to_friend),
+                    friends.map { it.first }
+                ) { picked ->
+                    val index = picked.firstOrNull() ?: return@chooseSheet
+                    val (name, friendId) = friends[index]
+                    lifecycleScope.launch {
+                        try {
+                            ApiClient.getService().shareRecipeToUser(recipeId, mapOf("user_id" to friendId))
+                            android.widget.Toast.makeText(this@RecipeDetailActivity, getString(R.string.share_to_friend_done, name), android.widget.Toast.LENGTH_LONG).show()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            com.familyrecipes.android.ui.design.Ui.toast(this@RecipeDetailActivity, e)
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.familyrecipes.android.ui.design.Ui.toast(this@RecipeDetailActivity, e)
+            }
+        }
+    }
+
     private fun showMoreActions(recipe:Recipe) {
         val ui=com.familyrecipes.android.ui.design.Ui
         val sheet=com.google.android.material.bottomsheet.BottomSheetDialog(this)
@@ -140,6 +179,9 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
         action(getString(R.string.recipe_action_share_link),R.drawable.ic_share) {
             shareRecipeLink(recipe)
+        }
+        action(getString(R.string.share_to_friend),R.drawable.ic_ui_users) {
+            shareToFriend(recipe)
         }
         action(getString(R.string.ui_ad1a148b7b),R.drawable.ic_edit) {
             startActivity(android.content.Intent(this,EditRecipeActivity::class.java).putExtra("adapt_source_id",recipeId))

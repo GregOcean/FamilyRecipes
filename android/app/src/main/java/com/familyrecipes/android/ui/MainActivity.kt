@@ -274,8 +274,14 @@ class MainActivity : AppCompatActivity() {
                 showPage("profile")
             } else showPage("recipes")
         }
+        entry(getString(com.familyrecipes.android.R.string.cooking_records_title), R.drawable.ic_clock_filled) {
+            openAuthorized(Intent(this, com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))
+        }
         entry(getString(R.string.preferences_title), R.drawable.ic_favorite_border) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
+        }
+        entry(getString(com.familyrecipes.android.R.string.achievements_title), R.drawable.ic_star_filled) {
+            openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))
         }
         entry(UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd), R.drawable.ic_history) {
             startActivity(Intent(this, com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))

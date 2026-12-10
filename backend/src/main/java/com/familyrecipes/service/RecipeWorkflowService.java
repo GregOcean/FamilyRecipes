@@ -110,7 +110,7 @@ public class RecipeWorkflowService {
         "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
             + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
             + " c.user_id=?) OR ((r.visibility='group' OR "
-            + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + ")").replace("#{viewerId}", "?")
+            + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
             + ") AND r.creator_id<>?))";
     if(!selectedSources.isEmpty()) {
       var predicates=new ArrayList<String>();
@@ -120,8 +120,8 @@ public class RecipeWorkflowService {
           case "known" -> {predicates.add("EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)");args.add(user);}
           case "favorites" -> {predicates.add("EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");args.add(user);}
           case "shared" -> {
-            predicates.add("((r.visibility='group' OR "+("("+RecipeMapper.MEAL_SHARED+" OR "+RecipeMapper.CHAT_SHARED+")").replace("#{viewerId}","?")+") AND r.creator_id<>?)");
-            Collections.addAll(args,user,user,user);
+            predicates.add("((r.visibility='group' OR "+("("+RecipeMapper.MEAL_SHARED+" OR "+RecipeMapper.CHAT_SHARED+" OR "+RecipeMapper.USER_SHARED+")").replace("#{viewerId}","?")+") AND r.creator_id<>?)");
+            Collections.addAll(args,user,user,user,user);
           }
           default -> throw new ApiException(400,"来源筛选不合法");
         }
@@ -131,7 +131,7 @@ public class RecipeWorkflowService {
     // Keep the legacy single-source contract for previously installed clients.
     if (selectedSources.isEmpty() && scope.equals("mine")) {
       where += " AND " + mine;
-      Collections.addAll(args, user, user, user, user, user, user);
+      Collections.addAll(args, user, user, user, user, user, user, user);
     }
     if (selectedSources.isEmpty() && origin.equals("created")) {
       where += " AND r.creator_id=?";
@@ -142,8 +142,9 @@ public class RecipeWorkflowService {
     } else if (selectedSources.isEmpty() && origin.equals("shared")) {
       where +=
           " AND (r.visibility='group' OR "
-              + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + ")").replace("#{viewerId}", "?")
+              + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
               + ") AND r.creator_id<>?";
+      args.add(user);
       args.add(user);
       args.add(user);
       args.add(user);

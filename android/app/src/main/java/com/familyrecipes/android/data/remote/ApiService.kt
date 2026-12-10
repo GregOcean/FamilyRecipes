@@ -377,6 +377,8 @@ interface ApiService {
 
     @POST("/api/recipes/{id}/share-chat") suspend fun shareRecipeChat(@Path("id") id: Long, @Body body: ChatShareRequest): Response<ApiResponse<Message>>
 
+    @POST("/api/recipes/{id}/share-to") suspend fun shareRecipeToUser(@Path("id") id: Long, @Body body: Map<String, Long>): Response<ApiResponse<Map<String, Any>>>
+
     // ========== 消息相关 ==========
     @POST("/api/messages/send")
     suspend fun sendMessage(@Body request: SendMessageRequest): Response<ApiResponse<Message>>

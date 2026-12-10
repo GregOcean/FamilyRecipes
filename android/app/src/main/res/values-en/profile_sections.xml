@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_section_traits">My traits</string>
+    <string name="share_to_friend">Share with a friend</string>
+    <string name="share_no_friends">No friends yet. Add one in Friends first.</string>
+    <string name="share_to_friend_done">Shared with %1$s — it now appears in “Shared with me”.</string>
+    <string name="recipe_empty_shared">Nothing shared with you yet — ask a friend to open a recipe and choose “Share with a friend”.</string>
+</resources>
