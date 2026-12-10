@@ -90,6 +90,12 @@ object PreferenceManager {
         sessionChanges.value += 1
     }
 
+    /** 修改密码后服务端会签发新 token，旧 token 已全部失效。 */
+    @Synchronized fun updateToken(token: String) {
+        prefs.edit().putString(KEY_TOKEN, token).apply()
+        sessionChanges.value += 1
+    }
+
     /** A late 401 from an older session must never log out a newly signed-in account. */
     @Synchronized fun invalidateToken(expected: String) {
         if (authToken == expected) clearUserData()

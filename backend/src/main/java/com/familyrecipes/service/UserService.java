@@ -160,24 +160,29 @@ public class UserService {
     }
 
     /**
-     * 修改密码
+     * 修改密码：校验原密码与强度后更新，并把旧 token 全部作废，返回新 token 让当前设备保持登录。
      */
     @org.springframework.transaction.annotation.Transactional
-    public void changePassword(Long userId, String oldPassword, String newPassword) {
+    public String changePassword(Long userId, String oldPassword, String newPassword) {
         User user = userMapper.findById(userId);
-        if (!passwords.matches(oldPassword, user.getPassword())) {
+        if (user == null) throw new com.familyrecipes.common.ApiException(404, "用户不存在");
+        if (oldPassword == null || !passwords.matches(oldPassword, user.getPassword())) {
             throw new com.familyrecipes.common.ApiException(400, "原密码错误");
+        }
+        PasswordPolicy.validate(newPassword);
+        if (passwords.matches(newPassword, user.getPassword())) {
+            throw new com.familyrecipes.common.ApiException(400, "新密码不能与原密码相同");
         }
         userMapper.updatePassword(userId, hashPassword(newPassword));
         db.update("INSERT INTO user_auth_version(user_id,version) VALUES(?,1) ON DUPLICATE KEY UPDATE version=version+1",userId);
+        return jwtUtil.generateToken(userId, user.getEmail());
     }
 
     /**
-     * 密码哈希：BCrypt，不兼容旧的SHA-256数据
+     * 密码哈希：BCrypt；长度与复杂度规则见 {@link PasswordPolicy}（至少 6 位，最多 72 字节）。
      */
     private String hashPassword(String password) {
-        if (password == null || password.length() < 8 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-            throw new com.familyrecipes.common.ApiException(400, "密码至少8位，最多72字节");
+        PasswordPolicy.validate(password);
         return passwords.encode(password);
     }
 }

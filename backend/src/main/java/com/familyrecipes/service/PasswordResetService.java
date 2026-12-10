@@ -67,8 +67,7 @@ public class PasswordResetService {
         }
     }
     public void reset(String email, String code, String password) {
-        if (password == null || password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72)
-            throw new ApiException(400, "密码至少8位，UTF-8编码不得超过72字节");
+        PasswordPolicy.validate(password);
         String encoded = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode(password);
         completeReset(email, code, () -> {
             var users = db.queryForList("SELECT id FROM user WHERE email=? FOR UPDATE", normalize(email));

@@ -232,7 +232,7 @@ Open to see the brand, notes and photos
     <string name="expiry_notification_title">Food to use in the next two days</string>
     <string name="expiry_notification_body">%1$d items are nearing expiry. Plan a dish tonight.</string>
     <string name="password_required">Enter a password</string>
-    <string name="password_too_short">Use at least 8 characters</string>
+    <string name="password_too_short">Use at least 6 characters</string>
     <string name="password_too_long">Password is too long; use at most 72 bytes (Chinese characters use several bytes each)</string>
     <string name="qr_save_failed">Could not save: %1$s</string>
     <string name="taste_tangy">Tangy</string>

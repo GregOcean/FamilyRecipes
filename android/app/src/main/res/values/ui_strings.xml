@@ -435,7 +435,7 @@
   <string name="ui_3bc5e602b2" formatted="false">邮箱</string>
   <string name="ui_268b1e2ba8" formatted="false">邮箱验证码（6位）</string>
   <string name="ui_ae2246a838" formatted="false">用户名（可选，留空自动生成）</string>
-  <string name="ui_08b94b8c0f" formatted="false">密码（至少8位）</string>
+  <string name="ui_08b94b8c0f" formatted="false">密码（至少6位，字母/数字/符号至少两类）</string>
   <string name="ui_17cd044e7c" formatted="false">编辑资料</string>
   <string name="ui_c31f48f84e" formatted="false">分享</string>
   <string name="ui_2c70d9a949" formatted="false">群头像</string>

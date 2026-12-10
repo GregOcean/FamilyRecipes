@@ -1,0 +1,20 @@
+<resources>
+    <string name="account_security_title">账户安全</string>
+    <string name="change_password_title">修改密码</string>
+    <string name="change_password_sub">修改后其他设备需要重新登录</string>
+    <string name="change_old_password">原密码</string>
+    <string name="change_new_password">新密码</string>
+    <string name="change_confirm_password">再次输入新密码</string>
+    <string name="change_password_rule">至少6位，且包含字母、数字、符号中的至少两类</string>
+    <string name="change_password_save">保存</string>
+    <string name="change_password_cancel">取消</string>
+    <string name="change_password_short">密码至少6位</string>
+    <string name="change_password_weak">密码需包含字母、数字、符号中的至少两类</string>
+    <string name="change_password_same">新密码不能与原密码相同</string>
+    <string name="change_password_done">密码已更新，其他设备需重新登录</string>
+    <string name="change_password_empty_old">请输入原密码</string>
+    <string name="backup_export_title">导出数据备份</string>
+    <string name="backup_export_sub">菜谱、喜好、标签、好友与群组，生成可离线打开的网页</string>
+    <string name="backup_export_failed">导出失败，请稍后重试</string>
+    <string name="backup_export_done">备份已生成</string>
+</resources>

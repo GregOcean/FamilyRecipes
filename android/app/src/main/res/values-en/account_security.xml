@@ -1,0 +1,20 @@
+<resources>
+    <string name="account_security_title">Account security</string>
+    <string name="change_password_title">Change password</string>
+    <string name="change_password_sub">Other devices will be signed out</string>
+    <string name="change_old_password">Current password</string>
+    <string name="change_new_password">New password</string>
+    <string name="change_confirm_password">Confirm new password</string>
+    <string name="change_password_rule">At least 6 characters, using two of letters, numbers or symbols</string>
+    <string name="change_password_save">Save</string>
+    <string name="change_password_cancel">Cancel</string>
+    <string name="change_password_short">Use at least 6 characters</string>
+    <string name="change_password_weak">Use two of letters, numbers or symbols</string>
+    <string name="change_password_same">New password must differ from the current one</string>
+    <string name="change_password_done">Password updated. Other devices need to sign in again.</string>
+    <string name="change_password_empty_old">Enter your current password</string>
+    <string name="backup_export_title">Export my data</string>
+    <string name="backup_export_sub">Recipes, preferences, tags, friends and groups in one offline page</string>
+    <string name="backup_export_failed">Export failed, please try again</string>
+    <string name="backup_export_done">Backup created</string>
+</resources>

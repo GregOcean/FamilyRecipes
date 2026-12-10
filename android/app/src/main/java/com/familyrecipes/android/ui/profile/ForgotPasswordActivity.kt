@@ -53,7 +53,9 @@ class ForgotPasswordActivity : AppCompatActivity() {
         }
         submit.setOnClickListener {
             val value=password.text.toString()
-            if(value.length<8 || value.toByteArray(Charsets.UTF_8).size>72){password.error=getString(R.string.reset_password_error);return@setOnClickListener}
+            var letter=false;var digit=false;var symbol=false
+            value.forEach{c->when{c.isLetter()->letter=true;c.isDigit()->digit=true;else->symbol=true}}
+            if(value.length<6 || value.toByteArray(Charsets.UTF_8).size>72 || value.contains(' ') || listOf(letter,digit,symbol).count{it}<2){password.error=getString(R.string.reset_password_error);return@setOnClickListener}
             if(value!=confirm.text.toString()){confirm.error=getString(R.string.reset_mismatch);return@setOnClickListener}
             if(!code.text.toString().matches(Regex("[0-9]{6}"))){code.error=getString(R.string.reset_code_error);return@setOnClickListener}
             submit.isEnabled=false;status.text=""

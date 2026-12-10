@@ -470,7 +470,7 @@
   <string name="ui_3bc5e602b2" formatted="false">Email</string>
   <string name="ui_268b1e2ba8" formatted="false">Email verification code (6 digits)</string>
   <string name="ui_ae2246a838" formatted="false">Username (optional, generated if blank)</string>
-  <string name="ui_08b94b8c0f" formatted="false">Password (at least 8 characters)</string>
+  <string name="ui_08b94b8c0f" formatted="false">Password (at least 6 characters, two of letters, numbers, symbols)</string>
   <string name="ui_17cd044e7c" formatted="false">Edit profile</string>
   <string name="ui_c31f48f84e" formatted="false">Share</string>
   <string name="ui_2c70d9a949" formatted="false">Group avatar</string>

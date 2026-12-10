@@ -20,6 +20,8 @@ public class AuthController {
     @Autowired
     private UserService userService;
 
+    @Autowired private com.familyrecipes.service.LoginThrottle loginThrottle;
+
     /**
      * 用户注册
      */
@@ -44,10 +46,13 @@ public class AuthController {
      * 用户登录（支持邮箱或用户名）
      */
     @PostMapping("/login")
-    public Result<LoginResponse> login(@jakarta.validation.Valid @RequestBody LoginRequest request) {
+    public Result<LoginResponse> login(@jakarta.validation.Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String account = request.resolvedAccount();
+        String address = com.familyrecipes.util.ClientAddress.of(http);
+        loginThrottle.check(account, address);
         try {
-            String account = request.resolvedAccount();
             var login = userService.loginForAccount(account, request.getPassword());
+            loginThrottle.succeeded(account, address);
             String token = login.token();
             User user = login.user();
             user.setPassword(null);
@@ -57,10 +62,22 @@ public class AuthController {
             response.setUser(OwnUser.from(user));
             return Result.success(response);
         } catch (com.familyrecipes.common.ApiException e) {
+            loginThrottle.failed(account, address);
             throw e;
         } catch (Exception e) {
             throw new com.familyrecipes.common.ApiException(500, "请求处理失败", e);
         }
+    }
+
+    /**
+     * 修改密码：校验原密码，旧 token 全部失效，返回新 token 保持当前设备登录。
+     */
+    @PutMapping("/password")
+    public Result<java.util.Map<String,String>> changePassword(@jakarta.validation.Valid @RequestBody ChangePasswordRequest body,
+                                                                HttpServletRequest httpRequest) {
+        Long userId = (Long) httpRequest.getAttribute("userId");
+        String token = userService.changePassword(userId, body.getOldPassword(), body.getNewPassword());
+        return Result.success(java.util.Map.of("token", token));
     }
 
     /**
@@ -123,10 +140,18 @@ public class AuthController {
     }
 
     @Data
+    static class ChangePasswordRequest {
+        @NotBlank(message = "请输入原密码") @jakarta.validation.constraints.Size(max = 72)
+        private String oldPassword;
+        @NotBlank(message = "请输入新密码")
+        private String newPassword;
+    }
+
+    @Data
     static class ResetRequest {
         @NotBlank @Email @jakarta.validation.constraints.Size(max=100) private String email;
         @NotBlank @jakarta.validation.constraints.Pattern(regexp="[0-9]{6}") private String code;
-        @NotBlank @jakarta.validation.constraints.Size(min=8,max=72) private String password;
+        @NotBlank @jakarta.validation.constraints.Size(min=6,max=72) private String password;
     }
     @Data
     static class CodeRequest {
@@ -145,7 +170,7 @@ public class AuthController {
         private String email;
 
         @NotBlank(message = "密码不能为空")
-        @jakarta.validation.constraints.Size(min = 8, max = 72, message="密码至少8位，最多72个字符")
+        @jakarta.validation.constraints.Size(max = 72, message="密码最多72个字符")
         private String password;
 
         @NotBlank(message = "用户名不能为空")
@@ -163,7 +188,7 @@ public class AuthController {
         private String email;
 
         @NotBlank(message = "密码不能为空")
-        @jakarta.validation.constraints.Size(min = 8, max = 72, message="密码至少8位，最多72个字符")
+        @jakarta.validation.constraints.Size(max = 72, message="密码最多72个字符")
         private String password;
 
         String resolvedAccount() {

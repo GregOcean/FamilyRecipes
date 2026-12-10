@@ -2,6 +2,7 @@ package com.familyrecipes.android.data.remote
 
 import com.familyrecipes.android.data.model.*
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -20,6 +21,10 @@ interface ApiService {
     suspend fun transferGroup(@Path("groupId") groupId:Long,@Body request:Map<String,Long>):Response<ApiResponse<Unit>>
     @GET("/api/messages/history")
     suspend fun messageHistory(@Query("groupId") groupId:Long,@Query("beforeId") beforeId:Long=Long.MAX_VALUE,@Query("limit") limit:Int=50):Response<ApiResponse<List<Message>>>
+
+    @Streaming @GET("/api/backup/export") suspend fun exportBackup():ResponseBody
+
+    @PUT("/api/auth/password") suspend fun changePassword(@Body body:Map<String,String>):Response<ApiResponse<Map<String,String>>>
 
     @POST("/api/auth/password-reset-code") suspend fun sendPasswordResetCode(@Body body:Map<String,String>):Response<ApiResponse<Map<String,Int>>>
     @POST("/api/auth/password-reset") suspend fun resetPassword(@Body body:Map<String,String>):Response<ApiResponse<Unit>>

@@ -143,6 +143,12 @@ class SettingsActivity: AppCompatActivity(){
         root.addView(aboutEntry)
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
             root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (24 * resources.displayMetrics.density).toInt()) })
+            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.change_password_title),
+                getString(com.familyrecipes.android.R.string.change_password_sub), com.familyrecipes.android.R.drawable.ic_lock) {
+                showChangePasswordDialog()
+            })
+            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.backup_export_title),
+                getString(com.familyrecipes.android.R.string.backup_export_sub), com.familyrecipes.android.R.drawable.ic_info) { exportBackup() })
             root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.switch_account), "", com.familyrecipes.android.R.drawable.ic_person_filled) {
                 startActivity(Intent(this, AccountSwitchActivity::class.java))
             })
@@ -153,5 +159,83 @@ class SettingsActivity: AppCompatActivity(){
                 finish()
             })
         }
+    }
+
+
+    /** 导出个人数据：服务端生成单文件 HTML，缓存到本机后交给系统分享/保存。 */
+    private fun exportBackup() {
+        lifecycleScope.launch {
+            try {
+                val body = ApiClient.getService().exportBackup()
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+                val file = java.io.File(cacheDir, "family-recipes-backup-$stamp.html")
+                body.byteStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@SettingsActivity, "$packageName.fileprovider", file)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/html"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, getString(com.familyrecipes.android.R.string.backup_export_title))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(send, getString(com.familyrecipes.android.R.string.backup_export_title)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(this@SettingsActivity,
+                    e.message ?: getString(com.familyrecipes.android.R.string.backup_export_failed), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** 修改密码：校验原密码与强度，成功后服务端签发新 token，旧 token 立即失效。 */
+    private fun showChangePasswordDialog() {
+        val pad=(20*resources.displayMetrics.density).toInt()
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(pad,pad/2,pad,0)}
+        fun input(hint:Int)=EditText(this).apply{
+            setHint(hint)
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            minHeight=(48*resources.displayMetrics.density).toInt()
+            setSingleLine(true)
+        }
+        val old=input(com.familyrecipes.android.R.string.change_old_password)
+        val fresh=input(com.familyrecipes.android.R.string.change_new_password)
+        val confirm=input(com.familyrecipes.android.R.string.change_confirm_password)
+        box.addView(old);box.addView(fresh);box.addView(confirm)
+        box.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.change_password_rule),13f))
+        val dialog=androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(com.familyrecipes.android.R.string.change_password_title)
+            .setView(box)
+            .setNegativeButton(com.familyrecipes.android.R.string.change_password_cancel,null)
+            .setPositiveButton(com.familyrecipes.android.R.string.change_password_save,null)
+            .create()
+        fun strong(value:String):Boolean{
+            var letter=false;var digit=false;var symbol=false
+            value.forEach{c->when{c.isLetter()->letter=true;c.isDigit()->digit=true;else->symbol=true}}
+            return listOf(letter,digit,symbol).count{it}>=2
+        }
+        dialog.setOnShowListener{
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                val oldValue=old.text.toString()
+                val newValue=fresh.text.toString()
+                if(oldValue.isBlank()){old.error=getString(com.familyrecipes.android.R.string.change_password_empty_old);return@setOnClickListener}
+                if(newValue.length<6){fresh.error=getString(com.familyrecipes.android.R.string.change_password_short);return@setOnClickListener}
+                if(newValue.toByteArray(Charsets.UTF_8).size>72||newValue.contains(' ')||!strong(newValue)){
+                    fresh.error=getString(com.familyrecipes.android.R.string.change_password_weak);return@setOnClickListener
+                }
+                if(newValue!=confirm.text.toString()){confirm.error=getString(com.familyrecipes.android.R.string.reset_mismatch);return@setOnClickListener}
+                if(newValue==oldValue){fresh.error=getString(com.familyrecipes.android.R.string.change_password_same);return@setOnClickListener}
+                val save=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                save.isEnabled=false
+                lifecycleScope.launch{try{
+                    val tokens=Ui.data(ApiClient.getService().changePassword(mapOf("old_password" to oldValue,"new_password" to newValue)))
+                    tokens["token"]?.let{com.familyrecipes.android.data.local.PreferenceManager.updateToken(it)}
+                    Toast.makeText(this@SettingsActivity,getString(com.familyrecipes.android.R.string.change_password_done),Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }catch(e:CancellationException){throw e}catch(e:Exception){
+                    fresh.error=e.message?:getString(com.familyrecipes.android.R.string.reset_failed)
+                }finally{save.isEnabled=true}}
+            }
+        }
+        dialog.show()
     }
 }

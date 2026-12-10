@@ -233,7 +233,7 @@
     <string name="expiry_notification_title">今明两天有食材要用</string>
     <string name="expiry_notification_body">有 %1$d 个食材快到期了，今晚顺手安排一道</string>
     <string name="password_required">请输入密码</string>
-    <string name="password_too_short">密码至少需要8个字符</string>
+    <string name="password_too_short">密码至少需要6个字符</string>
     <string name="password_too_long">密码过长，最多72字节（中文字符占多个字节）</string>
     <string name="qr_save_failed">保存失败：%1$s</string>
     <string name="taste_tangy">酸爽</string>

@@ -72,7 +72,7 @@ class FoundationIntegrationTest {
         deliveredCodes.clear();
         org.mockito.Mockito.doAnswer(call -> {
             deliveredCodes.put(call.getArgument(0),call.getArgument(1));return null;
-        }).when(mail).send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
+        }).when(mail).send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
         owner = user("owner"); outsider = user("outsider");
         ownerAuth = "Bearer " + jwt.generateToken(owner, "owner@test.example");
         otherAuth = "Bearer " + jwt.generateToken(outsider, "outsider@test.example");
@@ -537,6 +537,22 @@ class FoundationIntegrationTest {
         assertThrows(ApiException.class,()->users.login(email,"wrong-password"));
         mvc.perform(post("/api/auth/register").contentType("application/json").content("{\"email\":\"invalid\",\"password\":\"short\",\"username\":\"\"}")).andExpect(status().isBadRequest());
     }
+    @Test void changePasswordRotatesTokensAndEnforcesPolicy() {
+        String email=UUID.randomUUID()+"@test.example";
+        User user=users.register(email,"test-password-123","pw user",codeFor(email));
+        String oldToken=jwt.generateToken(user.getId(),email);
+        assertTrue(jwt.validateToken(oldToken));
+        String newToken=users.changePassword(user.getId(),"test-password-123","new-pass-2026");
+        assertFalse(jwt.validateToken(oldToken));
+        assertTrue(jwt.validateToken(newToken));
+        assertThrows(ApiException.class,()->users.login(email,"test-password-123"));
+        assertEquals(user.getId(),jwt.getUserIdFromToken(users.login(email,"new-pass-2026")));
+        assertThrows(ApiException.class,()->users.changePassword(user.getId(),"bad-old-pass","new-pass-2027"));
+        assertThrows(ApiException.class,()->users.changePassword(user.getId(),"new-pass-2026","123456"));
+        String rotated=users.changePassword(user.getId(),"new-pass-2026","another-pass-9");
+        assertTrue(jwt.validateToken(rotated));
+        assertFalse(jwt.validateToken(newToken));
+    }
     @Test void soloKitchenInitializationIsIdempotentAndPrivate() {
         var initial = kitchens.list(outsider);
         assertEquals(1, initial.size());
@@ -595,6 +611,32 @@ class FoundationIntegrationTest {
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM ingredient i LEFT JOIN inventory_categories c ON c.id=i.category_id WHERE c.id IS NULL OR i.category<>c.name", Integer.class));
         mvc.perform(get("/api/fridge/ingredients/preview").param("name","牛奶").header("Authorization",ownerAuth))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.category").value("蛋奶"));
+    }
+    @Autowired BackupExportService backups;
+    @Test void backupExportContainsOwnerDataEscapesMarkupAndEmbedsThumbnails() throws Exception {
+        ByteArrayOutputStream cover = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(80,60,BufferedImage.TYPE_INT_RGB), "png", cover);
+        String coverUrl = media.upload(new MockMultipartFile("file","cover.png","image/png",cover.toByteArray()), owner);
+        Recipe r = recipe("private");
+        db.update("UPDATE recipe SET name=?, cover_image=? WHERE id=?", "<script>alert(1)</script>红烧肉", coverUrl, r.getId());
+        db.update("INSERT INTO cooking_history(recipe_id,user_id,cooked_at,rating,notes) VALUES(?,?,NOW(),5,'很香')", r.getId(), owner);
+        db.update("INSERT INTO user_tag(group_id,target_user_id,author_id,text) VALUES(?,?,?,?)", group, owner, outsider, "<img src=x>细心");
+        String html = backups.export(owner, false);
+        assertTrue(html.startsWith("<!doctype html>") && html.contains("我的菜谱") && html.contains("做菜记录"));
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;红烧肉"), "recipe name must be escaped");
+        assertTrue(html.contains("&lt;img src=x&gt;细心") || html.contains("&amp;lt;img"), "tag text must be escaped");
+        assertFalse(html.contains("<script>alert(1)"));
+        assertTrue(html.contains("data:image/jpeg;base64,"), "cover thumbnail should be embedded");
+        String english = backups.export(owner, true);
+        assertTrue(english.contains("My recipes") && english.contains("Cooking records"));
+        mvc.perform(get("/api/backup/export").header("Authorization", ownerAuth))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")));
+        mvc.perform(get("/api/backup/export")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/backup/export").header("Authorization", otherAuth))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("红烧肉"))));
     }
     @Test void authNeverFallsBackToUserOne() throws Exception {
         mvc.perform(get("/api/fridge/items")).andExpect(status().isUnauthorized());
