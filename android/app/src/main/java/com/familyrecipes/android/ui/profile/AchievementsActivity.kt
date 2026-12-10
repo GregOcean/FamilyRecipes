@@ -116,8 +116,8 @@ class AchievementsActivity : AppCompatActivity() {
             setPadding(dp(12), dp(16), dp(12), dp(14))
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
-                setColor(if (unlocked) blend(accent, 0xFFFDF8EE.toInt(), 0.14f) else Ui.surface)
-                if (!unlocked) setStroke(dp(1), 0x22000000)
+                setColor(if (unlocked) blend(accent, 0xFFFDF8EE.toInt(), 0.14f) else 0xFFF3F4F5.toInt())
+                if (!unlocked) setStroke(dp(1), 0x14000000)
             }
         }
         // 大圆徽章
@@ -126,20 +126,23 @@ class AchievementsActivity : AppCompatActivity() {
             textSize = 34f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
-                accent,
-                if (unlocked) blend(accent, Color.BLACK, 0.35f) else 0xFF9AA0A6.toInt()
-            )).apply {
+            // 未解锁的徽章统一灰阶，不用彩色，避免和已解锁的混在一起。
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (unlocked)
+                intArrayOf(accent, blend(accent, Color.BLACK, 0.35f))
+            else intArrayOf(0xFFC7CBD1.toInt(), 0xFF9AA0A6.toInt())).apply {
                 shape = GradientDrawable.OVAL
                 cornerRadius = dp(40).toFloat()
-                setStroke(dp(3), if (unlocked) Color.WHITE else 0xFFE3E6EA.toInt())
+                setStroke(dp(3), if (unlocked) Color.WHITE else 0xFFF2F4F6.toInt())
             }
             elevation = dp(4).toFloat()
-            alpha = if (unlocked) 1f else 0.75f
+            alpha = 1f
         }
         card.addView(disc, LinearLayout.LayoutParams(dp(78), dp(78)))
         card.addView(Ui.text(this, if (isChinese) item.title else item.titleEn.ifBlank { item.title }, 16f, true)
-            .apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(2)); maxLines = 2 }, LinearLayout.LayoutParams(-1, -2))
+            .apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(2)); maxLines = 2
+                if (!unlocked) setTextColor(0xFF7C8288.toInt())
+            }, LinearLayout.LayoutParams(-1, -2))
         card.addView(Ui.text(this, if (isChinese) item.desc else item.descEn.ifBlank { item.desc }, 12f)
             .apply { gravity = Gravity.CENTER; setTextColor(Ui.muted); maxLines = 2; minHeight = dp(32) }, LinearLayout.LayoutParams(-1, -2))
         val label = if (unlocked) getString(R.string.achievements_unlocked)

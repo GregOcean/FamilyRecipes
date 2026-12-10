@@ -38,7 +38,6 @@ public class AchievementService {
           new Definition("first_share", "📤", "第一次分享", "First share", "把菜谱分享到群里或做成公开链接", "Share a recipe with the family", 1, "shares", "#4C6FBF"),
           new Definition("first_staple", "🧂", "常用品入库", "Pantry started", "第一次记录厨房常用品", "Add your first pantry item", 1, "staples", "#B08A3E"),
           new Definition("first_favorite", "⭐", "第一颗星", "First favourite", "收藏第一道喜欢的菜", "Save your first favourite dish", 1, "favorites", "#C9A227"),
-          new Definition("first_tag", "🏷️", "收到群标签", "First tag", "收到家人给你的第一个标签", "Receive your first tag", 1, "tags", "#C05C86"),
           new Definition("first_preference", "🌿", "记录口味", "Taste noted", "第一次记录自己或家人的口味偏好", "Note a taste preference", 1, "preferences", "#5C8F4A"));
 
   @Autowired JdbcTemplate db;
@@ -58,7 +57,6 @@ public class AchievementService {
     m.put("shares", count("SELECT (SELECT COUNT(*) FROM recipe_chat_share WHERE shared_by=?)+(SELECT COUNT(*) FROM recipe_share WHERE created_by=?)", user, user));
     m.put("staples", count("SELECT COUNT(*) FROM kitchen_staple WHERE created_by=? AND deleted=0", user));
     m.put("favorites", count("SELECT COUNT(*) FROM user_favorite WHERE user_id=?", user));
-    m.put("tags", count("SELECT COUNT(*) FROM user_tag WHERE target_user_id=?", user));
     m.put("preferences", count("SELECT COUNT(*) FROM user_preference WHERE author_id=?", user));
     return m;
   }
@@ -106,8 +104,14 @@ public class AchievementService {
     result.put("unlockedCount", items.stream().filter(i -> (Boolean) i.get("unlocked")).count());
     result.put("items", items);
     // 所有“已解锁但还没看过”的徽章，客户端一次最多弹一个
-    result.put("newUnlocks", db.queryForList(
-        "SELECT code FROM user_achievement WHERE user_id=? AND seen=0 ORDER BY unlocked_at", String.class, user));
+    Set<String> known = new HashSet<>();
+    for (Definition d : DEFINITIONS) known.add(d.code());
+    List<String> freshCodes = new ArrayList<>();
+    for (String code : db.queryForList(
+        "SELECT code FROM user_achievement WHERE user_id=? AND seen=0 ORDER BY unlocked_at", String.class, user)) {
+      if (known.contains(code)) freshCodes.add(code);
+    }
+    result.put("newUnlocks", freshCodes);
     return result;
   }
 
