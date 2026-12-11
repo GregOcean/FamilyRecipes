@@ -375,6 +375,7 @@ public class GroupChatService {
         
         validateInfo(name,description);
         GroupChat group = groupChatMapper.getGroupById(groupId);
+        if (Boolean.TRUE.equals(group.getPersonal())) kitchens.renameByGroup(groupId, name.trim());
         group.setName(name.trim());
         group.setDescription(description);
         if (allowMemberPreferences != null) group.setAllowMemberPreferences(allowMemberPreferences);
@@ -394,6 +395,8 @@ public class GroupChatService {
         if (operator == null || operator.getRole() != GroupMember.MemberRole.manager) {
             throw new com.familyrecipes.common.ApiException(400, "只有群管理员可以解散群组");
         }
+        if (isPersonal(groupId))
+            throw new com.familyrecipes.common.ApiException(400, "私人厨房是你的个人空间，不能解散；想改名请在厨房里改");
         
         // 删除群组（会级联删除成员和消息）
         groupChatMapper.deleteGroup(groupId);

@@ -253,4 +253,8 @@ Open to see the brand, notes and photos
     <string name="update_skip">Skip this version</string>
     <string name="update_is_latest">You are on the latest version %1$s</string>
     <string name="update_check_failed">Could not check for updates. Check your network and try again.</string>
+    <string name="group_personal_space_note">This is your private space and shares its name with your private kitchen. Renaming updates both.</string>
+    <string name="group_personal_space_members">Members</string>
+    <string name="group_personal_space_members_hint">Private space is just you — no members can be added.</string>
+    <string name="group_personal_space_kitchen_hint">Your private kitchen belongs to you alone — its stock and records are never shared.</string>
 </resources>

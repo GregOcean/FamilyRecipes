@@ -10,4 +10,6 @@ public interface KitchenMapper {
     @Insert("INSERT INTO kitchen(group_id,name) VALUES(#{groupId},#{name})")
     @Options(useGeneratedKeys=true,keyProperty="id") void insert(Kitchen kitchen);
     @Update("UPDATE kitchen SET name=#{name} WHERE id=#{id}") void rename(Kitchen kitchen);
+    @Select("SELECT * FROM kitchen WHERE group_id=#{groupId} ORDER BY id LIMIT 1") Kitchen findByGroup(Long groupId);
+    @Update("UPDATE kitchen SET name=#{name} WHERE group_id=#{groupId}") int renameByGroup(@Param("groupId") Long groupId, @Param("name") String name);
 }

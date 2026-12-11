@@ -71,7 +71,14 @@ public class KitchenService {
         validate(name);Kitchen k=requireMember(id,userId);
         var group=groups.lockById(k.getGroupId());
         if(!userId.equals(group.getManagerId())) throw new ApiException(403,"只有群管理员可以管理厨房");
-        k.setName(name.trim());kitchens.rename(k);return k;
+        k.setName(name.trim());kitchens.rename(k);
+        // 私人厨房：厨房名就是个人空间（私聊）名，保持两处一致
+        if(Boolean.TRUE.equals(group.getPersonal())) groups.renameGroup(k.getGroupId(),k.getName());
+        return k;
+    }
+    /** 个人空间群改名时，把群内厨房名一起改，两处永远一致。 */
+    public void renameByGroup(Long groupId,String name) {
+        validate(name);kitchens.renameByGroup(groupId,name.trim());
     }
     public void validateReservedFor(Kitchen k, Long userId) {
         if(userId!=null && !groups.isGroupMember(k.getGroupId(),userId))

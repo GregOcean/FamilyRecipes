@@ -49,6 +49,9 @@ public interface GroupChatMapper {
             "description = #{description}, allow_member_preferences = #{allowMemberPreferences} WHERE id = #{id}")
     int updateGroup(GroupChat group);
     
+    @Update("UPDATE group_chat SET name = #{name} WHERE id = #{id}")
+    int renameGroup(@Param("id") Long id, @Param("name") String name);
+
     /**
      * 更新群组成员数量
      */

@@ -130,18 +130,20 @@ class GroupSettingsActivity:AppCompatActivity(){
             if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
             com.familyrecipes.android.data.local.GroupCache.saveDetail(account,group)
             val manager=group.managerId==PreferenceManager.userId
+            val personal=group.personal
             val name=Ui.field(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_group_name),savedName?:group.name).apply{isEnabled=manager}
             root.addView(name)
+            if(personal)root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.group_personal_space_note),13f).apply{setTextColor(Ui.muted);setPadding(0,0,0,dp(6))})
             val about=Ui.field(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_group_about),savedAbout?:group.description.orEmpty()).apply{isEnabled=manager}
             editName=name;editAbout=about;savedName=null;savedAbout=null
-            if(manager || !group.description.isNullOrBlank())root.addView(about)
+            if(!personal && (manager || !group.description.isNullOrBlank()))root.addView(about)
             val allowMemberPreferences = CheckBox(this@GroupSettingsActivity).apply {
                 text = s(com.familyrecipes.android.R.string.group_allow_member_preferences)
                 isChecked = group.allowMemberPreferences != false
                 minHeight = dp(48)
                 buttonTintList = android.content.res.ColorStateList.valueOf(Ui.blue)
             }
-            if (manager) {
+            if (manager && !personal) {
                 root.addView(allowMemberPreferences)
                 root.addView(Ui.text(this@GroupSettingsActivity, s(com.familyrecipes.android.R.string.group_allow_member_preferences_hint), 13f).apply {
                     setTextColor(Ui.muted)
@@ -152,6 +154,16 @@ class GroupSettingsActivity:AppCompatActivity(){
                 if(name.text.isNullOrBlank() || name.text.toString().trim().length>100){name.error=s(com.familyrecipes.android.R.string.social_name_invalid);return@button}
                 action{Ui.ok(ApiClient.getAccountService(account).updateGroup(groupId,com.familyrecipes.android.data.model.GroupUpdateRequest(name.text.toString().trim(),about.text.toString().trim(),allowMemberPreferences.isChecked)))}
             })
+            if(personal){
+                root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.group_personal_space_members),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
+                root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.group_personal_space_members_hint),13f).apply{setTextColor(Ui.muted);setPadding(0,0,0,dp(6))})
+                root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_linked_kitchens),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
+                val ownKitchens=Ui.data(ApiClient.getAccountService(account).getKitchens()).filter{it.groupId==groupId}
+                if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
+                ownKitchens.forEach{k->root.addView(Ui.text(this@GroupSettingsActivity,k.name,17f))}
+                root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.group_personal_space_kitchen_hint),14f))
+                return@launch
+            }
             val mine=group.members.orEmpty().firstOrNull{it.userId==PreferenceManager.userId}
             root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
             val alias=Ui.field(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_my_alias),mine?.nickname.orEmpty())
