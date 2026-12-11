@@ -27,7 +27,7 @@ object ProfileRecipes {
             activity.getString(R.string.profile_reactions_favorites),
             reactions.favorites,
             R.drawable.ic_star_filled,
-            activity.getColor(R.color.warning),
+            activity.getColor(R.color.icon_recipe),
             activity.getString(R.string.profile_reactions_empty_favorites))
         section(
             activity,

@@ -230,7 +230,7 @@ class ProfileFragment : Fragment() {
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_tag_note){startActivity(Intent(c,PreferencesActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.achievements_title),c.getString(com.familyrecipes.android.R.string.achievements_subtitle),R.drawable.ic_star_filled){startActivity(Intent(c,com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))},
+        root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.achievements_title),c.getString(com.familyrecipes.android.R.string.achievements_subtitle),R.drawable.ic_trophy){startActivity(Intent(c,com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_eddeaaf2ee),21f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(14)})
         val kitchens=Ui.box(c,0);root.addView(kitchens)

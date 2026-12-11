@@ -39,7 +39,7 @@ class ManagementActivity : AppCompatActivity() {
                 if(groupsMode){
                     root.addView(Ui.text(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_117723f7be),15f))
                     root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_88fdfcc249),true){startActivity(Intent(this@ManagementActivity,CreateGroupActivity::class.java))})
-                    groups.forEach{g->root.addView(Ui.entry(this@ManagementActivity,g.name,resources.getQuantityString(com.familyrecipes.android.R.plurals.social_member_count,g.memberCount?:1,g.memberCount?:1),com.familyrecipes.android.R.drawable.ic_ui_users){startActivity(Intent(this@ManagementActivity,GroupSettingsActivity::class.java).putExtra("group_id",g.id))})}
+                    groups.forEach{g->root.addView(Ui.entry(this@ManagementActivity,g.name,resources.getQuantityString(com.familyrecipes.android.R.plurals.social_member_count,g.memberCount?:1,g.memberCount?:1),if(g.personal)com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups){startActivity(Intent(this@ManagementActivity,GroupSettingsActivity::class.java).putExtra("group_id",g.id))})}
                 } else {
                     root.addView(Ui.text(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_3392783de7),15f))
                     root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_36d00ad97b),true){startActivity(Intent(this@ManagementActivity,KitchenEditorActivity::class.java))})

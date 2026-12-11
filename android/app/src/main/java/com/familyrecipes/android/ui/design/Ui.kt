@@ -240,7 +240,8 @@ object Ui {
         com.familyrecipes.android.R.drawable.ic_heart_border, com.familyrecipes.android.R.drawable.ic_heart_filled -> color(com.familyrecipes.android.R.color.icon_profile)
         com.familyrecipes.android.R.drawable.ic_history, com.familyrecipes.android.R.drawable.ic_timer_alarm,
         com.familyrecipes.android.R.drawable.ic_clock_filled -> color(com.familyrecipes.android.R.color.icon_history)
-        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_achievement)
+        com.familyrecipes.android.R.drawable.ic_trophy, com.familyrecipes.android.R.drawable.ic_trophy_outline -> color(com.familyrecipes.android.R.color.icon_achievement)
+        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_recipe)
         com.familyrecipes.android.R.drawable.ic_delete -> color(com.familyrecipes.android.R.color.icon_danger)
         else -> color(com.familyrecipes.android.R.color.icon_tool)
     }
@@ -262,7 +263,8 @@ object Ui {
         com.familyrecipes.android.R.drawable.ic_heart_border, com.familyrecipes.android.R.drawable.ic_heart_filled -> color(com.familyrecipes.android.R.color.icon_profile_soft)
         com.familyrecipes.android.R.drawable.ic_history, com.familyrecipes.android.R.drawable.ic_timer_alarm,
         com.familyrecipes.android.R.drawable.ic_clock_filled -> color(com.familyrecipes.android.R.color.icon_history_soft)
-        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_achievement_soft)
+        com.familyrecipes.android.R.drawable.ic_trophy, com.familyrecipes.android.R.drawable.ic_trophy_outline -> color(com.familyrecipes.android.R.color.icon_achievement_soft)
+        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_recipe_soft)
         com.familyrecipes.android.R.drawable.ic_delete -> color(com.familyrecipes.android.R.color.icon_danger_soft)
         else -> color(com.familyrecipes.android.R.color.icon_tool_soft)
     }

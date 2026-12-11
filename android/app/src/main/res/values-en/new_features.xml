@@ -242,4 +242,15 @@ Open to see the brand, notes and photos
     <string name="default_kitchen_name">Private kitchen</string>
     <string name="settings_reminders">Reminders</string>
 <string name="tag_alerts_sub">See tags your family added</string>
+
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_sub">See if a newer build is available</string>
+    <string name="update_available_title">A new version is out</string>
+    <string name="update_available_sub">You are on %2$s</string>
+    <string name="update_available_note">Updating brings the latest look and new features. The download is about 38 MB; install over the current app and your recipes stay intact.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_is_latest">You are on the latest version %1$s</string>
+    <string name="update_check_failed">Could not check for updates. Check your network and try again.</string>
 </resources>

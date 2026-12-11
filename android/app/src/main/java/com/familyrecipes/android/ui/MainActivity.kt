@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        window.decorView.post { com.familyrecipes.android.ui.update.UpdateChecker.maybePrompt(this) }
         pendingPage = state?.getString("pending_page")
         pendingLaunch = state?.getParcelable("pending_launch")
         pendingNeedsKitchen = state?.getBoolean("pending_kitchen") ?: false
@@ -280,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         entry(getString(R.string.preferences_title), R.drawable.ic_tag_note) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
         }
-        entry(getString(com.familyrecipes.android.R.string.achievements_title), R.drawable.ic_star_filled) {
+        entry(getString(com.familyrecipes.android.R.string.achievements_title), R.drawable.ic_trophy) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))
         }
         entry(UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd), R.drawable.ic_history) {

@@ -105,6 +105,14 @@ class SettingsActivity: AppCompatActivity(){
                 startActivity(Intent(this, com.familyrecipes.android.ui.message.FavoriteNotificationsActivity::class.java))
             })
         }
+        root.addView(Ui.entry(
+            this,
+            getString(com.familyrecipes.android.R.string.update_check_title),
+            getString(com.familyrecipes.android.R.string.update_check_sub),
+            com.familyrecipes.android.R.drawable.ic_update
+        ) {
+            com.familyrecipes.android.ui.update.UpdateChecker.checkManually(this)
+        })
         val aboutEntry = Ui.entry(
             this,
             getString(com.familyrecipes.android.R.string.about_title),

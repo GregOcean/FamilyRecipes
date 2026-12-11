@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <!-- 奖杯主体 -->
+  <path android:fillColor="#FF000000"
+      android:pathData="M6.6,3.6h10.8v4.4c0,3.2 -2.3,5.9 -5.4,5.9c-3.1,0 -5.4,-2.7 -5.4,-5.9z"/>
+  <!-- 杯柄 -->
+  <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round"
+      android:fillColor="#00000000"
+      android:pathData="M6.6,5.4C4,5.4 2.4,7 2.4,9.1C2.4,11.2 4.4,12.6 6.9,12.6"/>
+  <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round"
+      android:fillColor="#00000000"
+      android:pathData="M17.4,5.4C20,5.4 21.6,7 21.6,9.1C21.6,11.2 19.6,12.6 17.1,12.6"/>
+  <!-- 杯柱与底座 -->
+  <path android:fillColor="#FF000000"
+      android:pathData="M10.7,13.4h2.6v3.3h-2.6z"/>
+  <path android:fillColor="#FF000000"
+      android:pathData="M8.2,16.7h7.6c0.5,0 0.9,0.4 0.9,0.9v1.1c0,0.5 -0.4,0.9 -0.9,0.9h-7.6c-0.5,0 -0.9,-0.4 -0.9,-0.9v-1.1c0,-0.5 0.4,-0.9 0.9,-0.9z"/>
+</vector>
