@@ -2,7 +2,7 @@
 <resources>
     <plurals name="social_member_count"><item quantity="other">%1$d 位成员</item></plurals>
     <plurals name="social_chat_group_count"><item quantity="other">%1$s · %2$d人</item></plurals>
-    <plurals name="social_group_members_preview"><item quantity="other">%1$d 位成员 · 一起讨论吃什么</item></plurals>
+    <plurals name="social_group_members_preview"><item quantity="other">%1$d 位成员 · 随手记录</item></plurals>
     <string name="social_event_created">创建了群聊</string>
     <string name="social_event_joined">加入群聊：%1$s</string>
     <string name="social_event_removed">已移出群聊：%1$s</string>
@@ -90,4 +90,6 @@
     <string name="member_preferences_disabled">群主已关闭代成员记录</string>
     <string name="member_preferences_add_like_title">给 %1$s 加一条喜欢的食材</string>
     <string name="member_preferences_add_avoid_title">给 %1$s 加一条忌口食材</string>
+    <string name="social_alias_for_member">修改群昵称</string>
+    <string name="social_alias_for_member_hint">群昵称，留空则恢复原用户名</string>
 </resources>

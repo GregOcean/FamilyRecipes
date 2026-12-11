@@ -239,7 +239,7 @@ Open to see the brand, notes and photos
     <string name="taste_spicy_aromatic">Spicy &amp; aromatic</string>
     <string name="taste_sweet_sour">Sweet &amp; sour</string>
     <string name="taste_mala">Málà (numbing spicy)</string>
-    <string name="default_kitchen_name">Personal kitchen</string>
+    <string name="default_kitchen_name">Private kitchen</string>
     <string name="settings_reminders">Reminders</string>
 <string name="tag_alerts_sub">See tags your family added</string>
 </resources>

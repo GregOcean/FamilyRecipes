@@ -228,7 +228,7 @@ class ProfileFragment : Fragment() {
         root.addView(Ui.text(c,c.getString(R.string.profile_section_traits),21f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(10)})
         root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.cooking_records_title),c.getString(com.familyrecipes.android.R.string.cooking_records_subtitle),R.drawable.ic_clock_filled){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_favorite_border){startActivity(Intent(c,PreferencesActivity::class.java))},
+        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_tag_note){startActivity(Intent(c,PreferencesActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.achievements_title),c.getString(com.familyrecipes.android.R.string.achievements_subtitle),R.drawable.ic_star_filled){startActivity(Intent(c,com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})

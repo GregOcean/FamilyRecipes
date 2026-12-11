@@ -360,7 +360,7 @@ interface ApiService {
     @PUT("/api/groups/{groupId}/nickname")
     suspend fun updateGroupNickname(
         @Path("groupId") groupId: Long,
-        @Body request: Map<String, String>
+        @Body request: GroupNicknameRequest
     ): Response<ApiResponse<Unit>>
 
     @POST("/api/groups/{groupId}/leave")

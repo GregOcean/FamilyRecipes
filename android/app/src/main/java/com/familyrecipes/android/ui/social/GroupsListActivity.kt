@@ -140,7 +140,7 @@ class GroupsAdapter(
         holder.tvMemberCount.text = holder.itemView.resources.getQuantityString(R.plurals.social_member_count,count,count)
         
         // 设置默认头像
-        holder.ivAvatar.setImageResource(R.drawable.ic_groups)
+        holder.ivAvatar.setImageResource(if (group.personal) R.drawable.ic_person_filled else R.drawable.ic_groups)
         
         holder.itemView.setOnClickListener {
             onItemClick(group)

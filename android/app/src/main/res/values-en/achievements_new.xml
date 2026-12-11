@@ -3,7 +3,7 @@
     <string name="chat_you_recalled">You recalled a message</string>
     <string name="chat_other_recalled">%1$s recalled a message</string>
     <string name="chat_recall">Recall</string>
-    <string name="chat_personal_space_name">My personal space</string>
+    <string name="chat_personal_space_name">Private kitchen</string>
     <string name="meal_dish_done">Done</string>
     <string name="meal_mark_cooked">Mark as cooked</string>
     <string name="meal_mark_not_cooked">Mark as not cooked</string>

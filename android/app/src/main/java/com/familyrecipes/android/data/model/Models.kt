@@ -490,6 +490,11 @@ data class AchievementItem(
     val desc:String="", val descEn:String="", val target:Int=1, val progress:Int=0,
     val unlocked:Boolean=false, val color:String="#F2A93B", val unlockedAt:String?=null
 )
+data class GroupNicknameRequest(
+    val nickname: String,
+    @SerializedName("user_id") val userId: Long? = null
+)
+
 data class DraftDishAck(
     @SerializedName("recipeId") val recipeId: Long? = null,
     val name: String? = null,

@@ -396,7 +396,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_qr_code"
-                            android:tint="@color/primary" />
+                            android:tint="@color/icon_profile" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -433,7 +433,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_friends"
-                            android:tint="@color/primary" />
+                            android:tint="@color/icon_social" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -470,7 +470,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_groups"
-                            android:tint="@color/primary" />
+                            android:tint="@color/icon_social" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -507,7 +507,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_add_circle"
-                            android:tint="@color/primary" />
+                            android:tint="@color/icon_social" />
 
                         <TextView
                             android:layout_width="0dp"

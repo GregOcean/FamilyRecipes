@@ -251,7 +251,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         fun entry(title: String, icon: Int, action: () -> Unit) {
-            panel.addView(Ui.entry(this, title, "", icon, Ui.ink, Ui.pale) {
+            panel.addView(Ui.entry(this, title, "", icon) {
                 drawer.closeDrawers()
                 action()
             })
@@ -277,7 +277,7 @@ class MainActivity : AppCompatActivity() {
         entry(getString(com.familyrecipes.android.R.string.cooking_records_title), R.drawable.ic_clock_filled) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))
         }
-        entry(getString(R.string.preferences_title), R.drawable.ic_favorite_border) {
+        entry(getString(R.string.preferences_title), R.drawable.ic_tag_note) {
             openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
         }
         entry(getString(com.familyrecipes.android.R.string.achievements_title), R.drawable.ic_star_filled) {
@@ -321,7 +321,7 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(ImageView(this).apply {
                 setImageResource(icon)
-                imageTintList = android.content.res.ColorStateList.valueOf(Ui.ink)
+                imageTintList = android.content.res.ColorStateList.valueOf(Ui.iconColor(icon))
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(24.dp(), 24.dp()))
             card.addView(Ui.text(this, label, 13f, true).apply {
@@ -687,7 +687,7 @@ class MainActivity : AppCompatActivity() {
                                 androidx.core.content.ContextCompat.getDrawable(
                                         this@MainActivity, icon)!!
                                     .mutate()
-                            d.setTint(if (selectedItem) Ui.primaryDark else Ui.muted)
+                            d.setTint(Ui.iconColor(icon))
                             d.setBounds(0, 0, 19.dp(), 19.dp())
                             setCompoundDrawables(null, d, null, null)
                             compoundDrawablePadding = 1.dp()

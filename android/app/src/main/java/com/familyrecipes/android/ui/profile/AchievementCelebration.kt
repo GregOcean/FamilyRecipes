@@ -45,7 +45,7 @@ object AchievementCelebration {
     }
 
     fun show(activity: Context, item: AchievementItem, chinese: Boolean) {
-        val dialog = Dialog(activity)
+        val dialog = Dialog(activity).apply { window?.setGravity(Gravity.CENTER) }
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val accent = runCatching { Color.parseColor(item.color) }.getOrDefault(Ui.blue)
         val card = LinearLayout(activity).apply {
@@ -89,6 +89,14 @@ object AchievementCelebration {
         }
         card.addView(button, LinearLayout.LayoutParams(-2, -2))
         dialog.setContentView(card)
+        // 圆角卡片铺在透明窗体上，不然会露出四方白底
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.65f)
+            val metrics = activity.resources.displayMetrics
+            setLayout((metrics.widthPixels * 0.84f).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         dialog.setOnShowListener {
             // 徽章轻轻跳一下，比直接出现更有惊喜感
             disc.scaleX = 0.4f

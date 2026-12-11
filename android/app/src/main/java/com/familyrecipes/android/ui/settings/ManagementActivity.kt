@@ -161,7 +161,7 @@ class GroupSettingsActivity:AppCompatActivity(){
             root.addView(Ui.button(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_save_alias)){
                 val value=alias.text.toString().trim()
                 if(value.length>20){alias.error=s(com.familyrecipes.android.R.string.social_alias_too_long);return@button}
-                action{Ui.ok(ApiClient.getAccountService(account).updateGroupNickname(groupId,mapOf("nickname" to value)))}
+                action{Ui.ok(ApiClient.getAccountService(account).updateGroupNickname(groupId,com.familyrecipes.android.data.model.GroupNicknameRequest(value)))}
             },LinearLayout.LayoutParams(-2,-2))
             val heading=Ui.row(this@GroupSettingsActivity)
             heading.addView(Ui.text(this@GroupSettingsActivity,"${s(com.familyrecipes.android.R.string.social_members)} · ${group.members.orEmpty().size}/${group.maxMembers?:10}",20f,true),LinearLayout.LayoutParams(0,-2,1f))
@@ -183,15 +183,17 @@ class GroupSettingsActivity:AppCompatActivity(){
                 }
                 if(manager && user!=PreferenceManager.userId)row.addView(Ui.button(this@GroupSettingsActivity,"⋮"){
                     Ui.chooseSheet(this@GroupSettingsActivity,label,listOf(
+                        s(com.familyrecipes.android.R.string.social_alias_for_member),
                         s(com.familyrecipes.android.R.string.group_record_preferences),
                         s(com.familyrecipes.android.R.string.social_transfer),
                         s(com.familyrecipes.android.R.string.social_remove_member))){picked->
                         when(picked.firstOrNull()){
-                            0->startActivity(Intent(this@GroupSettingsActivity,com.familyrecipes.android.ui.profile.MemberPreferencesActivity::class.java)
+                            0->renameMember(user,label,m.nickname.orEmpty())
+                            1->startActivity(Intent(this@GroupSettingsActivity,com.familyrecipes.android.ui.profile.MemberPreferencesActivity::class.java)
                                 .putExtra("group_id",groupId).putExtra("user_id",user).putExtra("user_name",label))
-                            1->confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
+                            2->confirm(s(com.familyrecipes.android.R.string.social_transfer),s(com.familyrecipes.android.R.string.social_transfer_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).transferGroup(groupId,mapOf("userId" to user)))}
-                            2->confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
+                            3->confirm(s(com.familyrecipes.android.R.string.social_remove_member),s(com.familyrecipes.android.R.string.social_remove_confirm)){
                                 Ui.ok(ApiClient.getAccountService(account).removeGroupMember(groupId,user))}
                         }
                     }
@@ -215,6 +217,26 @@ class GroupSettingsActivity:AppCompatActivity(){
                 }
             })
         }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@GroupSettingsActivity,e);root.addView(Ui.button(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_retry)){load()})}}
+    }
+    /** 群主给某个成员改群昵称。 */
+    private fun renameMember(user:Long,label:String,current:String){
+        val input=Ui.field(this,s(com.familyrecipes.android.R.string.social_alias_for_member_hint),current).apply{
+            setText(current);setSelection(text.length);setSingleLine(true)
+        }
+        val dialog=androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("${s(com.familyrecipes.android.R.string.social_alias_for_member)} · $label")
+            .setView(input)
+            .setNegativeButton(com.familyrecipes.android.R.string.social_cancel,null)
+            .setPositiveButton(com.familyrecipes.android.R.string.social_save,null)
+            .create()
+        dialog.setOnShowListener{dialog.getButton(-1).setOnClickListener{
+            val value=input.text.toString().trim()
+            if(value.length>20){input.error=s(com.familyrecipes.android.R.string.social_alias_too_long);return@setOnClickListener}
+            dialog.dismiss()
+            action{Ui.ok(ApiClient.getAccountService(account).updateGroupNickname(groupId,
+                com.familyrecipes.android.data.model.GroupNicknameRequest(value,user)))}
+        }}
+        dialog.show()
     }
     private fun addMembers(){lifecycleScope.launch{try{
         val latest=Ui.data(ApiClient.getAccountService(account).getGroupDetail(groupId))

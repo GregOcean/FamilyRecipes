@@ -4,7 +4,7 @@
 <string name="servings_value">Serves %s</string>
 <string name="step_number">Step %s</string>
 <string name="resend_seconds">Resend in %ss</string>
-<string name="group_members_preview">%s members · Talk about food</string>
+<string name="group_members_preview">%s members · Keep a note</string>
 <string name="member_count">%s members</string>
 <string name="unread_count">%s unread · </string>
 <string name="my_shopping_count">Created by me · %s shopping items</string>

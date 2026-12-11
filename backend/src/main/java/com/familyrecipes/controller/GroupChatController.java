@@ -142,9 +142,13 @@ public class GroupChatController {
     /** 修改自己在群里的昵称（备注）。 */
     @PutMapping("/{groupId}/nickname")
     public Result<Void> updateMyNickname(@PathVariable Long groupId,
-                                         @RequestBody Map<String, String> body,
+                                         @RequestBody Map<String, Object> body,
                                          HttpServletRequest httpRequest) {
-        groupChatService.updateMyNickname(groupId, (Long) httpRequest.getAttribute("userId"), body.get("nickname"));
+        Long actor = (Long) httpRequest.getAttribute("userId");
+        Object rawTarget = body.get("user_id");
+        Long target = rawTarget == null ? null : ((Number) rawTarget).longValue();
+        Object rawNickname = body.get("nickname");
+        groupChatService.updateNickname(groupId, actor, target, rawNickname == null ? null : rawNickname.toString());
         return Result.success(null);
     }
 

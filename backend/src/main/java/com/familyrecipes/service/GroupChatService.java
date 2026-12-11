@@ -261,6 +261,17 @@ public class GroupChatService {
     /** 修改自己在某个群里的昵称（备注），只影响本群展示。 */
     @Transactional
     public void updateMyNickname(Long groupId, Long userId, String nickname) {
+    updateNickname(groupId, userId, null, nickname);
+  }
+
+  /** 修改群昵称：默认改自己；带 targetId 时仅群主可以改其他成员。 */
+  public void updateNickname(Long groupId, Long actorId, Long targetId, String nickname) {
+    Long userId = targetId == null ? actorId : targetId;
+    if (targetId != null && !targetId.equals(actorId)) {
+      GroupMember actor = groupChatMapper.getGroupMember(groupId, actorId);
+      if (actor == null || actor.getRole() != GroupMember.MemberRole.manager)
+        throw new com.familyrecipes.common.ApiException(403, "只有群主可以修改其他成员的群昵称");
+    }
         GroupMember member = groupChatMapper.getGroupMember(groupId, userId);
         if (member == null) throw new com.familyrecipes.common.ApiException(400, "您不在该群组中");
         String value = nickname == null ? null : nickname.trim();

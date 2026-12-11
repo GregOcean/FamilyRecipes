@@ -222,6 +222,51 @@ object Ui {
             addView(box, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
 
+    /** 同一个图标在任何页面都用同一套颜色，按功能分类上色。 */
+    fun iconColor(icon: Int): Int = when (icon) {
+        com.familyrecipes.android.R.drawable.ic_recipe, com.familyrecipes.android.R.drawable.ic_recipe_open_book, com.familyrecipes.android.R.drawable.ic_recipe_simple,
+        com.familyrecipes.android.R.drawable.ic_book_outline, com.familyrecipes.android.R.drawable.ic_food, com.familyrecipes.android.R.drawable.ic_food_white,
+        com.familyrecipes.android.R.drawable.ic_ui_draft, com.familyrecipes.android.R.drawable.ic_favorite_border, com.familyrecipes.android.R.drawable.ic_favorite_filled ->
+            color(com.familyrecipes.android.R.color.icon_recipe)
+        com.familyrecipes.android.R.drawable.ic_ui_kitchen, com.familyrecipes.android.R.drawable.ic_ui_prep, com.familyrecipes.android.R.drawable.ic_ui_produce,
+        com.familyrecipes.android.R.drawable.ic_fridge, com.familyrecipes.android.R.drawable.ic_storage, com.familyrecipes.android.R.drawable.ic_inventory_outline,
+        com.familyrecipes.android.R.drawable.ic_servings, com.familyrecipes.android.R.drawable.ic_difficulty -> color(com.familyrecipes.android.R.color.icon_kitchen)
+        com.familyrecipes.android.R.drawable.ic_calendar, com.familyrecipes.android.R.drawable.ic_menu_board, com.familyrecipes.android.R.drawable.ic_menu_board_simple,
+        com.familyrecipes.android.R.drawable.ic_menu_paper, com.familyrecipes.android.R.drawable.ic_ui_order -> color(com.familyrecipes.android.R.color.icon_plan)
+        com.familyrecipes.android.R.drawable.ic_friends, com.familyrecipes.android.R.drawable.ic_groups, com.familyrecipes.android.R.drawable.ic_ui_users,
+        com.familyrecipes.android.R.drawable.ic_message, com.familyrecipes.android.R.drawable.ic_chat_filled, com.familyrecipes.android.R.drawable.ic_at,
+        com.familyrecipes.android.R.drawable.ic_person_filled, com.familyrecipes.android.R.drawable.ic_share -> color(com.familyrecipes.android.R.color.icon_social)
+        com.familyrecipes.android.R.drawable.ic_profile, com.familyrecipes.android.R.drawable.ic_edit, com.familyrecipes.android.R.drawable.ic_tag_note,
+        com.familyrecipes.android.R.drawable.ic_heart_border, com.familyrecipes.android.R.drawable.ic_heart_filled -> color(com.familyrecipes.android.R.color.icon_profile)
+        com.familyrecipes.android.R.drawable.ic_history, com.familyrecipes.android.R.drawable.ic_timer_alarm,
+        com.familyrecipes.android.R.drawable.ic_clock_filled -> color(com.familyrecipes.android.R.color.icon_history)
+        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_achievement)
+        com.familyrecipes.android.R.drawable.ic_delete -> color(com.familyrecipes.android.R.color.icon_danger)
+        else -> color(com.familyrecipes.android.R.color.icon_tool)
+    }
+
+    fun iconSurface(icon: Int): Int = when (icon) {
+        com.familyrecipes.android.R.drawable.ic_recipe, com.familyrecipes.android.R.drawable.ic_recipe_open_book, com.familyrecipes.android.R.drawable.ic_recipe_simple,
+        com.familyrecipes.android.R.drawable.ic_book_outline, com.familyrecipes.android.R.drawable.ic_food, com.familyrecipes.android.R.drawable.ic_food_white,
+        com.familyrecipes.android.R.drawable.ic_ui_draft, com.familyrecipes.android.R.drawable.ic_favorite_border, com.familyrecipes.android.R.drawable.ic_favorite_filled ->
+            color(com.familyrecipes.android.R.color.icon_recipe_soft)
+        com.familyrecipes.android.R.drawable.ic_ui_kitchen, com.familyrecipes.android.R.drawable.ic_ui_prep, com.familyrecipes.android.R.drawable.ic_ui_produce,
+        com.familyrecipes.android.R.drawable.ic_fridge, com.familyrecipes.android.R.drawable.ic_storage, com.familyrecipes.android.R.drawable.ic_inventory_outline,
+        com.familyrecipes.android.R.drawable.ic_servings, com.familyrecipes.android.R.drawable.ic_difficulty -> color(com.familyrecipes.android.R.color.icon_kitchen_soft)
+        com.familyrecipes.android.R.drawable.ic_calendar, com.familyrecipes.android.R.drawable.ic_menu_board, com.familyrecipes.android.R.drawable.ic_menu_board_simple,
+        com.familyrecipes.android.R.drawable.ic_menu_paper, com.familyrecipes.android.R.drawable.ic_ui_order -> color(com.familyrecipes.android.R.color.icon_plan_soft)
+        com.familyrecipes.android.R.drawable.ic_friends, com.familyrecipes.android.R.drawable.ic_groups, com.familyrecipes.android.R.drawable.ic_ui_users,
+        com.familyrecipes.android.R.drawable.ic_message, com.familyrecipes.android.R.drawable.ic_chat_filled, com.familyrecipes.android.R.drawable.ic_at,
+        com.familyrecipes.android.R.drawable.ic_person_filled, com.familyrecipes.android.R.drawable.ic_share -> color(com.familyrecipes.android.R.color.icon_social_soft)
+        com.familyrecipes.android.R.drawable.ic_profile, com.familyrecipes.android.R.drawable.ic_edit, com.familyrecipes.android.R.drawable.ic_tag_note,
+        com.familyrecipes.android.R.drawable.ic_heart_border, com.familyrecipes.android.R.drawable.ic_heart_filled -> color(com.familyrecipes.android.R.color.icon_profile_soft)
+        com.familyrecipes.android.R.drawable.ic_history, com.familyrecipes.android.R.drawable.ic_timer_alarm,
+        com.familyrecipes.android.R.drawable.ic_clock_filled -> color(com.familyrecipes.android.R.color.icon_history_soft)
+        com.familyrecipes.android.R.drawable.ic_star_filled, com.familyrecipes.android.R.drawable.ic_star_border -> color(com.familyrecipes.android.R.color.icon_achievement_soft)
+        com.familyrecipes.android.R.drawable.ic_delete -> color(com.familyrecipes.android.R.color.icon_danger_soft)
+        else -> color(com.familyrecipes.android.R.color.icon_tool_soft)
+    }
+
     fun tile(c: Context, label: String, icon: Int, tint: Int = pale, action: () -> Unit): LinearLayout =
         card(c).apply {
             orientation=LinearLayout.HORIZONTAL
@@ -231,9 +276,9 @@ object Ui {
             minimumHeight=c.dp(64)
             val art=ImageView(c).apply {
                 setImageResource(icon)
-                imageTintList=android.content.res.ColorStateList.valueOf(ink)
+                imageTintList=android.content.res.ColorStateList.valueOf(iconColor(icon))
                 setPadding(c.dp(7),c.dp(7),c.dp(7),c.dp(7))
-                background=rounded(surface, c.dp(12), outlineSoft)
+                background=rounded(iconSurface(icon), c.dp(12), outlineSoft)
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(art, LinearLayout.LayoutParams(c.dp(36),c.dp(36)).apply{marginEnd=c.dp(9)})
@@ -242,15 +287,15 @@ object Ui {
             setOnClickListener { action() }
         }
 
-    fun entry(c: Context, title: String, subtitle: String, icon: Int, iconTint: Int = ink, iconBackground: Int = pale, action: () -> Unit): LinearLayout =
+    fun entry(c: Context, title: String, subtitle: String, icon: Int, iconTint: Int? = null, iconBackground: Int? = null, action: () -> Unit): LinearLayout =
         row(c).apply {
             setPadding(c.dp(9),c.dp(7),c.dp(10),c.dp(7)); minimumHeight=c.dp(60)
             background=rounded(surface,c.dp(18),outline)
             val art=ImageView(c).apply {
                 setImageResource(icon)
-                imageTintList=android.content.res.ColorStateList.valueOf(iconTint)
+                imageTintList=android.content.res.ColorStateList.valueOf(iconTint ?: iconColor(icon))
                 setPadding(c.dp(9),c.dp(9),c.dp(9),c.dp(9))
-                background=rounded(iconBackground,c.dp(14),outlineSoft)
+                background=rounded(iconBackground ?: iconSurface(icon),c.dp(14),outlineSoft)
             }
             addView(art,LinearLayout.LayoutParams(c.dp(38),c.dp(38)))
             val words=box(c,0).apply {setBackgroundColor(Color.TRANSPARENT);setPadding(c.dp(12),0,c.dp(8),0)}

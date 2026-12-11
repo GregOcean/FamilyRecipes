@@ -3,7 +3,7 @@
     <string name="chat_you_recalled">你撤回了一条消息</string>
     <string name="chat_other_recalled">%1$s 撤回了一条消息</string>
     <string name="chat_recall">撤回</string>
-    <string name="chat_personal_space_name">我的个人空间</string>
+    <string name="chat_personal_space_name">私人厨房</string>
     <string name="meal_dish_done">已完成</string>
     <string name="meal_mark_cooked">标记已做</string>
     <string name="meal_mark_not_cooked">标记为未做</string>

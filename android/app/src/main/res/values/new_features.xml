@@ -240,6 +240,6 @@
     <string name="taste_spicy_aromatic">香辣</string>
     <string name="taste_sweet_sour">酸甜</string>
     <string name="taste_mala">麻辣</string>
-    <string name="default_kitchen_name">个人厨房</string>
+    <string name="default_kitchen_name">私人厨房</string>
     <string name="settings_reminders">提醒设置</string>
 </resources>
