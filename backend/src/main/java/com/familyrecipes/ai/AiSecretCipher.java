@@ -15,16 +15,31 @@ import java.util.Base64;
 @Component
 public class AiSecretCipher {
     private static final String PREFIX = "v1:";
-    private final SecretKeySpec key;
+    private SecretKeySpec key;
+    /** 旧版直接用 SHA-256(JWT_SECRET) 加密的数据仍能解开，避免升级后后台 AI 配置全部失效。 */
+    private SecretKeySpec legacyKey;
     private final SecureRandom random = new SecureRandom();
 
-    public AiSecretCipher(@Value("${app.ai.config-secret:${JWT_SECRET:}}") String secret) {
-        if (secret == null || secret.length() < 16) {
-            throw new IllegalStateException("AI config secret is missing; set AI_CONFIG_SECRET or JWT_SECRET");
+    @Value("${app.ai.config-secret:}") private String dedicatedSecret;
+    @Value("${jwt.secret:}") private String jwtSecret;
+
+    public AiSecretCipher(@Value("${app.ai.config-secret:}") String secret) {
+        if (secret != null && !secret.isBlank()) this.key = keyFrom(secret.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @jakarta.annotation.PostConstruct
+    public void initKey() {
+        if (this.key != null) return; // 直接传入密钥的测试/工具场景
+        this.key = keyFrom(com.familyrecipes.util.SecretKeys.material(dedicatedSecret, jwtSecret, "AI_CONFIG_SECRET"));
+        if (jwtSecret != null && !jwtSecret.isBlank()) {
+            this.legacyKey = keyFrom(jwtSecret.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    private static SecretKeySpec keyFrom(byte[] material) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
-            this.key = new SecretKeySpec(digest, "AES");
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(material);
+            return new SecretKeySpec(digest, "AES");
         } catch (Exception e) {
             throw new IllegalStateException("Cannot initialize AI secret cipher", e);
         }
@@ -50,17 +65,21 @@ public class AiSecretCipher {
     public String decrypt(String stored) {
         if (stored == null || stored.isBlank()) return "";
         if (!stored.startsWith(PREFIX)) throw new IllegalStateException("Unsupported AI credential format");
-        try {
-            byte[] packed = Base64.getDecoder().decode(stored.substring(PREFIX.length()));
-            byte[] iv = new byte[12];
-            byte[] encrypted = new byte[packed.length - iv.length];
-            System.arraycopy(packed, 0, iv, 0, iv.length);
-            System.arraycopy(packed, iv.length, encrypted, 0, encrypted.length);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
-            return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new IllegalStateException("Cannot decrypt AI credential", e);
+        byte[] packed = Base64.getDecoder().decode(stored.substring(PREFIX.length()));
+        byte[] iv = new byte[12];
+        byte[] encrypted = new byte[packed.length - iv.length];
+        System.arraycopy(packed, 0, iv, 0, iv.length);
+        System.arraycopy(packed, iv.length, encrypted, 0, encrypted.length);
+        for (SecretKeySpec candidate : new SecretKeySpec[]{key, legacyKey}) {
+            if (candidate == null) continue;
+            try {
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, candidate, new GCMParameterSpec(128, iv));
+                return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+            } catch (java.security.GeneralSecurityException ignored) {
+                // 换下一把历史密钥再试
+            }
         }
+        throw new IllegalStateException("Cannot decrypt AI credential");
     }
 }

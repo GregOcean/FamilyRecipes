@@ -23,6 +23,7 @@ public class PasswordResetService {
     @Autowired private TransactionTemplate transactions;
     @Autowired private VerificationMailSender mail;
     @Autowired private Clock clock;
+    @Autowired private com.familyrecipes.util.JwtUtil jwtUtil;
     @Value("${app.email.code-secret}") private String secret;
     private final SecureRandom random = new SecureRandom();
     public static String normalize(String email) { return email.trim().toLowerCase(Locale.ROOT); }
@@ -75,6 +76,7 @@ public class PasswordResetService {
             long id=((Number)users.get(0).get("id")).longValue();
             db.update("UPDATE user SET password=? WHERE id=?", encoded, id);
             db.update("INSERT INTO user_auth_version(user_id,version) VALUES(?,1) ON DUPLICATE KEY UPDATE version=version+1", id);
+            jwtUtil.invalidateVersion(id);
             return true;
         });
     }

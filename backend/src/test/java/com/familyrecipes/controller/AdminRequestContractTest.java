@@ -57,8 +57,8 @@ class AdminRequestContractTest {
     @BeforeEach void fixture() throws Exception {
         // Protect the exact production configuration that exposed the regression.
         assertEquals(PropertyNamingStrategies.SNAKE_CASE,json.getPropertyNamingStrategy());
-        when(jwt.validateToken("test-session")).thenReturn(true);
-        when(jwt.getUserIdFromToken("test-session")).thenReturn(ADMIN);
+        when(jwt.parseValidToken("test-session"))
+            .thenReturn(io.jsonwebtoken.Jwts.claims().subject(String.valueOf(ADMIN)).build());
         db=mock(JdbcTemplate.class);
         when(db.queryForObject(anyString(),eq(Integer.class))).thenReturn(0);
         when(db.queryForList(startsWith("SELECT r.id,r.name"),anyLong())).thenAnswer(call -> {

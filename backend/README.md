@@ -108,4 +108,14 @@ Android 真机测试：登录两个账号，验证私有/公开菜谱、库存�
 
 ## 更新现有云服务器
 
+发布与部署统一走仓库根目录的 `deploy.command`（不再保留按版本命名的旧脚本）：
+
+```bash
+bash deploy.command --dry-run          # 只检查环境、打印计划
+bash deploy.command --build-only       # 只打包并校验发布包
+bash deploy.command                    # 打包 + 部署 + 线上验收
+bash deploy.command --existing         # 直接部署已打好的发布包
+bash deploy.command --version=1.1.11 --code=72   # 指定目标版本
+```
+
 旧服务器线索、如何找回启动方式、当前版本配置及数据库注意事项见 [DigitalOcean 现有部署核对与更新](../docs/deployment/digitalocean.md)。不要直接沿用旧 APK 上传脚本：当前 debug 包连接本机后端。

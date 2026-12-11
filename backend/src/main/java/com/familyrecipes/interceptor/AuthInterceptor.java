@@ -16,9 +16,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equals(request.getMethod())) return true;
         String header = request.getHeader("Authorization");
         if (header != null) {
-            if (header.startsWith("Bearer ") && jwtUtil.validateToken(header.substring(7))) {
-                request.setAttribute("userId", jwtUtil.getUserIdFromToken(header.substring(7)));
-                return true;
+            if (header.startsWith("Bearer ")) {
+                var claims = jwtUtil.parseValidToken(header.substring(7));
+                if (claims != null) {
+                    request.setAttribute("userId", Long.parseLong(claims.getSubject()));
+                    return true;
+                }
             }
             return reject(response);
         }

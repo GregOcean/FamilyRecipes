@@ -80,8 +80,10 @@ public class UserService {
         String value = account == null ? "" : account.trim();
         User user = null;
         if (value.contains("@")) {
-            user = userMapper.findByEmail(EmailVerificationService.normalize(value));
+            User candidate = userMapper.findByEmail(EmailVerificationService.normalize(value));
+            if (candidate != null && passwords.matches(password, candidate.getPassword())) user = candidate;
         } else {
+            // username 已加唯一索引；仍按密码匹配，兼容迁移前可能残留的同名行。
             for (User candidate : userMapper.findByUsername(value)) {
                 if (passwords.matches(password, candidate.getPassword())) {
                     user = candidate;
@@ -89,7 +91,7 @@ public class UserService {
                 }
             }
         }
-        if (user == null || !passwords.matches(password, user.getPassword())) {
+        if (user == null) {
             throw new com.familyrecipes.common.ApiException(401, "账号或密码错误");
         }
         return new LoginResult(jwtUtil.generateToken(user.getId(), user.getEmail()), user);
@@ -175,6 +177,7 @@ public class UserService {
         }
         userMapper.updatePassword(userId, hashPassword(newPassword));
         db.update("INSERT INTO user_auth_version(user_id,version) VALUES(?,1) ON DUPLICATE KEY UPDATE version=version+1",userId);
+        jwtUtil.invalidateVersion(userId); // 先清缓存，再签发带新版本号的 token
         return jwtUtil.generateToken(userId, user.getEmail());
     }
 

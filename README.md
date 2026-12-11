@@ -99,6 +99,16 @@ FamilyRecipes/
     └── app/build.gradle       # Gradle配置
 ```
 
+## 发布与部署
+
+仓库根目录只保留一个部署入口 `deploy.command`：
+
+```bash
+bash deploy.command --dry-run    # 检查环境
+bash deploy.command --build-only # 只打包
+bash deploy.command              # 打包 + 部署 + 验收
+```
+
 ## 快速开始
 
 ### 后端部署

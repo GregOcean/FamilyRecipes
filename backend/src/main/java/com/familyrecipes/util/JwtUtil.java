@@ -17,8 +17,22 @@ import java.util.Date;
 public class JwtUtil {
 
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.JdbcTemplate db;
+
+    /** 认证版本号短缓存：每个请求都查一次库既慢又没必要，改密码时调用 invalidateVersion 立即生效。 */
+    private static final long VERSION_TTL_MS = 10_000L;
+    private final java.util.Map<Long, long[]> versionCache = new java.util.concurrent.ConcurrentHashMap<>();
     private long version(long userId) {
-        return db.queryForObject("SELECT COALESCE((SELECT version FROM user_auth_version WHERE user_id=?),0)", Long.class, userId);
+        long[] hit = versionCache.get(userId);
+        long now = System.currentTimeMillis();
+        if (hit != null && now - hit[1] < VERSION_TTL_MS) return hit[0];
+        long value = db.queryForObject("SELECT COALESCE((SELECT version FROM user_auth_version WHERE user_id=?),0)", Long.class, userId);
+        versionCache.put(userId, new long[]{value, now});
+        return value;
+    }
+
+    /** 改密码/强制下线后调用，清掉版本缓存，旧 token 立刻失效。 */
+    public void invalidateVersion(Long userId) {
+        if (userId != null) versionCache.remove(userId);
     }
     @Value("${jwt.secret}")
     private String secret;
@@ -76,17 +90,27 @@ public class JwtUtil {
     }
 
     /**
-     * 验证Token是否有效
+     * 校验 token 并一次性返回 claims（解析一次，不再重复解析）。
+     * 失败返回 null（按 401 处理）；数据库不可用抛 503。
      */
-    public boolean validateToken(String token) {
+    public Claims parseValidToken(String token) {
         try {
             Claims claims = getClaimsFromToken(token);
-            return ((Number)claims.getOrDefault("av", 0)).longValue() == version(Long.parseLong(claims.getSubject())) && Long.parseLong(claims.getSubject()) > 0 && claims.getExpiration() != null && !claims.getExpiration().before(new Date());
+            long userId = Long.parseLong(claims.getSubject());
+            long tokenVersion = ((Number) claims.getOrDefault("av", 0)).longValue();
+            Date expiration = claims.getExpiration();
+            if (userId <= 0 || expiration == null || expiration.before(new Date()) || tokenVersion != version(userId)) return null;
+            return claims;
         } catch (org.springframework.dao.DataAccessException e) {
             throw new com.familyrecipes.common.ApiException(503, "登录验证服务暂不可用，请稍后重试");
         } catch (Exception e) {
-            return false;
+            return null;
         }
+    }
+
+    /** 兼容旧调用方。 */
+    public boolean validateToken(String token) {
+        return parseValidToken(token) != null;
     }
 }
 

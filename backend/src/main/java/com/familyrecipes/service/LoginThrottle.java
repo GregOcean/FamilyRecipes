@@ -18,6 +18,8 @@ public class LoginThrottle {
     private static final int ADDRESS_LIMIT = 30;
 
     private final Map<String, Counter> counters = new ConcurrentHashMap<>();
+    private static final long PURGE_INTERVAL_MS = 60_000L;
+    private final java.util.concurrent.atomic.AtomicLong lastPurge = new java.util.concurrent.atomic.AtomicLong();
 
     private static final class Counter {
         long windowStart;
@@ -26,28 +28,33 @@ public class LoginThrottle {
 
     /** 登录前调用，超限直接拒绝。 */
     public void check(String account, String address) {
-        if (exceeded(accountKey(account), ACCOUNT_LIMIT) || exceeded(addressKey(address), ADDRESS_LIMIT)) {
+        purgeExpired();
+        String addressKey = addressKey(address);
+        if (exceeded(accountKey(account), ACCOUNT_LIMIT) || (addressKey != null && exceeded(addressKey, ADDRESS_LIMIT))) {
             throw new ApiException(429, "尝试次数过多，请 15 分钟后再试");
         }
     }
 
     public void failed(String account, String address) {
         bump(accountKey(account));
-        bump(addressKey(address));
-        purgeIfNeeded();
+        String addressKey = addressKey(address);
+        if (addressKey != null) bump(addressKey);
+        purgeExpired();
     }
 
     public void succeeded(String account, String address) {
         counters.remove(accountKey(account));
-        counters.remove(addressKey(address));
+        String addressKey = addressKey(address);
+        if (addressKey != null) counters.remove(addressKey);
     }
 
     private static String accountKey(String account) {
         return "a:" + (account == null ? "" : account.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
+    /** 拿不到真实来源 IP 时不按来源分桶（否则所有匿名请求共用一个桶互相误伤），只按账号限速。 */
     private static String addressKey(String address) {
-        return "i:" + (address == null ? "unknown" : address);
+        return address == null || address.isBlank() ? null : "i:" + address;
     }
 
     private boolean exceeded(String key, int limit) {
@@ -79,9 +86,12 @@ public class LoginThrottle {
         }
     }
 
-    private void purgeIfNeeded() {
-        if (counters.size() < 2000) return;
+    /** 每分钟最多扫一次，清掉过期计数，避免表在低流量下无限增长。 */
+    private void purgeExpired() {
         long now = System.currentTimeMillis();
+        long previous = lastPurge.get();
+        if (now - previous < PURGE_INTERVAL_MS) return;
+        if (!lastPurge.compareAndSet(previous, now)) return;
         counters.entrySet().removeIf(e -> now - e.getValue().windowStart > WINDOW_MS);
     }
 

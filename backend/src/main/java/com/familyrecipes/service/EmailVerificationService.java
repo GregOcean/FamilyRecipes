@@ -23,13 +23,20 @@ public class EmailVerificationService {
     @Autowired private TransactionTemplate transactions;
     @Autowired private VerificationMailSender mail;
     @Autowired private Clock clock;
-    @Value("${app.email.code-secret}") private String secret;
+    @Value("${app.email.code-secret:}") private String dedicatedSecret;
+    @Value("${jwt.secret:}") private String jwtSecret;
+    private byte[] secret;
+
+    @jakarta.annotation.PostConstruct
+    public void initSecret() {
+        secret = com.familyrecipes.util.SecretKeys.material(dedicatedSecret, jwtSecret, "EMAIL_CODE_SECRET");
+    }
     private final SecureRandom random = new SecureRandom();
     public static String normalize(String email) { return email.trim().toLowerCase(Locale.ROOT); }
     private String hash(String purpose, String value) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
             return HexFormat.of().formatHex(mac.doFinal((purpose + ":" + value).getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
     }

@@ -17,6 +17,7 @@ class JwtAvailabilityTest {
         when(db.queryForObject(anyString(),eq(Long.class),eq(1L))).thenReturn(0L);
         String token=jwt.generateToken(1L,"local@example.test");
         assertTrue(jwt.validateToken(token));
+        jwt.invalidateVersion(1L); // 绕过版本缓存，确认真正的故障路径
         when(db.queryForObject(anyString(),eq(Long.class),eq(1L))).thenThrow(new DataAccessResourceFailureException("offline"));
         assertEquals(503,assertThrows(ApiException.class,()->jwt.validateToken(token)).getStatus());
         assertFalse(jwt.validateToken("invalid"));

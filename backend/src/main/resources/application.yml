@@ -92,7 +92,7 @@ app:
     poll-ms: ${RECIPE_CLASSIFICATION_POLL_MS:10000}
   email:
     from: ${SMTP_FROM:noreply@familyrecipes.test}
-    code-secret: ${EMAIL_CODE_SECRET:${JWT_SECRET}}
+    code-secret: ${EMAIL_CODE_SECRET:}
   translation:
     enabled: ${TRANSLATION_ENABLED:false}
     version: ${TRANSLATION_VERSION:v1}
@@ -103,7 +103,7 @@ app:
     python: ${CATALOG_PYTHON:python3}
   ai:
     # AES-GCM key for provider credentials stored through the admin console.
-    config-secret: ${AI_CONFIG_SECRET:${JWT_SECRET:}}
+    config-secret: ${AI_CONFIG_SECRET:}
     routes:
       translation:
         url: ${TRANSLATION_LLM_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}
