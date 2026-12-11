@@ -115,10 +115,12 @@ FamilyRecipes/
 CREATE DATABASE family_recipes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-执行 `backend/src/main/resources/schema.sql` 创建表结构：
+执行表结构与种子数据（应用启动不会自动建表，两者都要跑）：
 ```bash
 mysql -u root -p family_recipes < backend/src/main/resources/schema.sql
+mysql -u root -p family_recipes < backend/src/main/resources/data.sql
 ```
+用 `backend/compose.local.yml` 起库时，容器初始化会自动执行这两个脚本，端口映射到本地 **3308**（不是 3306）。
 
 #### 3. 配置文件
 
@@ -127,6 +129,7 @@ mysql -u root -p family_recipes < backend/src/main/resources/schema.sql
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/family_recipes?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    # 用 compose.local.yml 起库时端口是 3308
     username: root
     password: your_password  # 修改为你的密码
 
@@ -328,7 +331,7 @@ ENTRYPOINT ["java", "-jar", "/app.jar"]
 ### 后端开发
 - 所有接口返回统一的 `Result<T>` 格式
 - 使用 JWT 进行认证，token 有效期 7 天
-- 密码使用 SHA-256 哈希（生产环境建议改用 BCrypt）
+- 密码使用 BCrypt 哈希（Spring Security `BCryptPasswordEncoder`）
 - 使用 MyBatis 注解 + XML 混合方式
 
 ### Android 开发
@@ -339,13 +342,13 @@ ENTRYPOINT ["java", "-jar", "/app.jar"]
 
 ## 待完善功能
 
-- [ ] 推荐算法完善（接入第三方 API）
-- [ ] 社交功能（评论、分享）
+- [x] 社交功能（评论、菜谱/菜单/常用品分享）
+- [x] 购物清单生成（点菜转采购清单）
+- [x] 多语言支持（中/英）
+- [ ] 推荐算法调优（已有点赞/浏览信号，未接第三方 API）
 - [ ] 营养分析
-- [ ] 购物清单生成
-- [ ] 导出菜谱为PDF
+- [ ] 导出菜谱为 PDF
 - [ ] 深色模式
-- [ ] 多语言支持
 
 ## 常见问题
 

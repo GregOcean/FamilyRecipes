@@ -22,10 +22,17 @@ public class KitchenService {
         // Serialize first-use initialization across concurrent requests for the same account.
         if (users.lockId(userId) == null) throw new ApiException(404,"用户不存在");
         List<Kitchen> existing = kitchens.list(userId);
-        // 老用户的历史默认群可能已经拉过人（迁移时故意没标记成个人空间），
-        // 这种情况下补一个只属于自己的空间，老群保持普通家庭群不动。
-        if (existing.isEmpty() || groups.countPersonalGroups(userId) == 0)
+        Long personalGroup = groups.findPersonalGroupId(userId);
+        // 一个人只有一间私人厨房：没有私人空间才创建，有空间但厨房缺失就在原空间内补一间，
+        // 绝不再建第二个私人群（老用户的历史默认群另算，见迁移）。
+        if (personalGroup == null) {
             createPersonalKitchen(defaultName("私人厨房","Private kitchen"), userId);
+        } else if (existing.stream().noneMatch(k -> personalGroup.equals(k.getGroupId()))) {
+            Kitchen kitchen = new Kitchen();
+            kitchen.setGroupId(personalGroup);
+            kitchen.setName(defaultName("私人厨房","Private kitchen"));
+            kitchens.insert(kitchen);
+        }
         return kitchens.list(userId);
     }
     private Kitchen createPersonalKitchen(String name, Long userId) {
@@ -57,6 +64,8 @@ public class KitchenService {
         // An explicit group is optional: a solo user can create their own kitchen directly.
         if (groupId == null) {
             if (users.lockId(userId) == null) throw new ApiException(404,"用户不存在");
+            if (groups.findPersonalGroupId(userId) != null)
+                throw new ApiException(400,"私人厨房只有一个，不用再新建厨房");
             return createPersonalKitchen(name, userId);
         }
         var group=groups.lockById(groupId);

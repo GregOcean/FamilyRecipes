@@ -41,6 +41,10 @@ public interface GroupChatMapper {
     @Select("SELECT COUNT(*) FROM group_chat g JOIN group_member m ON m.group_id=g.id "
         + "WHERE m.user_id=#{userId} AND g.personal=1")
     int countPersonalGroups(@Param("userId") Long userId);
+
+    @Select("SELECT g.id FROM group_chat g JOIN group_member m ON m.group_id=g.id "
+        + "WHERE m.user_id=#{userId} AND g.personal=1 ORDER BY g.id LIMIT 1")
+    Long findPersonalGroupId(@Param("userId") Long userId);
     
     /**
      * 更新群组信息
