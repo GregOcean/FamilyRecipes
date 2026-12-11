@@ -65,22 +65,22 @@
     <bool name="light_system_bars">true</bool>
 
     <!-- 功能分类图标色：暖色基调，饱和度高 -->
-    <color name="icon_recipe">#C4472B</color>
-    <color name="icon_recipe_soft">#F8DCD0</color>
-    <color name="icon_kitchen">#6E7F2E</color>
-    <color name="icon_kitchen_soft">#EAEED2</color>
-    <color name="icon_plan">#B97516</color>
-    <color name="icon_plan_soft">#F9E7C8</color>
-    <color name="icon_social">#B03B57</color>
-    <color name="icon_social_soft">#F7DAE1</color>
-    <color name="icon_profile">#8A4A6D</color>
-    <color name="icon_profile_soft">#F3DDE7</color>
-    <color name="icon_history">#9C5A2B</color>
-    <color name="icon_history_soft">#F6E2D1</color>
-    <color name="icon_achievement">#C29213</color>
-    <color name="icon_achievement_soft">#FAEDC4</color>
-    <color name="icon_tool">#7A6558</color>
-    <color name="icon_tool_soft">#EEE6DF</color>
-    <color name="icon_danger">#B3261E</color>
-    <color name="icon_danger_soft">#F8DBD8</color>
+    <color name="icon_recipe">#B23A18</color>
+    <color name="icon_recipe_soft">#F6C7B2</color>
+    <color name="icon_kitchen">#5C7A1E</color>
+    <color name="icon_kitchen_soft">#DFEBB6</color>
+    <color name="icon_plan">#B36A08</color>
+    <color name="icon_plan_soft">#FADFA8</color>
+    <color name="icon_social">#B02A4E</color>
+    <color name="icon_social_soft">#F7C9D6</color>
+    <color name="icon_profile">#853063</color>
+    <color name="icon_profile_soft">#F4CEE0</color>
+    <color name="icon_history">#9E4C1C</color>
+    <color name="icon_history_soft">#F8D4B8</color>
+    <color name="icon_achievement">#C08600</color>
+    <color name="icon_achievement_soft">#FBE6A0</color>
+    <color name="icon_tool">#77604F</color>
+    <color name="icon_tool_soft">#EBDFD2</color>
+    <color name="icon_danger">#AC2019</color>
+    <color name="icon_danger_soft">#F6CBC6</color>
 </resources>

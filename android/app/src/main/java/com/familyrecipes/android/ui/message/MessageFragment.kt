@@ -134,8 +134,7 @@ class MessageFragment : Fragment() {
                 val group=groups.firstOrNull { it.id==message.groupId }
                 list.addView(Ui.entry(requireContext(),group?.name ?: getString(R.string.chat_search_results),
                     "${message.sender?.username.orEmpty()} · ${com.familyrecipes.android.util.ChatTime.label(message.createdAt)}\n${ChatContent.plain(message.content)}",
-                    R.drawable.ic_chat_filled,
-                    Ui.primaryDark,Ui.pale) {
+                    R.drawable.ic_chat_filled) {
                     val account=LocalStore.account
                     viewLifecycleOwner.lifecycleScope.launch {
                         LocalStore.instance.records().put(LocalRecord(account,"chat:${message.groupId}",message.id.toString(),Gson().toJson(message)))
@@ -157,8 +156,8 @@ class MessageFragment : Fragment() {
             .sortedByDescending { it.id == PreferenceManager.currentGroupId }
             .forEach { g ->
                 val card=Ui.entry(requireContext(),g.name,
-                    (if((g.unreadCount?:0)>0) UiStrings.f(com.familyrecipes.android.R.string.unread_count, g.unreadCount) else "")+(g.lastMessage?.let { if(it.messageType=="sticker") UiStrings.s(com.familyrecipes.android.R.string.chat_sticker) else if(it.messageType=="system") com.familyrecipes.android.ui.social.ChatSystemText.display(requireContext(),it.content) else com.familyrecipes.android.data.model.ChatContent.plain(it.content).substringBefore("familyrecipes://") } ?: resources.getQuantityString(R.plurals.social_group_members_preview,g.memberCount?:1,g.memberCount?:1)),com.familyrecipes.android.R.drawable.ic_ui_users,
-                    Ui.primaryDark,Ui.pale) {
+                    (if((g.unreadCount?:0)>0) UiStrings.f(com.familyrecipes.android.R.string.unread_count, g.unreadCount) else "")+(g.lastMessage?.let { if(it.messageType=="sticker") UiStrings.s(com.familyrecipes.android.R.string.chat_sticker) else if(it.messageType=="system") com.familyrecipes.android.ui.social.ChatSystemText.display(requireContext(),it.content) else com.familyrecipes.android.data.model.ChatContent.plain(it.content).substringBefore("familyrecipes://") } ?: resources.getQuantityString(R.plurals.social_group_members_preview,g.memberCount?:1,g.memberCount?:1)),
+                    if(g.personal) com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups) {
                     startActivity(Intent(requireContext(),GroupChatActivity::class.java).putExtra("group_id",g.id).putExtra("group_name",g.name).putExtra("member_count",g.memberCount?:1))
                 }
                 list.addView(card)
@@ -168,17 +167,14 @@ class MessageFragment : Fragment() {
 
         list.addView(Ui.text(requireContext(),getString(R.string.messages_alerts),16f,true))
         list.addView(Ui.entry(requireContext(),getString(R.string.favorite_alerts),
-            getString(if(favoriteCount>0)R.string.favorite_alert_count else R.string.favorite_alert_empty,favoriteCount),R.drawable.ic_book_outline,
-            Ui.primaryDark,Ui.pale) {startActivity(Intent(requireContext(),FavoriteNotificationsActivity::class.java))})
+            getString(if(favoriteCount>0)R.string.favorite_alert_count else R.string.favorite_alert_empty,favoriteCount),R.drawable.ic_book_outline) {startActivity(Intent(requireContext(),FavoriteNotificationsActivity::class.java))})
         list.addView(Ui.entry(requireContext(),getString(R.string.tag_alerts),
-            getString(if(tagCount>0)R.string.tag_alert_count else R.string.tag_alert_empty,tagCount),R.drawable.ic_tag_note,
-            Ui.primaryDark,Ui.pale) {startActivity(Intent(requireContext(),TagNotificationsActivity::class.java))})
+            getString(if(tagCount>0)R.string.tag_alert_count else R.string.tag_alert_empty,tagCount),R.drawable.ic_tag_note) {startActivity(Intent(requireContext(),TagNotificationsActivity::class.java))})
         list.addView(Ui.entry(requireContext(),getString(R.string.friends_title),
-            if(invitationCount>0)getString(R.string.friend_incoming_count,invitationCount) else getString(R.string.friend_entry_hint),R.drawable.ic_friends,
-            Ui.primaryDark,Ui.pale) {
+            if(invitationCount>0)getString(R.string.friend_incoming_count,invitationCount) else getString(R.string.friend_entry_hint),R.drawable.ic_friends) {
             startActivity(Intent(requireContext(),FriendsListActivity::class.java))
         })
-        list.addView(Ui.entry(requireContext(),UiStrings.s(com.familyrecipes.android.R.string.ui_19268a99cb),UiStrings.s(com.familyrecipes.android.R.string.ui_7bd7075cda),com.familyrecipes.android.R.drawable.ic_clock_filled,Ui.primaryDark,Ui.pale){(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock")})
+        list.addView(Ui.entry(requireContext(),UiStrings.s(com.familyrecipes.android.R.string.ui_19268a99cb),UiStrings.s(com.familyrecipes.android.R.string.ui_7bd7075cda),com.familyrecipes.android.R.drawable.ic_clock_filled){(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock")})
 
     }
 

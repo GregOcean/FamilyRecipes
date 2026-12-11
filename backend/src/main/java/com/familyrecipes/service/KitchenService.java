@@ -25,12 +25,12 @@ public class KitchenService {
         // 老用户的历史默认群可能已经拉过人（迁移时故意没标记成个人空间），
         // 这种情况下补一个只属于自己的空间，老群保持普通家庭群不动。
         if (existing.isEmpty() || groups.countPersonalGroups(userId) == 0)
-            createPersonalKitchen(defaultName("个人厨房","Personal kitchen"), userId);
+            createPersonalKitchen(defaultName("私人厨房","Private kitchen"), userId);
         return kitchens.list(userId);
     }
     private Kitchen createPersonalKitchen(String name, Long userId) {
         var group = new com.familyrecipes.model.GroupChat();
-        group.setName(defaultName("我的厨房群","My kitchen group")); group.setCreatorId(userId); group.setManagerId(userId);
+        group.setName(defaultName("私人厨房","Private kitchen")); group.setCreatorId(userId); group.setManagerId(userId);
         group.setMemberCount(1); group.setMaxMembers(1); group.setPersonal(true);
         groups.insertGroup(group);
         var member = new com.familyrecipes.model.GroupMember();
@@ -60,6 +60,8 @@ public class KitchenService {
             return createPersonalKitchen(name, userId);
         }
         var group=groups.lockById(groupId);
+        if(group!=null && Boolean.TRUE.equals(group.getPersonal()))
+            throw new ApiException(400,"私人厨房只有一个，不用再新建厨房");
         if(group==null || !userId.equals(group.getManagerId()))
             throw new ApiException(403,"只有群管理员可以管理厨房");
         Kitchen k=new Kitchen();k.setGroupId(groupId);k.setName(name.trim());kitchens.insert(k);return k;

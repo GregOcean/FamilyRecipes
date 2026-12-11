@@ -42,7 +42,7 @@ class ManagementActivity : AppCompatActivity() {
                     groups.forEach{g->root.addView(Ui.entry(this@ManagementActivity,g.name,resources.getQuantityString(com.familyrecipes.android.R.plurals.social_member_count,g.memberCount?:1,g.memberCount?:1),if(g.personal)com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups){startActivity(Intent(this@ManagementActivity,GroupSettingsActivity::class.java).putExtra("group_id",g.id))})}
                 } else {
                     root.addView(Ui.text(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_3392783de7),15f))
-                    root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_36d00ad97b),true){startActivity(Intent(this@ManagementActivity,KitchenEditorActivity::class.java))})
+                    if(groups.any{it.managerId==PreferenceManager.userId && !it.personal})root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_36d00ad97b),true){startActivity(Intent(this@ManagementActivity,KitchenEditorActivity::class.java))})
                     val kitchens=Ui.data(ApiClient.getAccountService(account).getKitchens())
                     if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
                     kitchens.forEach{k->
@@ -84,7 +84,7 @@ class KitchenEditorActivity : AppCompatActivity(){
         val name=Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_280da9de8d),state?.getString("name") ?: intent.getStringExtra("name").orEmpty()).apply{this.id=android.R.id.edit}
         root.addView(name)
         lifecycleScope.launch {try{
-            val groups=Ui.data(ApiClient.getAccountService(account).getGroupsList()).filter{it.managerId==PreferenceManager.userId}
+            val groups=Ui.data(ApiClient.getAccountService(account).getGroupsList()).filter{it.managerId==PreferenceManager.userId && (id!=null || !it.personal)}
             if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
             if(groups.isEmpty()){root.addView(Ui.text(this@KitchenEditorActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_ea2b020b9e)));root.addView(Ui.button(this@KitchenEditorActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_528c6bb352)){startActivity(Intent(this@KitchenEditorActivity,CreateGroupActivity::class.java));finish()});return@launch}
             root.addView(Ui.text(this@KitchenEditorActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_2c6ff6f1da)))

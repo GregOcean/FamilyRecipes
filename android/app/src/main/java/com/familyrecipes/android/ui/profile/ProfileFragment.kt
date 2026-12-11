@@ -236,7 +236,12 @@ class ProfileFragment : Fragment() {
         val kitchens=Ui.box(c,0);root.addView(kitchens)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val rows=Ui.data(ApiClient.getService().getKitchens())
+                val all=Ui.data(ApiClient.getService().getKitchens())
+                // 个人空间（私人厨房）只展示一个厨房，多余的历史厨房放到「厨房管理」里处理，避免同名重复
+                val personalGroups=runCatching{Ui.data(ApiClient.getService().getGroupsList()).filter{it.personal}.map{it.id}.toSet()}.getOrDefault(emptySet())
+                val rows=all.groupBy{it.groupId}.flatMap{(gid,ks)->
+                    if(gid in personalGroups) listOf(ks.firstOrNull{it.id==PreferenceManager.currentKitchenId} ?: ks.first()) else ks
+                }
                 rows.forEach{k->kitchens.addView(Ui.entry(c,UiStrings.kitchenName(k.name),if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_d2d6ba5b26) else UiStrings.s(com.familyrecipes.android.R.string.ui_c018eeb2d2),R.drawable.ic_ui_kitchen){PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId;(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock");requireActivity().recreate()})}
                 if(rows.isEmpty())kitchens.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e22e0575cb)))
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){kitchens.addView(Ui.button(c,UiStrings.s(com.familyrecipes.android.R.string.ui_867f270c2e)){quickLinksAdded=false;showProfilePage()})}
