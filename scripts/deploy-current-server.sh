@@ -67,7 +67,8 @@ install -d -m 0700 /opt/familyrecipes/backups /opt/familyrecipes/scripts
 install -m 0700 backup-current-server.sh /opt/familyrecipes/scripts/backup-current-server.sh
 echo "迁移菜谱可见性：旧私有菜谱将改为公开，群组可见保持不变。数据库备份：$fr_backup/family_recipes.sql.gz"
 for fr_migration in 2026-11-08-translations.sql 2026-11-08-recommendation-signals.sql 2026-11-08-receipt-import.sql 2026-11-08-public-recipes.sql 2026-11-09-recipe-classification.sql 2026-11-10-cuisine-refinement.sql 2026-11-11-discovery.sql 2026-11-15-admin-and-reset.sql 2026-11-19-inventory-resolution.sql 2026-11-21-recipe-comments.sql 2026-11-23-public-meal-share.sql 2026-11-26-ai-providers.sql 2026-11-26-public-recipe-image-guard.sql 2026-11-28-kitchen-staples.sql 2026-11-30-user-preferences.sql 2026-11-30-user-tags.sql 2026-11-30-staple-public-share.sql 2026-11-30-tag-notification.sql 2026-12-01-trash-and-preference-share.sql 2026-12-05-performance-indexes.sql 2026-12-05-recipe-likes.sql 2026-12-06-group-preferences.sql 2026-12-06-recipe-public-share.sql 2026-12-10-personal-space-recall-achievements.sql 2026-12-10-recipe-user-share.sql 2026-12-11-personal-kitchen-name.sql 2026-12-11-personal-space-integrity.sql 2026-12-11-personal-space-strict.sql 2026-12-11-username-unique.sql; do
-    mysql family_recipes < "$fr_migration"
+    # 迁移里的 SELECT 1 幂等占位会打印一长串 1，安静执行；真正的错误走 stderr 并中断部署
+    mysql family_recipes < "$fr_migration" > /dev/null
 done
 if [[ -f /var/www/familyrecipes-apk/release.json ]]; then
     cp -p /var/www/familyrecipes-apk/release.json "$fr_backup/release.json"
@@ -110,13 +111,13 @@ mv /opt/familyrecipes/backend-1.0.0.jar.next /opt/familyrecipes/backend-1.0.0.ja
 systemctl restart familyrecipes
 fr_ready=false
 for attempt in {1..45}; do
-    if curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:8080/api/config/catalog-summary -o health.json &&
+    if curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:8080/api/config/catalog-summary -o health.json 2>/dev/null &&
        python3 -c 'import json; r=json.load(open("health.json")); assert r["code"] == 200 and isinstance(r["data"]["publicRecipes"], int) and r["data"]["publicRecipes"] >= 0' 2>/dev/null; then
         fr_ready=true; break
     fi
     sleep 2
 done
-[[ "$fr_ready" == true ]]
+[[ "$fr_ready" == true ]] || { echo "后端 90 秒内未通过健康检查，开始回滚。"; false; }
 install -m 0644 FamilyRecipes-${fr_version}.apk /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk.next
 mv /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk.next /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk
 install -m 0644 FamilyRecipes-${fr_version}.apk /var/www/familyrecipes-apk/FamilyRecipes-latest.apk.next
