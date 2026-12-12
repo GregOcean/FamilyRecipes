@@ -1,0 +1,27 @@
+<resources>
+    <string name="import_title">批量导入菜谱</string>
+    <string name="import_subtitle">支持 JSON / CSV / TSV / TXT。只有菜名必填，其他都能缺，导入后再补。</string>
+    <string name="import_pick_file">选择导入文件</string>
+    <string name="import_format_help">格式说明</string>
+    <string name="import_format_example">推荐 JSON（可以让任意 AI 按这个格式生成）：\n\n{\n  "recipes": [\n    {"name": "红菇蒸蛋", "ingredients": ["蛋"],\n     "tags": {"dish_type": ["蛋"], "meal_time": ["早餐"]}}\n  ]\n}\n\n也可以直接导入表格：腾讯文档/Excel 导出 CSV，或从表格复制后存成 .txt（Tab 分隔）。列名认“菜名/食材/属性/时间/做法/备注”。只有一列菜名也能导入。</string>
+    <string name="import_history_title">导入历史</string>
+    <string name="import_history_subtitle">这里只显示你导入的菜谱，点开可以继续改，改完自动标为已看过。</string>
+    <string name="import_uploading">正在上传和解析…</string>
+    <string name="import_result_summary">导入 %1$d 道，跳过 %2$d 道，失败 %3$d 道</string>
+    <string name="import_result_empty">文件里没有解析到菜谱，请检查格式。</string>
+    <string name="import_result_detail">逐条结果</string>
+    <string name="import_status_imported">已导入，点开可补充图片和做法</string>
+    <string name="import_status_skipped">已存在，已跳过</string>
+    <string name="import_skip_message">这道菜已经在厨房里，或之前导入过，已跳过。</string>
+    <string name="import_status_failed">失败：%1$s</string>
+    <string name="import_status_reviewed">已看过</string>
+    <string name="import_status_skip_short">已跳过</string>
+    <string name="import_status_failed_short">导入失败</string>
+    <string name="import_view_history">查看导入历史</string>
+    <string name="import_history_empty">还没有导入记录。</string>
+    <string name="import_filter_pending">只看待整理</string>
+    <string name="import_filter_all">查看全部</string>
+    <string name="profile_import_entry">批量导入菜谱</string>
+    <string name="profile_import_subtitle">从表格、文本或 AI 生成的 JSON 导入，导入后可逐条修改</string>
+    <string name="import_untitled">未命名</string>
+</resources>

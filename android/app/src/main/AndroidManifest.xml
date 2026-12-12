@@ -59,6 +59,8 @@
         <activity android:name=".ui.message.TagNotificationsActivity" android:exported="false" />
         <activity android:name=".ui.settings.AccountSwitchActivity" android:exported="false" />
         <activity android:name=".ui.recipe.RecipeHistoryActivity" android:exported="false" />
+        <activity android:name=".ui.import.ImportActivity" android:exported="false" />
+        <activity android:name=".ui.import.ImportHistoryActivity" android:exported="false" />
         <!-- 启动欢迎页 -->
         <activity
             android:name=".ui.SplashActivity"

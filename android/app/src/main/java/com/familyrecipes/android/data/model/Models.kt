@@ -524,3 +524,35 @@ data class AchievementsOverview(
     val total:Int=0, val unlockedCount:Int=0,
     val items:List<AchievementItem> = emptyList(), val newUnlocks:List<String> = emptyList()
 )
+
+
+// ---------- 批量导入 ----------
+data class ImportResult(
+    @SerializedName("batch_id") val batchId:String?=null,
+    val format:String?=null,
+    val total:Int=0,
+    val imported:Int=0,
+    val skipped:Int=0,
+    val failed:Int=0,
+    val items:List<ImportItem> = emptyList()
+)
+data class ImportItem(
+    @SerializedName("history_id") val historyId:Long?=null,
+    val name:String="",
+    val status:String="",
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    val error:String?=null
+)
+data class ImportHistoryRow(
+    val id:Long,
+    @SerializedName("batch_id") val batchId:String?=null,
+    val format:String?=null,
+    @SerializedName("source_name") val sourceName:String?=null,
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    val name:String="",
+    val status:String="",
+    val error:String?=null,
+    @SerializedName("created_at") val createdAt:String?=null,
+    @SerializedName("cover_image") val coverImage:String?=null,
+    val description:String?=null
+)

@@ -415,6 +415,19 @@ interface ApiService {
     @GET("/api/trash") suspend fun getTrash(): Response<ApiResponse<List<TrashEntry>>>
     @POST("/api/trash/{type}/{id}/restore") suspend fun restoreTrash(@Path("type") type:String,@Path("id") id:String): Response<ApiResponse<Unit>>
     @POST("/api/upload/files/{filename}/restore") suspend fun restoreMedia(@Path("filename") filename:String): Response<ApiResponse<Unit>>
+    // ---------- 批量导入 ----------
+    @Multipart
+    @POST("/api/import/upload")
+    suspend fun importRecipes(@Part file: MultipartBody.Part,
+        @Query("kitchen_id") kitchenId: Long? = null): Response<ApiResponse<ImportResult>>
+
+    @GET("/api/import/history")
+    suspend fun importHistory(@Query("status") status: String? = null,
+        @Query("limit") limit: Int = 200): Response<ApiResponse<List<ImportHistoryRow>>>
+
+    @POST("/api/import/history/{id}/reviewed")
+    suspend fun markImportReviewed(@Path("id") id: Long): Response<ApiResponse<Boolean>>
+
     @GET("/api/recipes/recommendations") suspend fun recommendations(@Query("mode") mode:String,
         @Query("kitchenId") kitchenId:Long?,@Query("seed") seed:String): Response<ApiResponse<PageResult<Recipe>>>
 }

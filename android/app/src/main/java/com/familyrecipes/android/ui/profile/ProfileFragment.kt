@@ -249,6 +249,8 @@ class ProfileFragment : Fragment() {
         root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_4fa105b9e2),20f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(14)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd),"",R.drawable.ic_history){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
+        root.addView(Ui.entry(c,UiStrings.s(R.string.profile_import_entry),UiStrings.s(R.string.profile_import_subtitle),R.drawable.ic_book_outline){startActivity(Intent(c,com.familyrecipes.android.ui.import.ImportActivity::class.java))},
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_c3af9f8f1d),UiStrings.s(com.familyrecipes.android.R.string.ui_a1d036fe76),R.drawable.ic_ui_draft){startActivity(Intent(c,com.familyrecipes.android.ui.profile.RecentlyDeletedActivity::class.java))},
             LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
         root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),UiStrings.s(com.familyrecipes.android.R.string.ui_c86435dc69),R.drawable.ic_settings){startActivity(Intent(c,com.familyrecipes.android.ui.settings.SettingsActivity::class.java))},

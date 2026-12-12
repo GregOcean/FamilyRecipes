@@ -1,0 +1,27 @@
+<resources>
+    <string name="import_title">Import recipes</string>
+    <string name="import_subtitle">JSON / CSV / TSV / TXT. Only the name is required; everything else can be filled in later.</string>
+    <string name="import_pick_file">Choose a file</string>
+    <string name="import_format_help">Format guide</string>
+    <string name="import_format_example">Recommended JSON (any AI can generate it):\n\n{\n  "recipes": [\n    {"name": "Steamed egg with mushroom", "ingredients": ["egg"],\n     "tags": {"dish_type": ["egg"], "meal_time": ["breakfast"]}}\n  ]\n}\n\nYou can also import a spreadsheet: export CSV from Tencent Docs/Excel, or paste rows into a .txt (tab-separated). Columns named name/ingredients/dish type/meal time/steps/notes are recognized. A file with only names works too.</string>
+    <string name="import_history_title">Import history</string>
+    <string name="import_history_subtitle">Only recipes you imported. Open one to keep editing; it is marked reviewed automatically.</string>
+    <string name="import_uploading">Uploading and parsing…</string>
+    <string name="import_result_summary">Imported %1$d, skipped %2$d, failed %3$d</string>
+    <string name="import_result_empty">No recipes found. Please check the file format.</string>
+    <string name="import_result_detail">Results</string>
+    <string name="import_status_imported">Imported — open to add photos and steps</string>
+    <string name="import_status_skipped">Already exists — skipped</string>
+    <string name="import_skip_message">This dish is already in the kitchen or was imported before.</string>
+    <string name="import_status_failed">Failed: %1$s</string>
+    <string name="import_status_reviewed">Reviewed</string>
+    <string name="import_status_skip_short">Skipped</string>
+    <string name="import_status_failed_short">Failed</string>
+    <string name="import_view_history">View import history</string>
+    <string name="import_history_empty">No imports yet.</string>
+    <string name="import_filter_pending">Only unreviewed</string>
+    <string name="import_filter_all">Show all</string>
+    <string name="profile_import_entry">Import recipes</string>
+    <string name="profile_import_subtitle">Import from a spreadsheet, text, or AI-generated JSON, then edit each item</string>
+    <string name="import_untitled">Untitled</string>
+</resources>
