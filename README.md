@@ -138,8 +138,8 @@ mysql -u root -p family_recipes < backend/src/main/resources/data.sql
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/family_recipes?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    # 用 compose.local.yml 起库时端口是 3308
+    url: jdbc:mysql://localhost:3308/family_recipes?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    # compose.local.yml 映射 3308；直连本机 MySQL 时改回 3306
     username: root
     password: your_password  # 修改为你的密码
 
@@ -366,7 +366,7 @@ ENTRYPOINT ["java", "-jar", "/app.jar"]
 A: 检查服务器地址配置，模拟器用 `10.0.2.2`，真机用局域网 IP
 
 **Q: 数据库连接失败？**
-A: 检查 MySQL 是否启动，用户名密码是否正确，防火墙是否开放 3306 端口
+A: 检查 MySQL 是否启动，用户名密码是否正确，防火墙是否开放 3306/3308 端口（本机 compose 用 3308）
 
 **Q: 图片上传失败？**
 A: 检查 `application.yml` 中的 `file.upload-dir` 路径是否有写权限
