@@ -90,9 +90,11 @@ class EditRecipeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditRecipeBinding
     private val selectedImages = mutableListOf<Uri>()
-    private val externalLinks = mutableListOf<ParsedExternalLink>()  // 改为结构化数据
+    private val externalLinks = mutableListOf<ParsedExternalLink>()  // 外部做法链接
+    private val restaurantLinks = mutableListOf<ParsedExternalLink>()  // 外部饭店/外卖链接（仅好友与群成员可见）
     private lateinit var imageAdapter: ImageGridAdapter
     private lateinit var linkAdapter: ExternalLinkAdapter
+    private lateinit var restaurantLinkAdapter: ExternalLinkAdapter
 
     private val account = LocalStore.account
     private val kitchenId = PreferenceManager.currentKitchenId
@@ -102,7 +104,8 @@ class EditRecipeActivity : AppCompatActivity() {
     private val photoMeta = mutableMapOf<String, RecipeImage>()
     private data class EditorDraft(val title: String, val content: String, val tags: String,
         val images: List<String>, val metadata: Map<String, RecipeImage>, val links: List<ParsedExternalLink>,
-        val visibility: String, val groups: List<Long>, val original: Recipe?, val ingredientText:String?=null,val timeText:String?=null,val tasteText:String?=null,val stepData:List<StepDraft>?=null,val cuisineText:String?=null,val adaptSourceId:Long?=null)
+        val visibility: String, val groups: List<Long>, val original: Recipe?, val ingredientText:String?=null,val timeText:String?=null,val tasteText:String?=null,val stepData:List<StepDraft>?=null,val cuisineText:String?=null,val adaptSourceId:Long?=null,
+        val restaurantLinks: List<ParsedExternalLink>? = null)
     private var adaptSourceId:Long?=null
     private lateinit var draftKey:String
     private var recipeId: Long? = null  // 如果是编辑模式，这里保存菜谱ID
@@ -173,6 +176,7 @@ class EditRecipeActivity : AppCompatActivity() {
         setupToolbar()
         setupImageGrid()
         setupExternalLinks()
+        setupRestaurantLinks()
         setupPermission()
         setupPublishButton()
 
@@ -202,7 +206,7 @@ class EditRecipeActivity : AppCompatActivity() {
     }
     private fun setEditingEnabled(enabled:Boolean) {
         binding.etRecipeTitle.isEnabled=enabled;binding.etRecipeContent.isEnabled=enabled;binding.etTags.isEnabled=enabled
-        binding.btnPublish.isEnabled=enabled;binding.btnAddExternalLink.isEnabled=enabled;binding.layoutPermission.isEnabled=enabled
+        binding.btnPublish.isEnabled=enabled;binding.btnAddExternalLink.isEnabled=enabled;binding.btnAddRestaurantLink.isEnabled=enabled;binding.layoutPermission.isEnabled=enabled
         fun enableTree(view:View) {
             view.isEnabled=enabled
             if(view is android.view.ViewGroup) for(i in 0 until view.childCount) enableTree(view.getChildAt(i))
@@ -211,14 +215,16 @@ class EditRecipeActivity : AppCompatActivity() {
         enableTree(stepBox);ingredientField.isEnabled=enabled;timeField.isEnabled=enabled;tasteField.isEnabled=enabled;cuisineField.isEnabled=enabled
         enableTree(binding.recyclerImages)
         enableTree(binding.recyclerExternalLinks)
+        enableTree(binding.recyclerRestaurantLinks)
     }
     private fun saveDraft() {
         if(!draftReady || saved) return
-        if(!hasDraft && recipeId==null && binding.etRecipeTitle.text.isNullOrBlank() && binding.etRecipeContent.text.isNullOrBlank() && selectedImages.isEmpty() && externalLinks.isEmpty() && ingredientField.text.isBlank() && stepDrafts.isEmpty() && timeField.text.isBlank() && tasteField.text.isBlank() && cuisineField.text.isBlank())return
+        if(!hasDraft && recipeId==null && binding.etRecipeTitle.text.isNullOrBlank() && binding.etRecipeContent.text.isNullOrBlank() && selectedImages.isEmpty() && externalLinks.isEmpty() && restaurantLinks.isEmpty() && ingredientField.text.isBlank() && stepDrafts.isEmpty() && timeField.text.isBlank() && tasteField.text.isBlank() && cuisineField.text.isBlank())return
         hasDraft=true
         val draft=EditorDraft(binding.etRecipeTitle.text.toString(),binding.etRecipeContent.text.toString(),
             binding.etTags.text.toString(),selectedImages.map { it.toString() },photoMeta.toMap(),externalLinks.toList(),
-            selectedVisibility,selectedGroupIds.toList(),existingRecipe,ingredientField.text.toString(),timeField.text.toString(),tasteField.text.toString(),stepDrafts.toList(),cuisineField.text.toString(),adaptSourceId)
+            selectedVisibility,selectedGroupIds.toList(),existingRecipe,ingredientField.text.toString(),timeField.text.toString(),tasteField.text.toString(),stepDrafts.toList(),cuisineField.text.toString(),adaptSourceId,
+            restaurantLinks.toList())
         DraftWrites.put(account,draftKey,com.google.gson.Gson().toJson(draft))
     }
     private fun restoreDraft(draft: EditorDraft) {
@@ -227,9 +233,10 @@ class EditRecipeActivity : AppCompatActivity() {
         selectedImages.clear();selectedImages.addAll(draft.images.map(Uri::parse))
         photoMeta.clear();photoMeta.putAll(draft.metadata)
         externalLinks.clear();externalLinks.addAll(draft.links)
+        restaurantLinks.clear();restaurantLinks.addAll(draft.restaurantLinks.orEmpty())
         selectedVisibility=draft.visibility;selectedGroupIds.clear();selectedGroupIds.addAll(draft.groups)
         adaptSourceId=draft.adaptSourceId;cuisineField.setText(draft.cuisineText)
-        existingRecipe=draft.original;imageAdapter.notifyDataSetChanged();linkAdapter.notifyDataSetChanged();updatePermissionDisplay()
+        existingRecipe=draft.original;imageAdapter.notifyDataSetChanged();linkAdapter.notifyDataSetChanged();restaurantLinkAdapter.notifyDataSetChanged();updatePermissionDisplay()
     }
     override fun onStop() { saveDraft();super.onStop() }
     override fun onSaveInstanceState(out:Bundle) {
@@ -307,6 +314,168 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.btnAddExternalLink.setOnClickListener {
             showAddLinkDialog()
         }
+    }
+
+    private fun setupRestaurantLinks() {
+        restaurantLinkAdapter = ExternalLinkAdapter(restaurantLinks, { position ->
+            restaurantLinks.removeAt(position); saveDraft(); restaurantLinkAdapter.notifyDataSetChanged()
+        }, { position -> editRestaurantLink(position) }, { position, delta ->
+            val target = position + delta
+            if (target in restaurantLinks.indices) {
+                java.util.Collections.swap(restaurantLinks, position, target)
+                saveDraft(); restaurantLinkAdapter.notifyDataSetChanged()
+            }
+        })
+
+        binding.recyclerRestaurantLinks.apply {
+            layoutManager = LinearLayoutManager(this@EditRecipeActivity)
+            adapter = restaurantLinkAdapter
+        }
+
+        binding.btnAddRestaurantLink.setOnClickListener {
+            showAddRestaurantLinkDialog()
+        }
+    }
+
+    private fun extractHttpUrlAndTitle(raw: String): Pair<String?, String> {
+        val text = raw.trim()
+        val match = Regex("https?://[^\\s<>\"，。！？；（）]+").find(text) ?: return null to ""
+        val rawUrl = match.value.trimEnd('.', ',', '!', ';', ':', '）', ')')
+        val cleanUrl = runCatching {
+            val validated = com.familyrecipes.android.util.ExternalLinkUrl.validate(rawUrl)
+            if (validated.length <= 1000 && java.net.URI(validated).userInfo == null) validated else null
+        }.getOrNull() ?: return null to ""
+        val remainder = (text.substring(0, match.range.first) + " " + text.substring(match.range.last + 1))
+            .replace(Regex("复制后打开.*"), "")
+            .replace(Regex("[\\r\\n]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return cleanUrl to remainder.take(200)
+    }
+
+    private fun defaultRestaurantLinkTitle(url: String, extracted: String): String {
+        if (extracted.isNotBlank()) return extracted.take(200)
+        val platform = com.familyrecipes.android.util.LinkPlatform.fromUrl(url)
+        val hostLabel = if (platform != com.familyrecipes.android.util.LinkPlatform.WEB) platform.label
+            else runCatching { java.net.URI(url).host?.removePrefix("www.").orEmpty() }.getOrDefault("")
+        val dish = binding.etRecipeTitle.text?.toString().orEmpty().trim()
+        val combined = listOf(hostLabel, dish).filter { it.isNotBlank() }.joinToString(" · ")
+        return (combined.ifBlank { url }).take(200)
+    }
+
+    private fun showAddRestaurantLinkDialog() {
+        if (restaurantLinks.size >= 30) {
+            android.widget.Toast.makeText(this, getString(R.string.restaurant_link_limit), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val box = Ui.box(this)
+        val urlInput = Ui.field(this, getString(R.string.restaurant_link_url_hint), "", true).apply {
+            minLines = 2
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1500))
+        }
+        val titleInput = Ui.field(this, getString(R.string.restaurant_link_name_hint), "").apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        val notesInput = Ui.field(this, getString(R.string.restaurant_link_notes_hint), "", true).apply {
+            minLines = 2
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
+        }
+        box.addView(Ui.text(this, getString(R.string.restaurant_links_privacy_short), 12f).apply { setTextColor(Ui.muted) })
+        box.addView(Ui.text(this, getString(R.string.restaurant_link_url_label), 14f, true))
+        box.addView(urlInput)
+        box.addView(Ui.text(this, getString(R.string.restaurant_link_name_label), 14f, true))
+        box.addView(titleInput)
+        box.addView(Ui.text(this, getString(R.string.restaurant_link_notes_label), 14f, true))
+        box.addView(notesInput)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.restaurant_link_dialog_title)
+            .setView(Ui.scroll(this, box))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(UiStrings.s(com.familyrecipes.android.R.string.ui_b58c7549c0), null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val (cleanUrl, extractedTitle) = extractHttpUrlAndTitle(urlInput.text?.toString().orEmpty())
+                if (cleanUrl == null) {
+                    urlInput.error = getString(R.string.restaurant_link_url_invalid)
+                    return@setOnClickListener
+                }
+                val typedTitle = titleInput.text?.toString().orEmpty().trim()
+                val finalTitle = if (typedTitle.isNotEmpty()) typedTitle.take(200)
+                    else defaultRestaurantLinkTitle(cleanUrl, extractedTitle)
+                val platform = com.familyrecipes.android.util.LinkPlatform.fromUrl(cleanUrl)
+                val link = ParsedExternalLink(
+                    title = finalTitle,
+                    url = cleanUrl,
+                    source = platform.label,
+                    thumbnail = null,
+                    notes = notesInput.text?.toString().orEmpty().trim().takeIf { it.isNotEmpty() }
+                )
+                restaurantLinks.add(link)
+                saveDraft()
+                restaurantLinkAdapter.notifyDataSetChanged()
+                android.widget.Toast.makeText(
+                    this@EditRecipeActivity,
+                    getString(R.string.restaurant_link_added, finalTitle),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun editRestaurantLink(position: Int) {
+        val old = restaurantLinks.getOrNull(position) ?: return
+        val box = Ui.box(this)
+        val urlInput = Ui.field(this, getString(R.string.restaurant_link_url_hint), old.url, true).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1000))
+        }
+        val titleInput = Ui.field(this, getString(R.string.restaurant_link_name_hint), old.title).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        val notesInput = Ui.field(this, getString(R.string.restaurant_link_notes_hint), old.notes.orEmpty(), true).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
+        }
+        box.addView(Ui.text(this, getString(R.string.restaurant_link_url_label), 14f, true))
+        box.addView(urlInput)
+        box.addView(Ui.text(this, getString(R.string.link_title), 14f, true))
+        box.addView(titleInput)
+        box.addView(Ui.text(this, getString(R.string.restaurant_link_notes_label), 14f, true))
+        box.addView(notesInput)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.restaurant_link_edit_title)
+            .setView(Ui.scroll(this, box))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val (cleanUrl, extractedTitle) = extractHttpUrlAndTitle(urlInput.text?.toString().orEmpty())
+                if (cleanUrl == null) {
+                    urlInput.error = getString(R.string.restaurant_link_url_invalid)
+                    return@setOnClickListener
+                }
+                val typedTitle = titleInput.text?.toString().orEmpty().trim()
+                if (typedTitle.length > 200) {
+                    titleInput.error = getString(R.string.link_title_required)
+                    return@setOnClickListener
+                }
+                val finalTitle = if (typedTitle.isNotEmpty()) typedTitle else defaultRestaurantLinkTitle(cleanUrl, extractedTitle)
+                val platform = com.familyrecipes.android.util.LinkPlatform.fromUrl(cleanUrl)
+                restaurantLinks[position] = old.copy(
+                    title = finalTitle,
+                    url = cleanUrl,
+                    source = platform.label,
+                    notes = notesInput.text?.toString().orEmpty().trim()
+                )
+                saveDraft()
+                restaurantLinkAdapter.notifyItemChanged(position)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun editExternalLink(position: Int) {
@@ -705,6 +874,20 @@ class EditRecipeActivity : AppCompatActivity() {
                     )
                 }
 
+                val restaurantLinkObjects = restaurantLinks.mapIndexed { index, link ->
+                    RestaurantLink(
+                        id = null,
+                        recipeId = null,
+                        title = link.title,
+                        url = link.url,
+                        source = link.source,
+                        notes = link.notes,
+                        sortOrder = index,
+                        addedBy = if (currentUserId > 0) currentUserId else null,
+                        createdAt = null
+                    )
+                }
+
                 // 5. 创建请求对象
                 val request = CreateRecipeRequest(
                     recipe = recipe,
@@ -712,7 +895,8 @@ class EditRecipeActivity : AppCompatActivity() {
                     ingredients = prepareIngredients(),
                     steps = preparedSteps(),
                     cookUserIds = null, // 暂时不处理会做的人
-                    externalRecipes = externalRecipeObjects  // 添加外部链接
+                    externalRecipes = externalRecipeObjects,  // 添加外部做法链接
+                    restaurantLinks = restaurantLinkObjects   // 添加外部饭店/外卖链接
                 )
 
                 // 6. 调用API创建菜谱
@@ -822,6 +1006,20 @@ class EditRecipeActivity : AppCompatActivity() {
                     )
                 }
 
+                val restaurantLinkObjects = restaurantLinks.mapIndexed { index, link ->
+                    RestaurantLink(
+                        id = null,
+                        recipeId = recipeId,
+                        title = link.title,
+                        url = link.url,
+                        source = link.source,
+                        notes = link.notes,
+                        sortOrder = index,
+                        addedBy = if (currentUserId > 0) currentUserId else null,
+                        createdAt = null
+                    )
+                }
+
                 // 5. 创建请求对象
                 val request = CreateRecipeRequest(
                     recipe = recipe,
@@ -829,7 +1027,8 @@ class EditRecipeActivity : AppCompatActivity() {
                     ingredients = prepareIngredients(),
                     steps = preparedSteps(),
                     cookUserIds = null,
-                    externalRecipes = externalRecipeObjects  // 添加外部链接
+                    externalRecipes = externalRecipeObjects,  // 添加外部做法链接
+                    restaurantLinks = restaurantLinkObjects   // 添加外部饭店/外卖链接
                 )
 
                 // 6. 调用API更新菜谱
@@ -963,6 +1162,7 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.etTags.setText(tagsText)
 
         // 加载外部链接
+        externalLinks.clear()
         recipe.externalRecipes?.forEach { externalRecipe ->
             val link = ParsedExternalLink(
                 title = externalRecipe.title,
@@ -974,6 +1174,23 @@ class EditRecipeActivity : AppCompatActivity() {
             externalLinks.add(link)
         }
         linkAdapter.notifyDataSetChanged()
+
+        // 加载饭店/外卖链接（改编他人菜谱时不复制他人的私人饭店链接）
+        restaurantLinks.clear()
+        if (adaptSourceId == null || recipe.creatorId == PreferenceManager.userId) {
+            recipe.restaurantLinks?.forEach { rl ->
+                restaurantLinks.add(
+                    ParsedExternalLink(
+                        title = rl.title,
+                        url = rl.url,
+                        source = rl.source ?: UiStrings.s(com.familyrecipes.android.R.string.ui_7ddbe15c84),
+                        thumbnail = null,
+                        notes = rl.notes
+                    )
+                )
+            }
+        }
+        restaurantLinkAdapter.notifyDataSetChanged()
 
         // 加载权限信息
         selectedVisibility = recipe.visibility?.takeIf { it == "group" || it == "private" } ?: "public"

@@ -277,6 +277,7 @@ public class RecipeWorkflowService {
   @Transactional
   public Recipe adapt(Long id, Long user, Long kitchen) {
     var r = recipes.getRecipeDetail(id, user);
+    Long originalCreatorId = r.getCreatorId();
     kitchens.requireMember(kitchen, user);
     r.setSourceRecipeId(id);
     r.setSourceRecipeName(r.getName());
@@ -287,8 +288,10 @@ public class RecipeWorkflowService {
     r.setSharedGroupIds("[]");
     r.setKitchenId(kitchen);
     r.setOwnerGroupId(null);
+    List<RestaurantLink> restaurantLinks =
+        user != null && user.equals(originalCreatorId) ? r.getRestaurantLinks() : List.of();
     Recipe adapted = recipes.createRecipe(
-        r, r.getTags(), r.getIngredients(), r.getSteps(), List.of(), r.getExternalRecipes());
+        r, r.getTags(), r.getIngredients(), r.getSteps(), List.of(), r.getExternalRecipes(), restaurantLinks);
     return adapted;
   }
 

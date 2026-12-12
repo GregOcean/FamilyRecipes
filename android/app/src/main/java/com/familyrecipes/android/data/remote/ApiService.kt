@@ -40,6 +40,9 @@ interface ApiService {
     @PUT("/api/recipes/{id}/external-links/{linkId}/note")
     suspend fun updateExternalLinkNote(@Path("id") id:Long,@Path("linkId") linkId:Long,@Body body:Map<String,String>):Response<ApiResponse<Unit>>
 
+    @PUT("/api/recipes/{id}/restaurant-links/{linkId}/note")
+    suspend fun updateRestaurantLinkNote(@Path("id") id:Long,@Path("linkId") linkId:Long,@Body body:Map<String,String>):Response<ApiResponse<Unit>>
+
     @Multipart
     @POST("/api/receipts/recognize")
     suspend fun recognizeReceipt(@Query("kitchenId") kitchenId: Long, @Part image: okhttp3.MultipartBody.Part, @Query("mode") mode:String="receipt"): Response<ApiResponse<List<ReceiptItem>>>

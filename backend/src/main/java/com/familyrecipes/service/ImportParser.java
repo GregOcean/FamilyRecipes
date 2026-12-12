@@ -20,7 +20,7 @@ import java.util.Map;
 @Component
 public class ImportParser {
     public static final int MAX_ROWS = 500;
-        private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new ObjectMapper();
 
     public record ParseResult(String format, List<ImportRecord> records) { }
 
@@ -48,7 +48,7 @@ public class ImportParser {
             throw new ApiException(400, "JSON 格式不正确，请检查是否缺逗号/引号");
         }
         JsonNode list = root;
-        if (root.isObject() && !root.has("name") && !root.has("菜名")) {
+        if (root.isObject() && !root.has("name") && !root.has("菜名") && !root.has("名称") && !root.has("title")) {
             for (String key : List.of("recipes", "items", "data")) {
                 if (root.path(key).isArray()) { list = root.path(key); break; }
             }
@@ -64,12 +64,25 @@ public class ImportParser {
 
     private ImportRecord parseJsonRecord(JsonNode node) {
         ImportRecord r = new ImportRecord();
+        if (node != null && node.isTextual()) {
+            String name = node.asText("").trim();
+            r.setName(name.isEmpty() ? null : name);
+            r.setRawJson(node.toString());
+            return r;
+        }
+        if (node == null || !node.isObject()) {
+            r.setRawJson(node == null ? "null" : node.toString());
+            return r;
+        }
         r.setName(text(node, "name", "菜名", "名称", "标题", "title"));
-        r.setIngredients(listField(node, "ingredients", "食材", "用料", "材料", "配料"));
+        r.setIngredients(ingredientListField(node, "ingredients", "食材", "用料", "材料", "配料"));
         r.setSteps(listField(node, "steps", "做法", "步骤", "instructions", "directions"));
         r.setNotes(text(node, "notes", "备注", "description", "描述"));
-        r.setUrl(text(node, "url", "链接", "网址", "source_url"));
+        r.setUrl(text(node, "url", "链接", "网址", "source_url", "做法链接"));
         r.setSource(text(node, "source", "来源"));
+        r.setRestaurantUrl(text(node, "restaurant_url", "饭店链接", "外卖链接", "餐厅链接"));
+        r.setRestaurantName(text(node, "restaurant_name", "restaurant", "饭店", "餐厅", "店名"));
+        r.setRestaurantLinks(restaurantLinks(node));
         r.setImages(listField(node, "images", "图片"));
         r.setServings(integer(node, "servings", "份数"));
         r.setTags(tags(node));
@@ -77,7 +90,30 @@ public class ImportParser {
         return r;
     }
 
-    /** tags 支持 {"meal_time":["早餐"],"dish_type":"汤"}，也支持中文键“时间/属性”。 */
+    private List<ImportRecord.RestaurantItem> restaurantLinks(JsonNode node) {
+        JsonNode arr = null;
+        for (String key : List.of("restaurant_links", "restaurants", "饭店链接列表")) {
+            if (node.has(key) && node.path(key).isArray()) { arr = node.path(key); break; }
+        }
+        if (arr == null) return null;
+        List<ImportRecord.RestaurantItem> list = new ArrayList<>();
+        for (JsonNode item : arr) {
+            if (item.isTextual()) {
+                String u = item.asText("").trim();
+                if (!u.isEmpty()) list.add(new ImportRecord.RestaurantItem(null, u, null));
+            } else if (item.isObject()) {
+                String u = text(item, "url", "链接", "网址");
+                if (u != null) {
+                    String t = text(item, "title", "name", "饭店", "餐厅", "店名", "名称");
+                    String n = text(item, "notes", "note", "备注");
+                    list.add(new ImportRecord.RestaurantItem(t, u, n));
+                }
+            }
+        }
+        return list.isEmpty() ? null : list;
+    }
+
+    /** tags 支持 {"meal_time":["早餐"],"dish_type":"汤"}，也支持中文键“时间/属性/口味/菜系”。 */
     private Map<String, List<String>> tags(JsonNode node) {
         Map<String, List<String>> tags = new LinkedHashMap<>();
         JsonNode tagsNode = node.has("tags") ? node.path("tags") : node.path("标签");
@@ -93,11 +129,13 @@ public class ImportParser {
         } else if (tagsNode.isArray()) {
             for (JsonNode item : tagsNode) addTagValue(tags.computeIfAbsent("special", k -> new ArrayList<>()), item.asText());
         }
-        // 顶层“时间/属性/餐次”等简写也认
+        // 顶层“时间/属性/餐次/口味/菜系”等简写也认
         for (String[] alias : new String[][]{
                 {"meal_time", "时间", "餐次", "时段"},
                 {"dish_type", "属性", "类型", "分类"},
                 {"main_ingredient", "主食材"},
+                {"taste", "口味", "味道"},
+                {"cuisine", "菜系"},
                 {"special", "特殊需求"}}) {
             JsonNode value = null;
             for (String key : alias) if (node.has(key)) { value = node.path(key); break; }
@@ -115,6 +153,9 @@ public class ImportParser {
             case "meal_time", "时间", "餐次", "时段" -> "meal_time";
             case "dish_type", "属性", "类型", "分类" -> "dish_type";
             case "main_ingredient", "主食材" -> "main_ingredient";
+            case "taste", "口味", "味道" -> "taste";
+            case "cuisine", "菜系" -> "cuisine";
+            case "custom" -> "custom";
             case "special", "特殊需求" -> "special";
             default -> "special";
         };
@@ -130,10 +171,9 @@ public class ImportParser {
     private List<ImportRecord> parseDelimited(String text, char delimiter) {
         List<List<String>> rows = rows(text, delimiter);
         if (rows.isEmpty()) throw new ApiException(400, "文件是空的");
-        int nameCol = 0;
         boolean hasHeader = false;
         for (int i = 0; i < rows.get(0).size(); i++) {
-            if (field(rows.get(0).get(i)) == Field.NAME) { nameCol = i; hasHeader = true; break; }
+            if (field(rows.get(0).get(i)) == Field.NAME) { hasHeader = true; break; }
         }
         List<ImportRecord> records = new ArrayList<>();
         int start = hasHeader ? 1 : 0;
@@ -162,7 +202,10 @@ public class ImportParser {
         return records;
     }
 
-    private enum Field { NAME, INGREDIENTS, STEPS, TAGS, NOTES, URL, IMAGES, SERVINGS, MEAL_TIME, DISH_TYPE, OTHER }
+    private enum Field {
+        NAME, INGREDIENTS, STEPS, TAGS, NOTES, URL, RESTAURANT_URL, RESTAURANT_NAME,
+        IMAGES, SERVINGS, MEAL_TIME, DISH_TYPE, TASTE, CUISINE, OTHER
+    }
 
     private static Field field(String raw) {
         String h = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
@@ -172,11 +215,15 @@ public class ImportParser {
         if (h.matches("做法|步骤|instructions|steps|directions")) return Field.STEPS;
         if (h.matches("标签|tags")) return Field.TAGS;
         if (h.matches("备注|notes|description|描述")) return Field.NOTES;
-        if (h.matches("链接|网址|url|source_url")) return Field.URL;
+        if (h.matches("链接|网址|url|source_url|做法链接")) return Field.URL;
+        if (h.matches("饭店链接|外卖链接|餐厅链接|restaurant_url")) return Field.RESTAURANT_URL;
+        if (h.matches("饭店|餐厅|店名|restaurant_name|restaurant")) return Field.RESTAURANT_NAME;
         if (h.matches("图片|images")) return Field.IMAGES;
         if (h.matches("份数|servings")) return Field.SERVINGS;
         if (h.matches("时间|餐次|时段|meal_time")) return Field.MEAL_TIME;
         if (h.matches("属性|类型|分类|dish_type")) return Field.DISH_TYPE;
+        if (h.matches("口味|味道|taste")) return Field.TASTE;
+        if (h.matches("菜系|cuisine")) return Field.CUISINE;
         return Field.OTHER;
     }
 
@@ -188,14 +235,18 @@ public class ImportParser {
             case STEPS -> r.setSteps(splitList(value));
             case NOTES -> r.setNotes(value.trim());
             case URL -> r.setUrl(value.trim());
+            case RESTAURANT_URL -> r.setRestaurantUrl(value.trim());
+            case RESTAURANT_NAME -> r.setRestaurantName(value.trim());
             case IMAGES -> r.setImages(splitList(value));
             case SERVINGS -> {
                 try { r.setServings(Integer.parseInt(value.trim())); } catch (NumberFormatException ignored) { }
             }
             case MEAL_TIME -> addTag(r, "meal_time", value);
             case DISH_TYPE -> addTag(r, "dish_type", value);
+            case TASTE -> addTag(r, "taste", value);
+            case CUISINE -> addTag(r, "cuisine", value);
             case TAGS -> {
-                // “早餐,汤”这种没有类型前缀的，按逗号拆开后归到 special，用户可再改
+                // “早餐,汤”这种没有类型前缀的，按分隔符拆开后归到 special，用户可再改
                 for (String v : splitList(value)) addTag(r, "special", v);
             }
             case OTHER -> { }
@@ -213,15 +264,19 @@ public class ImportParser {
     }
 
     private List<ImportRecord> parseText(String text) {
+        List<String> nonEmptyLines = text.lines().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        int start = 0;
+        if (nonEmptyLines.size() > 1 && field(nonEmptyLines.get(0)) == Field.NAME) {
+            start = 1; // 单列 CSV 带表头（如第一行是“菜名”）时跳过表头
+        }
         List<ImportRecord> records = new ArrayList<>();
-        for (String line : text.split("\n")) {
-            String t = line.trim();
-            if (t.isEmpty()) continue;
+        for (int i = start; i < nonEmptyLines.size(); i++) {
+            String t = nonEmptyLines.get(i);
             if (records.size() >= MAX_ROWS) throw new ApiException(400, "一次最多导入 " + MAX_ROWS + " 条");
             ImportRecord r = new ImportRecord();
             // “1. 红烧肉”“- 红烧肉” 这种列表前缀去掉
             r.setName(t.replaceFirst("^(\\d+[.、)]|-|•|·)\\s*", "").trim());
-            r.setRawJson(line);
+            r.setRawJson(jsonList(List.of(t)));
             records.add(r);
         }
         return records;
@@ -243,6 +298,29 @@ public class ImportParser {
         if (value == null) return;
         String v = value.trim();
         if (!v.isEmpty()) values.add(v);
+    }
+
+    private List<String> ingredientListField(JsonNode record, String... keys) {
+        JsonNode node = null;
+        for (String key : keys) {
+            if (record.has(key) && !record.path(key).isNull()) { node = record.path(key); break; }
+        }
+        if (node == null || node.isNull()) return null;
+        List<String> list = new ArrayList<>();
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                if (item.isObject()) {
+                    String name = text(item, "name", "名称", "食材");
+                    String amount = text(item, "amount", "用量", "quantity");
+                    if (name != null) list.add(amount == null ? name : (name + " | " + amount));
+                } else {
+                    addTagValue(list, item.asText());
+                }
+            }
+        } else {
+            for (String v : splitList(node.asText())) addTagValue(list, v);
+        }
+        return list.isEmpty() ? null : list;
     }
 
     private List<String> listField(JsonNode record, String... keys) {

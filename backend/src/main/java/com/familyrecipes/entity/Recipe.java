@@ -41,6 +41,7 @@ public class Recipe {
     private List<RecipeIngredient> ingredients;
     private List<CookingStep> steps;
     private List<ExternalRecipe> externalRecipes;
+    private List<RestaurantLink> restaurantLinks;
     private List<User> cooks; // 会做这道菜的人
     private Boolean isFavorite; // 当前用户是否收藏
     private Boolean isLiked; // 当前用户是否喜欢

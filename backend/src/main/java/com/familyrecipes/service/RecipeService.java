@@ -36,6 +36,9 @@ public class RecipeService {
     private ExternalRecipeMapper externalRecipeMapper;
 
     @Autowired
+    private RestaurantLinkMapper restaurantLinkMapper;
+
+    @Autowired
     private RecipeCookMapper recipeCookMapper;
 
     @Autowired
@@ -66,6 +69,31 @@ public class RecipeService {
         } catch(Exception e) { throw new com.familyrecipes.common.ApiException(400,"外部链接必须是有效的HTTP或HTTPS地址"); }
         link.setSource(com.familyrecipes.util.ExternalLinkParser.sourceForUrl(link.getUrl()));
         link.setSortOrder(position);
+    }
+
+    private void normalizeRestaurantLink(RestaurantLink link, int position) {
+        if (link == null || link.getTitle() == null || link.getTitle().isBlank() || link.getTitle().length() > 200
+            || link.getUrl() == null || link.getUrl().length() > 1000
+            || link.getNotes() != null && link.getNotes().length() > 2000)
+            throw new com.familyrecipes.common.ApiException(400, "饭店链接名称、地址或备注不合法（名称最多200字，地址最多1000字，备注最多2000字）");
+        try {
+            var uri = java.net.URI.create(link.getUrl().trim());
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+            if (!java.util.List.of("https", "http").contains(scheme) || uri.getHost() == null || uri.getUserInfo() != null)
+                throw new IllegalArgumentException();
+            link.setUrl(uri.toString());
+        } catch (Exception e) {
+            throw new com.familyrecipes.common.ApiException(400, "饭店链接必须是有效的HTTP或HTTPS地址");
+        }
+        link.setTitle(link.getTitle().trim());
+        link.setSource(com.familyrecipes.util.ExternalLinkParser.sourceForUrl(link.getUrl()));
+        link.setSortOrder(position);
+    }
+
+    private void validateRestaurantLinks(List<RestaurantLink> links) {
+        if (links == null) return;
+        if (links.size() > 30) throw new com.familyrecipes.common.ApiException(400, "最多添加30个饭店链接");
+        for (int i = 0; i < links.size(); i++) normalizeRestaurantLink(links.get(i), i);
     }
 
     /**
@@ -125,6 +153,16 @@ public class RecipeService {
                                List<CookingStep> steps,
                                List<Long> cookUserIds,
                                List<ExternalRecipe> externalRecipes) {
+        return createRecipe(recipe, tags, ingredients, steps, cookUserIds, externalRecipes, null);
+    }
+
+    @Transactional
+    public Recipe createRecipe(Recipe recipe, List<RecipeTag> tags, 
+                               List<RecipeIngredient> ingredients,
+                               List<CookingStep> steps,
+                               List<Long> cookUserIds,
+                               List<ExternalRecipe> externalRecipes,
+                               List<RestaurantLink> restaurantLinks) {
         if (recipe.getVisibility() == null) recipe.setVisibility("public");
         access.validateSharing(recipe);
         if(recipe.getCookingTime()!=null && (recipe.getCookingTime()<1 || recipe.getCookingTime()>10080)) throw new com.familyrecipes.common.ApiException(400,"耗时须为1至10080分钟");
@@ -143,6 +181,7 @@ public class RecipeService {
             if(externalRecipes!=null) externalRecipes.forEach(i->i.setThumbnail(copy.apply(i.getThumbnail())));
         }
         validateMedia(recipe, steps, externalRecipes);
+        validateRestaurantLinks(restaurantLinks);
         // 插入菜谱
         recipeMapper.insert(recipe);
         Long recipeId = recipe.getId();
@@ -192,6 +231,15 @@ public class RecipeService {
             }
         }
 
+        // 插入外部饭店/外卖链接
+        if (restaurantLinks != null) {
+            for (RestaurantLink restaurantLink : restaurantLinks) {
+                restaurantLink.setRecipeId(recipeId);
+                restaurantLink.setAddedBy(recipe.getCreatorId());
+                restaurantLinkMapper.insert(restaurantLink);
+            }
+        }
+
         if(recipe.getImages()!=null) {
             images.delete(recipeId);
             for(RecipeImage image:recipe.getImages()) images.insert(recipeId,image);
@@ -215,6 +263,16 @@ public class RecipeService {
                                List<CookingStep> steps,
                                List<Long> cookUserIds,
                                List<ExternalRecipe> externalRecipes) {
+        return updateRecipe(recipe, tags, ingredients, steps, cookUserIds, externalRecipes, null);
+    }
+
+    @Transactional
+    public Recipe updateRecipe(Recipe recipe, List<RecipeTag> tags,
+                               List<RecipeIngredient> ingredients,
+                               List<CookingStep> steps,
+                               List<Long> cookUserIds,
+                               List<ExternalRecipe> externalRecipes,
+                               List<RestaurantLink> restaurantLinks) {
         access.requireEdit(recipe.getId(), recipe.getCreatorId());
         tags = RecipeClassification.complete(recipe.getName(), tags);
         var previousUrls=mediaUrls(recipe.getId());
@@ -223,6 +281,7 @@ public class RecipeService {
         if(steps!=null && (steps.size()>100 || steps.stream().anyMatch(step->step.getDescription()==null || step.getDescription().isBlank() || step.getDescription().length()>10000))) throw new com.familyrecipes.common.ApiException(400,"请填写每一步的做法，最多100步");
         if(recipe.getId()==null && recipe.getSourceRecipeId()!=null){access.requireRead(recipe.getSourceRecipeId(),recipe.getCreatorId());recipe.setSourceRecipeName(recipeMapper.findById(recipe.getSourceRecipeId()).getName());}
         validateMedia(recipe, steps, externalRecipes);
+        validateRestaurantLinks(restaurantLinks);
         recipeMapper.update(recipe);
         db.update("DELETE FROM recipe_classification WHERE recipe_id=?", recipe.getId());
         db.update("DELETE FROM recipe_enrichment WHERE recipe_id=?", recipe.getId());
@@ -269,6 +328,16 @@ public class RecipeService {
             }
         }
 
+        // 删除并重新插入外部饭店/外卖链接
+        if (restaurantLinks != null) {
+            restaurantLinkMapper.deleteByRecipeId(recipeId);
+            for (RestaurantLink restaurantLink : restaurantLinks) {
+                restaurantLink.setRecipeId(recipeId);
+                restaurantLink.setAddedBy(recipe.getCreatorId());
+                restaurantLinkMapper.insert(restaurantLink);
+            }
+        }
+
         if(recipe.getImages()!=null) {
             images.delete(recipeId);
             for(RecipeImage image:recipe.getImages()) images.insert(recipeId,image);
@@ -308,6 +377,13 @@ public class RecipeService {
         recipe.setSteps(cookingStepMapper.findByRecipeId(recipeId));
         recipe.setExternalRecipes(externalRecipeMapper.findByRecipeId(recipeId));
         recipe.getExternalRecipes().forEach(l->l.setSource(com.familyrecipes.util.ExternalLinkParser.sourceForUrl(l.getUrl())));
+        if (access.canViewRestaurantLinks(recipe, currentUserId)) {
+            List<RestaurantLink> rLinks = restaurantLinkMapper.findByRecipeId(recipeId);
+            rLinks.forEach(l -> l.setSource(com.familyrecipes.util.ExternalLinkParser.sourceForUrl(l.getUrl())));
+            recipe.setRestaurantLinks(rLinks);
+        } else {
+            recipe.setRestaurantLinks(List.of());
+        }
         recipe.setCooks(recipeCookMapper.findCooksByRecipeId(recipeId));
         recipe.setCanDelete(access.canDelete(recipe, currentUserId));
 
@@ -477,6 +553,17 @@ public class RecipeService {
         ExternalRecipe link = externalRecipeMapper.findOwned(linkId, recipeId);
         if (link == null) throw new com.familyrecipes.common.ApiException(404, "做法链接不存在");
         externalRecipeMapper.updateNotes(linkId, recipeId, notes == null ? "" : notes.trim());
+    }
+
+    /** 只允许菜谱创建者修改单条饭店/外卖链接的备注。 */
+    @Transactional
+    public void updateRestaurantLinkNote(Long recipeId, Long linkId, String notes, Long userId) {
+        access.requireEdit(recipeId, userId);
+        if (notes != null && notes.length() > 2000)
+            throw new com.familyrecipes.common.ApiException(400, "备注最多2000字");
+        RestaurantLink link = restaurantLinkMapper.findOwned(linkId, recipeId);
+        if (link == null) throw new com.familyrecipes.common.ApiException(404, "饭店链接不存在");
+        restaurantLinkMapper.updateNotes(linkId, recipeId, notes == null ? "" : notes.trim());
     }
 
     /**

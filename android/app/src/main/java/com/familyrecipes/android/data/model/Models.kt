@@ -76,6 +76,7 @@ data class Recipe(
     val ingredients: List<RecipeIngredient>?,
     val steps: List<CookingStep>?,
     @SerializedName("external_recipes") val externalRecipes: List<ExternalRecipe>?,
+    @SerializedName("restaurant_links") val restaurantLinks: List<RestaurantLink>? = null,
     val cooks: List<User>?,
     @SerializedName("is_favorite") val isFavorite: Boolean?,
     @SerializedName("is_liked") val isLiked: Boolean? = null,
@@ -169,6 +170,21 @@ data class ExternalRecipe(
 )
 
 /**
+ * 外部饭店/外卖网页链接（仅自己、好友及同群成员可见）
+ */
+data class RestaurantLink(
+    val id: Long? = null,
+    @SerializedName("recipe_id") val recipeId: Long? = null,
+    val title: String,
+    val url: String,
+    val source: String? = null,
+    @SerializedName("added_by") val addedBy: Long? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    val notes: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0
+)
+
+/**
  * 冰箱食材
  */
 data class FridgeItem(
@@ -220,7 +236,8 @@ data class CreateRecipeRequest(
     val ingredients: List<RecipeIngredient>?,
     val steps: List<CookingStep>?,
     @SerializedName("cook_user_ids") val cookUserIds: List<Long>?,
-    @SerializedName("external_recipes") val externalRecipes: List<ExternalRecipe>?
+    @SerializedName("external_recipes") val externalRecipes: List<ExternalRecipe>?,
+    @SerializedName("restaurant_links") val restaurantLinks: List<RestaurantLink>? = null
 )
 
 /**

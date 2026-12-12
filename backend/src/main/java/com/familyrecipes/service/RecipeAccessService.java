@@ -2,6 +2,7 @@ package com.familyrecipes.service;
 
 import com.familyrecipes.common.ApiException;
 import com.familyrecipes.entity.Recipe;
+import com.familyrecipes.mapper.FriendshipMapper;
 import com.familyrecipes.mapper.RecipeMapper;
 import com.familyrecipes.mapper.GroupChatMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -15,12 +16,29 @@ import java.util.*;
 public class RecipeAccessService {
     @Autowired private RecipeMapper recipes;
     @Autowired private GroupChatMapper groups;
+    @Autowired private FriendshipMapper friendships;
     @Autowired private ObjectMapper json;
     @Autowired private KitchenService kitchens;
     @Value("${app.catalog.admin-user-id:0}") private long adminUserId;
 
+    void setSocialMappers(FriendshipMapper friendships, GroupChatMapper groups) {
+        this.friendships = friendships;
+        this.groups = groups;
+    }
+
     public void requireRead(Long id, Long userId) {
         if (!recipes.isVisible(id, userId)) throw new ApiException(404, "菜谱不存在");
+    }
+
+    /**
+     * 外部饭店/外卖链接永不公开：仅创建者本人、创建者的好友、以及与创建者同群的成员可见。
+     */
+    public boolean canViewRestaurantLinks(Recipe recipe, Long viewerId) {
+        if (recipe == null || viewerId == null || recipe.getCreatorId() == null) return false;
+        Long creatorId = recipe.getCreatorId();
+        if (viewerId.equals(creatorId)) return true;
+        if (friendships != null && friendships.isFriend(creatorId, viewerId)) return true;
+        return groups != null && groups.sharesAnyGroup(creatorId, viewerId);
     }
     public Recipe requireEdit(Long id, Long userId) {
         Recipe recipe = recipes.lockById(id);

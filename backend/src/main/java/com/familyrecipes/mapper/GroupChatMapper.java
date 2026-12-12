@@ -137,5 +137,13 @@ public interface GroupChatMapper {
      */
     @Select("SELECT COUNT(*) > 0 FROM group_member WHERE group_id = #{groupId} AND user_id = #{userId}")
     boolean isGroupMember(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
+    /**
+     * 检查两名用户是否同属至少一个群组
+     */
+    @Select("SELECT COUNT(*) > 0 FROM group_member a " +
+            "JOIN group_member b ON b.group_id = a.group_id " +
+            "WHERE a.user_id = #{firstUserId} AND b.user_id = #{secondUserId}")
+    boolean sharesAnyGroup(@Param("firstUserId") Long firstUserId, @Param("secondUserId") Long secondUserId);
 }
 

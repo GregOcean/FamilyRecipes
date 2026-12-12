@@ -19,8 +19,8 @@ android {
         applicationId "com.familyrecipes.android"
         minSdk 24
         targetSdk 34
-        versionCode 73
-        versionName "1.1.12"
+        versionCode 74
+        versionName "1.1.13"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         

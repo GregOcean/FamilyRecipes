@@ -62,7 +62,8 @@ public class RecipeController {
                 request.getIngredients(),
                 request.getSteps(),
                 request.getCookUserIds(),
-                request.getExternalRecipes()
+                request.getExternalRecipes(),
+                request.getRestaurantLinks()
             );
             return Result.success(recipe);
         } catch (com.familyrecipes.common.ApiException e) {
@@ -90,7 +91,8 @@ public class RecipeController {
                 request.getIngredients(),
                 request.getSteps(),
                 request.getCookUserIds(),
-                request.getExternalRecipes()
+                request.getExternalRecipes(),
+                request.getRestaurantLinks()
             );
             return Result.success(recipe);
         } catch (com.familyrecipes.common.ApiException e) {
@@ -317,6 +319,15 @@ public class RecipeController {
         return Result.success();
     }
 
+    /** 菜谱创建者给某条饭店/外卖链接补充/修改备注。 */
+    @PutMapping("/{id}/restaurant-links/{linkId}/note")
+    public Result<Void> updateRestaurantLinkNote(@PathVariable Long id, @PathVariable Long linkId,
+                                                 @RequestBody java.util.Map<String, String> body,
+                                                 HttpServletRequest request) {
+        recipeService.updateRestaurantLinkNote(id, linkId, body.get("note"), (Long) request.getAttribute("userId"));
+        return Result.success();
+    }
+
     /**
      * 添加外链食谱（旧接口，保持向后兼容）
      */
@@ -389,6 +400,7 @@ public class RecipeController {
         private List<CookingStep> steps;
         private List<Long> cookUserIds;
         private List<ExternalRecipe> externalRecipes;
+        private List<RestaurantLink> restaurantLinks;
     }
 
     @Data

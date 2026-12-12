@@ -1,1 +1,30 @@
-<resources><string name="link_title">Title</string><string name="link_notes">Notes (who it suits, optional steps, etc.)</string><string name="link_edit">Edit title and notes</string><string name="link_title_required">Enter a title of 1–200 characters</string><string name="link_notes_empty">No notes yet</string><string name="link_up">Move up</string><string name="link_down">Move down</string><string name="link_delete">Delete link</string><string name="link_limit">You can add up to 30 external links</string><string name="link_note_title">Note</string><string name="link_note_add">Add note</string><string name="link_note_edit">Edit note</string></resources>
+<resources>
+    <string name="link_title">Title</string>
+    <string name="link_notes">Notes (who it suits, optional steps, etc.)</string>
+    <string name="link_edit">Edit title and notes</string>
+    <string name="link_title_required">Enter a title of 1–200 characters</string>
+    <string name="link_notes_empty">No notes yet</string>
+    <string name="link_up">Move up</string>
+    <string name="link_down">Move down</string>
+    <string name="link_delete">Delete link</string>
+    <string name="link_limit">You can add up to 30 external links</string>
+    <string name="link_note_title">Note</string>
+    <string name="link_note_add">Add note</string>
+    <string name="link_note_edit">Edit note</string>
+
+    <string name="restaurant_links_title">Restaurant / delivery links</string>
+    <string name="restaurant_links_privacy_short">Visible only to you, friends &amp; group members — never public</string>
+    <string name="restaurant_links_privacy_edit">Visible only to you, friends, and group members; never exposed when the recipe is public</string>
+    <string name="restaurant_link_add_btn">Add restaurant or delivery link</string>
+    <string name="restaurant_link_dialog_title">Add restaurant / delivery link</string>
+    <string name="restaurant_link_edit_title">Edit restaurant / delivery link</string>
+    <string name="restaurant_link_url_label">Web URL or shared text (http/https)</string>
+    <string name="restaurant_link_url_hint">Paste delivery dish URL, restaurant page URL, or share text</string>
+    <string name="restaurant_link_name_label">Restaurant / dish name (optional)</string>
+    <string name="restaurant_link_name_hint">e.g. Sichuan Bistro · Boiled Fish</string>
+    <string name="restaurant_link_notes_label">Notes (optional)</string>
+    <string name="restaurant_link_notes_hint">e.g. branch location, spice level, ordering tips</string>
+    <string name="restaurant_link_url_invalid">Please enter a valid http/https URL</string>
+    <string name="restaurant_link_limit">You can add up to 30 restaurant links</string>
+    <string name="restaurant_link_added">Added restaurant link: %1$s</string>
+</resources>

@@ -177,6 +177,7 @@ fi
 if [[ "$MODE" != "existing" && "$RUN_TESTS" -eq 1 ]]; then
   FR_MVN=""
   for candidate in "${MAVEN_BIN:-}" "$(command -v mvn || true)" \
+      "/Applications/IntelliJ IDEA.app/Contents/plugins/maven-plugin/lib/maven3/bin/mvn" \
       "/tmp/apache-maven-3.9.9/bin/mvn" "/tmp/apache-maven-3.9.16/bin/mvn"; do
     if [[ -n "$candidate" && -x "$candidate" ]]; then FR_MVN="$candidate"; break; fi
   done

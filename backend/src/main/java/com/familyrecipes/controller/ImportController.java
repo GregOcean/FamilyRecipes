@@ -58,7 +58,8 @@ public class ImportController {
                 Map.of("name", "tags", "required", false, "note", "标签对象：meal_time 时间/早餐、dish_type 属性/汤、main_ingredient、special"),
                 Map.of("name", "notes", "required", false, "note", "备注"),
                 Map.of("name", "servings", "required", false, "note", "份数"),
-                Map.of("name", "url", "required", false, "note", "原链接"),
+                Map.of("name", "url", "required", false, "note", "外部做法原链接"),
+                Map.of("name", "restaurant_links", "required", false, "note", "外部饭店/外卖链接数组 [{title, url, notes}]（仅自己、好友、群成员可见）"),
                 Map.of("name", "images", "required", false, "note", "图片URL数组，暂时只记录，建议导入后手动补图")
             ),
             "example", ImportTemplates.EXAMPLE_JSON,

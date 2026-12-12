@@ -179,7 +179,13 @@ public class ExternalLinkParser {
             {"Instagram","instagram.com","instagr.am"},
             {"Facebook","facebook.com","fb.watch","fb.com"},
             {"哔哩哔哩","bilibili.com","b23.tv"},
-            {"美食杰","meishij.net"}, {"豆果美食","douguo.com"}
+            {"美食杰","meishij.net"}, {"豆果美食","douguo.com"},
+            {"美团","meituan.com","meituan.net"},
+            {"大众点评","dianping.com","dpurl.cn"},
+            {"饿了么","ele.me"},
+            {"Uber Eats","ubereats.com"},
+            {"DoorDash","doordash.com"},
+            {"Yelp","yelp.com"}
         };
         for (String[] platform : platforms) for (int i=1;i<platform.length;i++)
             if (host.equals(platform[i]) || host.endsWith("."+platform[i])) return platform[0];

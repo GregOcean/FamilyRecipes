@@ -1,1 +1,30 @@
-<resources><string name="link_title">标题</string><string name="link_notes">备注（适合谁吃、可省略的步骤等）</string><string name="link_edit">编辑标题与备注</string><string name="link_title_required">请输入1–200字标题</string><string name="link_notes_empty">尚未添加备注</string><string name="link_up">上移</string><string name="link_down">下移</string><string name="link_delete">删除链接</string><string name="link_limit">最多添加30个外部链接</string><string name="link_note_title">备注</string><string name="link_note_add">添加备注</string><string name="link_note_edit">修改备注</string></resources>
+<resources>
+    <string name="link_title">标题</string>
+    <string name="link_notes">备注（适合谁吃、可省略的步骤等）</string>
+    <string name="link_edit">编辑标题与备注</string>
+    <string name="link_title_required">请输入1–200字标题</string>
+    <string name="link_notes_empty">尚未添加备注</string>
+    <string name="link_up">上移</string>
+    <string name="link_down">下移</string>
+    <string name="link_delete">删除链接</string>
+    <string name="link_limit">最多添加30个外部链接</string>
+    <string name="link_note_title">备注</string>
+    <string name="link_note_add">添加备注</string>
+    <string name="link_note_edit">修改备注</string>
+
+    <string name="restaurant_links_title">饭店 / 外卖链接</string>
+    <string name="restaurant_links_privacy_short">仅自己、好友及同群成员可见，公开菜谱不展示</string>
+    <string name="restaurant_links_privacy_edit">仅自己、好友及同群成员可见，菜谱设为公开时不会公开此部分</string>
+    <string name="restaurant_link_add_btn">添加饭店或外卖菜品链接</string>
+    <string name="restaurant_link_dialog_title">添加饭店 / 外卖链接</string>
+    <string name="restaurant_link_edit_title">编辑饭店 / 外卖链接</string>
+    <string name="restaurant_link_url_label">网页链接或分享口令（含 http/https）</string>
+    <string name="restaurant_link_url_hint">粘贴外卖菜品链接、饭店网页地址或点评分享文本</string>
+    <string name="restaurant_link_name_label">饭店 / 菜品名称（可留空自动生成）</string>
+    <string name="restaurant_link_name_hint">如：某饭馆 · 沸腾水煮鱼</string>
+    <string name="restaurant_link_notes_label">备注（选填）</string>
+    <string name="restaurant_link_notes_hint">如：分店地址、外卖微辣少油、必点配菜等</string>
+    <string name="restaurant_link_url_invalid">请输入包含有效 http/https 网址的链接</string>
+    <string name="restaurant_link_limit">最多添加30个饭店链接</string>
+    <string name="restaurant_link_added">已添加饭店链接：%1$s</string>
+</resources>

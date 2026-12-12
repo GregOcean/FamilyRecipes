@@ -49,6 +49,12 @@ public class BackupExportService {
             .forEach(row -> steps.computeIfAbsent(((Number) row.get("recipe_id")).longValue(), k -> new ArrayList<>())
                 .add(str(row.get("description"))));
 
+        Map<Long, List<Map<String, Object>>> restaurantLinks = new LinkedHashMap<>();
+        db.queryForList("SELECT rl.recipe_id,rl.title,rl.url,rl.notes FROM recipe_restaurant_link rl JOIN recipe r ON r.id=rl.recipe_id " +
+                "WHERE r.creator_id=? AND r.deleted_at IS NULL ORDER BY rl.recipe_id,rl.sort_order,rl.id", userId)
+            .forEach(row -> restaurantLinks.computeIfAbsent(((Number) row.get("recipe_id")).longValue(), k -> new ArrayList<>())
+                .add(row));
+
         List<Map<String, Object>> favorites = db.queryForList(
                 "SELECT r.name,f.created_at FROM user_favorite f JOIN recipe r ON r.id=f.recipe_id WHERE f.user_id=? ORDER BY f.created_at DESC", userId);
         List<Map<String, Object>> likes = db.queryForList(
@@ -129,6 +135,17 @@ public class BackupExportService {
                 b.append("<p><span class=\"muted\">").append(english ? "Steps" : "步骤").append("：</span></p><ol>");
                 for (String step : stepList) b.append("<li>").append(nl(esc(step))).append("</li>");
                 b.append("</ol>");
+            }
+            List<Map<String, Object>> rLinks = restaurantLinks.getOrDefault(id, List.of());
+            if (!rLinks.isEmpty()) {
+                b.append("<p><span class=\"muted\">").append(english ? "Restaurant / delivery links" : "饭店 / 外卖链接").append("：</span><br>");
+                for (Map<String, Object> rl : rLinks) {
+                    b.append("· <a href=\"").append(esc(str(rl.get("url")))).append("\">")
+                     .append(esc(str(rl.get("title")))).append("</a>");
+                    if (!str(rl.get("notes")).isEmpty()) b.append(" — ").append(esc(str(rl.get("notes"))));
+                    b.append("<br>");
+                }
+                b.append("</p>");
             }
             b.append("</div>");
         }

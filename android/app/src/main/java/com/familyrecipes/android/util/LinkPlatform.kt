@@ -14,6 +14,12 @@ enum class LinkPlatform(val label:String, val mark:String, val background:Long, 
     FACEBOOK("Facebook","f",0xFF2563B7,"facebook.com","fb.watch","fb.com"),
     DOUGUO("豆果美食","豆果",0xFF63813B,"douguo.com"),
     MEISHIJIE("美食杰","美食杰",0xFFB64C32,"meishij.net"),
+    MEITUAN("美团","美团",0xFFE39E1A,"meituan.com","meituan.net"),
+    DIANPING("大众点评","点评",0xFFE85C28,"dianping.com","dpurl.cn"),
+    ELEME("饿了么","饿了么",0xFF1D8FE1,"ele.me"),
+    UBEREATS("Uber Eats","UE",0xFF1F7A4C,"ubereats.com"),
+    DOORDASH("DoorDash","DD",0xFFD9381E,"doordash.com"),
+    YELP("Yelp","Yelp",0xFFC72C28,"yelp.com"),
     WEB("Web","↗",0xFF70665D);
 
     companion object {

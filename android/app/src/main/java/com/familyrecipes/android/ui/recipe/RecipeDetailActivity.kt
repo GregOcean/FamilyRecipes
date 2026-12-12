@@ -33,6 +33,7 @@ class RecipeDetailActivity : AppCompatActivity() {
     private var pendingAction:(()->Unit)?=null
     private var reactionBusy=false
     private var externalLinkAdapter: ExternalLinkDetailAdapter? = null
+    private var restaurantLinkAdapter: ExternalLinkDetailAdapter? = null
     private var stapleMatchJob:Job?=null
     private val stapleBadgeHosts=mutableMapOf<Long,MutableList<android.widget.LinearLayout>>()
     private fun Int.dp()=(this*resources.displayMetrics.density).toInt()
@@ -551,6 +552,39 @@ class RecipeDetailActivity : AppCompatActivity() {
         } else {
             binding.cardExternalLinks.visibility = View.GONE
         }
+
+        // 设置外部饭店/外卖链接（后端仅对本人、好友、同群成员返回）
+        if (!recipe.restaurantLinks.isNullOrEmpty()) {
+            binding.cardRestaurantLinks.visibility = View.VISIBLE
+            val rLinks = recipe.restaurantLinks.map {
+                com.familyrecipes.android.data.model.ExternalRecipe(
+                    id = it.id,
+                    recipeId = it.recipeId,
+                    title = it.title,
+                    url = it.url,
+                    source = it.source,
+                    thumbnail = null,
+                    addedBy = it.addedBy,
+                    createdAt = it.createdAt,
+                    notes = it.notes,
+                    sortOrder = it.sortOrder
+                )
+            }.toMutableList()
+            val rAdapter = ExternalLinkDetailAdapter(
+                rLinks,
+                canEdit = recipe.creatorId == PreferenceManager.userId,
+                onCopyClick = { url -> copyToClipboard(url) },
+                onOpenClick = { url -> openUrlInBrowser(url) },
+                onNoteEdit = { index, link ->
+                    editRestaurantLinkNote(recipe, rLinks, index, link)
+                }
+            )
+            restaurantLinkAdapter = rAdapter
+            binding.recyclerRestaurantLinks.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+            binding.recyclerRestaurantLinks.adapter = rAdapter
+        } else {
+            binding.cardRestaurantLinks.visibility = View.GONE
+        }
         
         // 评论
         binding.btnSendComment.setOnClickListener { sendComment() }
@@ -598,6 +632,49 @@ class RecipeDetailActivity : AppCompatActivity() {
                             id = recipe.id!!, linkId = link.id!!, body = mapOf("note" to note)))
                         links[index] = link.copy(notes = note)
                         externalLinkAdapter?.notifyItemChanged(index)
+                        dialog.dismiss()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Ui.toast(this@RecipeDetailActivity, e)
+                    } finally {
+                        it.isEnabled = true
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun editRestaurantLinkNote(recipe: Recipe, links: MutableList<com.familyrecipes.android.data.model.ExternalRecipe>,
+                                       index: Int, link: com.familyrecipes.android.data.model.ExternalRecipe) {
+        val linkId = link.id ?: return
+        val input = Ui.field(this, getString(R.string.restaurant_link_notes_hint), link.notes.orEmpty(), true).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
+            minLines = 3
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.link_note_title)
+            .setView(Ui.scroll(this, Ui.box(this, 8).apply { addView(input) }))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val note = input.text?.toString().orEmpty().trim()
+                it.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        Ui.ok(ApiClient.getService().updateRestaurantLinkNote(
+                            id = recipe.id!!, linkId = linkId, body = mapOf("note" to note)))
+                        links[index] = link.copy(notes = note)
+                        restaurantLinkAdapter?.notifyItemChanged(index)
+                        this@RecipeDetailActivity.recipe = this@RecipeDetailActivity.recipe?.let { cur ->
+                            cur.copy(restaurantLinks = cur.restaurantLinks?.map { rl ->
+                                if (rl.id == linkId) rl.copy(notes = note) else rl
+                            })
+                        }
+                        returnUpdatedRecipe()
                         dialog.dismiss()
                     } catch (e: CancellationException) {
                         throw e

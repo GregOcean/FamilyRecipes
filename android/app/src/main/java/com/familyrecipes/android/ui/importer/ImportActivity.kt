@@ -1,6 +1,5 @@
-package com.familyrecipes.android.ui.import
+package com.familyrecipes.android.ui.importer
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -15,6 +14,7 @@ import com.familyrecipes.android.data.model.ImportResult
 import com.familyrecipes.android.data.remote.ApiClient
 import com.familyrecipes.android.ui.design.Ui
 import com.familyrecipes.android.ui.design.UiStrings
+import com.familyrecipes.android.ui.recipe.RecipeDetailActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -42,7 +42,8 @@ class ImportActivity : AppCompatActivity() {
         root.addView(Ui.text(this, UiStrings.s(R.string.import_title), 24f, true))
         root.addView(Ui.text(this, UiStrings.s(R.string.import_subtitle), 14f))
         root.addView(Ui.button(this, UiStrings.s(R.string.import_pick_file), true) {
-            picker.launch(arrayOf("application/json", "text/csv", "text/tab-separated-values", "text/plain", "application/octet-stream"))
+            // 部分国产 ROM / 微信下载的 .json/.csv/.tsv 会带非标 MIME，使用 */* 确保文件不置灰，由后端识别内容
+            picker.launch(arrayOf("*/*"))
         })
         root.addView(Ui.button(this, UiStrings.s(R.string.import_format_help)) { showFormatHelp() })
         root.addView(Ui.entry(this, UiStrings.s(R.string.import_history_title), UiStrings.s(R.string.import_history_subtitle),
@@ -60,13 +61,14 @@ class ImportActivity : AppCompatActivity() {
             contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
                 ?: throw IllegalStateException("无法读取文件")
         } catch (e: Exception) {
+            file.delete()
             Ui.toast(this, e); return
         }
         resultBox.removeAllViews()
         resultBox.addView(Ui.text(this, UiStrings.s(R.string.import_uploading), 14f))
         lifecycleScope.launch {
             try {
-                val part = MultipartBody.Part.createFormData("file", file.name,
+                val part = MultipartBody.Part.createFormData("file", name,
                     file.asRequestBody("application/octet-stream".toMediaTypeOrNull()))
                 val response = ApiClient.getService().importRecipes(part)
                 val result = Ui.data(response)
@@ -76,6 +78,8 @@ class ImportActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 resultBox.removeAllViews()
                 resultBox.addView(Ui.text(this@ImportActivity, Ui.errorMessage(this@ImportActivity, e), 14f))
+            } finally {
+                file.delete()
             }
         }
     }
@@ -97,7 +101,7 @@ class ImportActivity : AppCompatActivity() {
             }
             resultBox.addView(Ui.entry(this, item.name.ifBlank { UiStrings.s(R.string.import_untitled) }, label, R.drawable.ic_book_outline) {
                 if (item.recipeId != null) startActivity(
-                    Intent(this, com.familyrecipes.android.ui.recipe.RecipeDetailActivity::class.java)
+                    Intent(this, RecipeDetailActivity::class.java)
                         .putExtra("recipe_id", item.recipeId))
                 else AlertDialog.Builder(this).setMessage(
                     if (item.status == "skipped") UiStrings.s(R.string.import_skip_message) else (item.error ?: label))
