@@ -1,6 +1,7 @@
 package com.familyrecipes.ai;
 
 import com.familyrecipes.common.ApiException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -12,10 +13,16 @@ import java.util.Map;
 public class AiAdminService {
     private final AiProviderStore providers;
     private final ChatCompletionClient client;
+    private AiUsageService usageService;
 
     public AiAdminService(AiProviderStore providers, ChatCompletionClient client) {
         this.providers = providers;
         this.client = client;
+    }
+
+    @Autowired(required = false)
+    public void setUsageService(AiUsageService usageService) {
+        this.usageService = usageService;
     }
 
     public List<Map<String, Object>> list(String route) {
@@ -34,11 +41,15 @@ public class AiAdminService {
         providers.move(id, direction);
     }
 
+    public Map<String, Object> usageOverview(int days) {
+        if (usageService == null) return Map.of("days", days, "by_user", List.of(), "by_feature", List.of());
+        return usageService.adminOverview(days);
+    }
+
     public Map<String, Object> test(long id) {
         AiProvider provider = providers.get(id);
         AiModelRoute route = provider.toRoute();
         if (!route.configured()) throw new ApiException(400, "该模型尚未配置密钥");
-        // Probe with a tiny output budget so a connectivity check is cheap.
         AiModelRoute probe = new AiModelRoute(route.id(), route.name(), route.url(), route.key(), route.model(),
                 route.timeoutSeconds(), 8, route.reasoningEffort(), route.thinkingType());
         long started = System.currentTimeMillis();
@@ -70,6 +81,8 @@ public class AiAdminService {
         out.put("max_tokens", p.maxTokens());
         out.put("reasoning_effort", p.reasoningEffort());
         out.put("thinking_type", p.thinkingType());
+        out.put("input_price_per_million", p.inputPricePerMillion());
+        out.put("output_price_per_million", p.outputPricePerMillion());
         out.put("configured", p.configured());
         out.put("has_key", !p.key().isBlank());
         out.put("key_hint", p.keyHint());

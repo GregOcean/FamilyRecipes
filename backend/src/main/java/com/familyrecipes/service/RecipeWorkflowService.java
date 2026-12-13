@@ -4,6 +4,7 @@ import com.familyrecipes.common.*;
 import com.familyrecipes.entity.*;
 import com.familyrecipes.mapper.RecipeMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +22,8 @@ public class RecipeWorkflowService {
   @Autowired RecipeLikeService likes;
   @Autowired MealService meals;
 
+  private record StockItemLite(Long ingredientId, String name, boolean expiring) {}
+
   public PageResult<Recipe> browse(
       Long user,
       Long kitchen,
@@ -33,7 +36,7 @@ public class RecipeWorkflowService {
       boolean known,
       String seed,
       int page) {
-    return browse(user,kitchen,scope,origin,keyword,taste,minutes,missing,known,seed,page,"");
+    return browse(user, kitchen, scope, origin, keyword, taste, minutes, missing, known, seed, page, "");
   }
 
   public PageResult<Recipe> browse(
@@ -47,46 +50,117 @@ public class RecipeWorkflowService {
       Integer missing,
       boolean known,
       String seed,
-      int page, String cuisine) {
-    return browse(user,kitchen,scope,origin,keyword,taste,minutes,missing,known,seed,page,cuisine,"");
+      int page,
+      String cuisine) {
+    return browse(user, kitchen, scope, origin, keyword, taste, minutes, missing, known, seed, page, cuisine, "");
   }
 
   public PageResult<Recipe> browse(
-      Long user, Long kitchen, String scope, String origin, String keyword, String taste,
-      Integer minutes, Integer missing, boolean known, String seed, int page, String cuisine, String sources) {
-    return browse(user,kitchen,scope,origin,keyword,taste,minutes,missing,known,seed,page,cuisine,sources,"","","","");
+      Long user,
+      Long kitchen,
+      String scope,
+      String origin,
+      String keyword,
+      String taste,
+      Integer minutes,
+      Integer missing,
+      boolean known,
+      String seed,
+      int page,
+      String cuisine,
+      String sources) {
+    return browse(user, kitchen, scope, origin, keyword, taste, minutes, missing, known, seed, page, cuisine, sources, "", "", "", "");
   }
 
   public PageResult<Recipe> browse(
-      Long user, Long kitchen, String scope, String origin, String keyword, String taste,
-      Integer minutes, Integer missing, boolean known, String seed, int page, String cuisine,
-      String sources, String tastes, String cuisines, String times, String stocks) {
-    return browse(user,kitchen,scope,origin,keyword,taste,minutes,missing,known,seed,page,cuisine,
-        sources,tastes,cuisines,times,stocks,null);
+      Long user,
+      Long kitchen,
+      String scope,
+      String origin,
+      String keyword,
+      String taste,
+      Integer minutes,
+      Integer missing,
+      boolean known,
+      String seed,
+      int page,
+      String cuisine,
+      String sources,
+      String tastes,
+      String cuisines,
+      String times,
+      String stocks) {
+    return browse(
+        user, kitchen, scope, origin, keyword, taste, minutes, missing, known, seed, page, cuisine, sources, tastes, cuisines, times, stocks, null);
   }
 
   public PageResult<Recipe> browse(
-      Long user, Long kitchen, String scope, String origin, String keyword, String taste,
-      Integer minutes, Integer missing, boolean known, String seed, int page, String cuisine,
-      String sources, String tastes, String cuisines, String times, String stocks, Long likedByUserId) {
-    // “#标签”前缀表示按标签搜索，标签本身不带 # 存储。
+      Long user,
+      Long kitchen,
+      String scope,
+      String origin,
+      String keyword,
+      String taste,
+      Integer minutes,
+      Integer missing,
+      boolean known,
+      String seed,
+      int page,
+      String cuisine,
+      String sources,
+      String tastes,
+      String cuisines,
+      String times,
+      String stocks,
+      Long likedByUserId) {
+    return browse(
+        user, kitchen, scope, origin, keyword, taste, minutes, missing, known, seed, page, cuisine, sources, tastes, cuisines, times, stocks, likedByUserId, "", false);
+  }
+
+  public PageResult<Recipe> browse(
+      Long user,
+      Long kitchen,
+      String scope,
+      String origin,
+      String keyword,
+      String taste,
+      Integer minutes,
+      Integer missing,
+      boolean known,
+      String seed,
+      int page,
+      String cuisine,
+      String sources,
+      String tastes,
+      String cuisines,
+      String times,
+      String stocks,
+      Long likedByUserId,
+      String scene,
+      boolean english) {
     boolean tagOnly = keyword != null && keyword.trim().startsWith("#");
     if (tagOnly) keyword = keyword.trim().substring(1).trim();
     if (keyword == null) keyword = "";
-    var tasteValues=selections(tastes,12,20);
-    var cuisineValues=selections(cuisines,100,50);
-    var timeValues=selections(times,4,3);
-    var stockValues=selections(stocks,2,2);
-    if(!Set.of("15","30","60","-60").containsAll(timeValues) || !Set.of("0","-1").containsAll(stockValues))
-      throw new ApiException(400,"筛选参数不合法");
-    var selectedSources = new LinkedHashSet<String>();
-    if(sources == null || sources.length()>80) throw new ApiException(400,"来源筛选不合法");
-    if(!sources.isBlank()) {
-      selectedSources.addAll(Arrays.asList(sources.split(",",-1)));
-      if(!Set.of("created","known","favorites","shared").containsAll(selectedSources))throw new ApiException(400,"来源筛选不合法");
-      if(user==null)throw new ApiException(401,"请先登录");
+    String safeScene = scene == null ? "" : scene.trim();
+    if (!Set.of("", "fridge", "quick", "nostalgia").contains(safeScene)) {
+      throw new ApiException(400, "场景参数不合法");
     }
-    if (cuisine == null || cuisine.length()>50) throw new ApiException(400,"菜系不合法");
+
+    var tasteValues = selections(tastes, 12, 20);
+    var cuisineValues = selections(cuisines, 100, 50);
+    var timeValues = selections(times, 4, 3);
+    var stockValues = selections(stocks, 2, 2);
+    if (!Set.of("15", "30", "60", "-60").containsAll(timeValues) || !Set.of("0", "-1").containsAll(stockValues))
+      throw new ApiException(400, "筛选参数不合法");
+    var selectedSources = new LinkedHashSet<String>();
+    if (sources == null || sources.length() > 80) throw new ApiException(400, "来源筛选不合法");
+    if (!sources.isBlank()) {
+      selectedSources.addAll(Arrays.asList(sources.split(",", -1)));
+      if (!Set.of("created", "known", "favorites", "shared").containsAll(selectedSources))
+        throw new ApiException(400, "来源筛选不合法");
+      if (user == null) throw new ApiException(401, "请先登录");
+    }
+    if (cuisine == null || cuisine.length() > 50) throw new ApiException(400, "菜系不合法");
     if (page < 1
         || page > 10000
         || !Set.of("discovery", "mine").contains(scope)
@@ -97,38 +171,64 @@ public class RecipeWorkflowService {
         || minutes != null && minutes < 1 && minutes != -60
         || missing != null && missing < -1) throw new ApiException(400, "筛选参数不合法");
     if (kitchen != null) kitchens.requireMember(kitchen, user);
+    if (kitchen == null && user != null && "fridge".equals(safeScene)) {
+      var myKitchens = kitchens.list(user);
+      if (!myKitchens.isEmpty()) kitchen = myKitchens.get(0).getId();
+    }
     likes.validateLikedBy(kitchen, likedByUserId, user);
-    if ((missing != null || !stockValues.isEmpty()) && kitchen == null) throw new ApiException(400, "请先选择厨房");
+    if ((missing != null || !stockValues.isEmpty() || "fridge".equals(safeScene)) && kitchen == null)
+      throw new ApiException(400, "请先登录并选择厨房");
+    if ("nostalgia".equals(safeScene) && user == null) throw new ApiException(401, "请先登录");
+
+    // 预读当前厨房的非底料生鲜库存与冰箱公告板关键词（轻量级内存列表，零额外慢子查询）
+    List<StockItemLite> freshStock = loadFreshKitchenStock(kitchen);
+    List<String> memoWords = loadKitchenMemoKeywords(kitchen);
+
     List<Object> args = new ArrayList<>();
     String where = " WHERE " + RecipeMapper.VISIBLE.replace("#{viewerId}", "?");
-    for (int i=0; i<RecipeMapper.VISIBLE.split("#\\{viewerId\\}", -1).length-1; i++) args.add(user);
+    for (int i = 0; i < RecipeMapper.VISIBLE.split("#\\{viewerId\\}", -1).length - 1; i++) args.add(user);
+
     if (likedByUserId != null) {
       where += " AND EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)";
       args.add(likedByUserId);
     }
+
     String mine =
         "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
             + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
             + " c.user_id=?) OR ((r.visibility='group' OR "
             + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
             + ") AND r.creator_id<>?))";
-    if(!selectedSources.isEmpty()) {
-      var predicates=new ArrayList<String>();
-      for(String source:selectedSources) {
-        switch(source) {
-          case "created" -> {predicates.add("r.creator_id=?");args.add(user);}
-          case "known" -> {predicates.add("EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)");args.add(user);}
-          case "favorites" -> {predicates.add("EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");args.add(user);}
-          case "shared" -> {
-            predicates.add("((r.visibility='group' OR "+("("+RecipeMapper.MEAL_SHARED+" OR "+RecipeMapper.CHAT_SHARED+" OR "+RecipeMapper.USER_SHARED+")").replace("#{viewerId}","?")+") AND r.creator_id<>?)");
-            Collections.addAll(args,user,user,user,user);
+
+    if (!selectedSources.isEmpty()) {
+      var predicates = new ArrayList<String>();
+      for (String source : selectedSources) {
+        switch (source) {
+          case "created" -> {
+            predicates.add("r.creator_id=?");
+            args.add(user);
           }
-          default -> throw new ApiException(400,"来源筛选不合法");
+          case "known" -> {
+            predicates.add("EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)");
+            args.add(user);
+          }
+          case "favorites" -> {
+            predicates.add("EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");
+            args.add(user);
+          }
+          case "shared" -> {
+            predicates.add(
+                "((r.visibility='group' OR "
+                    + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
+                    + ") AND r.creator_id<>?)");
+            Collections.addAll(args, user, user, user, user);
+          }
+          default -> throw new ApiException(400, "来源筛选不合法");
         }
       }
-      where+=" AND ("+String.join(" OR ",predicates)+")";
+      where += " AND (" + String.join(" OR ", predicates) + ")";
     }
-    // Keep the legacy single-source contract for previously installed clients.
+
     if (selectedSources.isEmpty() && scope.equals("mine")) {
       where += " AND " + mine;
       Collections.addAll(args, user, user, user, user, user, user, user);
@@ -144,15 +244,13 @@ public class RecipeWorkflowService {
           " AND (r.visibility='group' OR "
               + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
               + ") AND r.creator_id<>?";
-      args.add(user);
-      args.add(user);
-      args.add(user);
-      args.add(user);
+      Collections.addAll(args, user, user, user, user);
     }
     if (selectedSources.isEmpty() && known) {
       where += " AND EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)";
       args.add(user);
     }
+
     if (tagOnly && !keyword.isBlank()) {
       where += " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_value LIKE ?)";
       args.add("%" + keyword + "%");
@@ -166,112 +264,479 @@ public class RecipeWorkflowService {
               + "WHERE ct.source_hash=SHA2(r.description,256) AND ct.kind='content' AND ct.status='ready' AND ct.translated_text LIKE ?))";
       for (int i = 0; i < 6; i++) args.add("%" + keyword + "%");
     }
-    if(!tasteValues.isEmpty()) {
-      where += " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_type='taste' AND ("+
-          String.join(" OR ",Collections.nCopies(tasteValues.size(),"t.tag_value LIKE ?"))+"))";
-      for(String value:tasteValues)args.add("%"+value+"%");
+
+    if (!tasteValues.isEmpty()) {
+      where +=
+          " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_type='taste' AND ("
+              + String.join(" OR ", Collections.nCopies(tasteValues.size(), "t.tag_value LIKE ?"))
+              + "))";
+      for (String value : tasteValues) args.add("%" + value + "%");
     } else if (!taste.isBlank()) {
-      for(String part : taste.equals("酸辣") ? List.of("酸","辣") : List.of(taste)) {
+      for (String part : taste.equals("酸辣") ? List.of("酸", "辣") : List.of(taste)) {
         where += " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_type='taste' AND t.tag_value LIKE ?)";
-        args.add("%"+part+"%");
+        args.add("%" + part + "%");
       }
     }
-    if(!timeValues.isEmpty()) {
-      var durations=new ArrayList<String>();
-      for(String value:timeValues) {
-        int limit=Integer.parseInt(value);
-        durations.add(limit<0?"r.cooking_time>?":"r.cooking_time<=?");
+
+    if (!timeValues.isEmpty()) {
+      var durations = new ArrayList<String>();
+      for (String value : timeValues) {
+        int limit = Integer.parseInt(value);
+        durations.add(limit < 0 ? "r.cooking_time>?" : "(r.cooking_time IS NULL OR r.cooking_time<=?)");
         args.add(Math.abs(limit));
       }
-      where += " AND r.cooking_time>0 AND ("+String.join(" OR ",durations)+")";
+      where += " AND (" + String.join(" OR ", durations) + ")";
     } else if (minutes != null) {
-      where += minutes == -60 ? " AND r.cooking_time>?" : " AND r.cooking_time>0 AND r.cooking_time<=?";
+      where += minutes == -60 ? " AND r.cooking_time>?" : " AND (r.cooking_time IS NULL OR r.cooking_time<=?)";
       args.add(minutes == -60 ? 60 : minutes);
     }
+
     if (!cuisineValues.isEmpty() || !cuisine.isBlank()) {
-      Set<String> values=new LinkedHashSet<>();
-      for(String selected:cuisineValues.isEmpty()?List.of(cuisine):cuisineValues)values.addAll(CuisineCatalog.expand(selected));
-      where += " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_type='cuisine' AND t.tag_value IN ("+String.join(",",Collections.nCopies(values.size(),"?"))+"))";
+      Set<String> values = new LinkedHashSet<>();
+      for (String selected : cuisineValues.isEmpty() ? List.of(cuisine) : cuisineValues)
+        values.addAll(CuisineCatalog.expand(selected));
+      where +=
+          " AND EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_type='cuisine' AND t.tag_value IN ("
+              + String.join(",", Collections.nCopies(values.size(), "?"))
+              + "))";
       args.addAll(values);
     }
-    Integer stockConstraint=missing;
-    if(!stockValues.isEmpty())stockConstraint=stockValues.contains("-1")?-1:0;
+
+    // ---------- 智能场景过滤（不苛求用户录全油盐葱姜或耗时 Tag） ----------
+    if ("fridge".equals(safeScene)) {
+      if (freshStock.isEmpty()) {
+        return new PageResult<>(List.of(), 0L, page, 20);
+      }
+      List<String> stockConds = new ArrayList<>();
+      List<Long> stockIds = freshStock.stream().map(StockItemLite::ingredientId).filter(Objects::nonNull).distinct().toList();
+      if (!stockIds.isEmpty()) {
+        stockConds.add(
+            "EXISTS(SELECT 1 FROM recipe_ingredient ri WHERE ri.recipe_id=r.id AND ri.ingredient_id IN ("
+                + String.join(",", Collections.nCopies(stockIds.size(), "?"))
+                + "))");
+        args.addAll(stockIds);
+      }
+      for (StockItemLite st : freshStock.stream().limit(8).toList()) {
+        if (st.name() != null && st.name().length() >= 2) {
+          stockConds.add("r.name LIKE ?");
+          args.add("%" + st.name() + "%");
+        }
+      }
+      if (!stockConds.isEmpty()) {
+        where += " AND (" + String.join(" OR ", stockConds) + ")";
+      }
+    } else if ("quick".equals(safeScene)) {
+      // 快手家常：包含明确耗时 <=30 分钟的菜，以及用户未填耗时但非慢炖的家常菜（不再误杀用户手建菜谱！）
+      where +=
+          " AND (r.cooking_time IS NULL OR (r.cooking_time > 0 AND r.cooking_time <= 30))"
+              + " AND r.name NOT LIKE '%慢炖%' AND r.name NOT LIKE '%佛跳墙%'";
+    } else if ("nostalgia".equals(safeScene)) {
+      // 久未翻牌：家人标过爱吃、自己收藏过或标过会做，且最近 14 天内没做过的拿手菜
+      where +=
+          " AND (EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)"
+              + " OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)"
+              + " OR EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?))"
+              + " AND NOT EXISTS(SELECT 1 FROM cooking_history h WHERE h.recipe_id=r.id AND h.user_id=? AND h.cooked_at > DATE_SUB(NOW(), INTERVAL 14 DAY))";
+      Collections.addAll(args, user, user, user, user);
+    }
+
+    Integer stockConstraint = missing;
+    if (!stockValues.isEmpty()) stockConstraint = stockValues.contains("-1") ? -1 : 0;
     if (stockConstraint != null && stockConstraint == -1) {
-      where += " AND EXISTS(SELECT 1 FROM recipe_ingredient ri JOIN fridge_item f ON f.ingredient_id=ri.ingredient_id WHERE ri.recipe_id=r.id AND f.kitchen_id=? AND f.status IN ('normal','expiring') AND (f.expiry_date IS NULL OR f.expiry_date>=CURRENT_DATE))";
+      where +=
+          " AND EXISTS(SELECT 1 FROM recipe_ingredient ri JOIN fridge_item f ON f.ingredient_id=ri.ingredient_id WHERE ri.recipe_id=r.id AND f.kitchen_id=? AND f.status IN ('normal','expiring') AND (f.expiry_date IS NULL OR f.expiry_date>=CURRENT_DATE))";
       args.add(kitchen);
     } else if (stockConstraint != null) {
       where +=
           " AND EXISTS(SELECT 1 FROM recipe_ingredient ri WHERE ri.recipe_id=r.id) AND (SELECT"
-              + " COUNT(DISTINCT ri.ingredient_id) FROM recipe_ingredient ri WHERE"
-              + " ri.recipe_id=r.id AND NOT EXISTS(SELECT 1 FROM fridge_item f WHERE"
+              + " COUNT(DISTINCT ri.ingredient_id) FROM recipe_ingredient ri JOIN ingredient ing ON ing.id=ri.ingredient_id WHERE"
+              + " ri.recipe_id=r.id AND ing.name NOT IN ('盐','糖','油','食用油','生抽','老抽','酱油','蚝油','醋','料酒','淀粉','葱','小葱','姜','生姜','蒜','大蒜','水','清水')"
+              + " AND NOT EXISTS(SELECT 1 FROM fridge_item f WHERE"
               + " f.ingredient_id=ri.ingredient_id AND f.kitchen_id=? AND f.status IN"
               + " ('normal','expiring') AND (f.expiry_date IS NULL OR f.expiry_date>=CURRENT_DATE)))<=?";
       args.add(kitchen);
       args.add(stockConstraint);
     }
-    Long total =
-        db.queryForObject("SELECT COUNT(*) FROM recipe r" + where, Long.class, args.toArray());
-    String order=" ORDER BY r.id DESC";
-    if(tagOnly && !keyword.isBlank()) {
-      order=" ORDER BY CASE WHEN EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_value=?) THEN 0 ELSE 1 END,"
-          + " COALESCE(r.view_count,0) DESC, COALESCE(r.favorite_count,0) DESC,r.id DESC";
+
+    Long total = db.queryForObject("SELECT COUNT(*) FROM recipe r" + where, Long.class, args.toArray());
+
+    String order = " ORDER BY r.id DESC";
+    if (tagOnly && !keyword.isBlank()) {
+      order =
+          " ORDER BY CASE WHEN EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_value=?) THEN 0 ELSE 1 END,"
+              + " COALESCE(r.view_count,0) DESC, COALESCE(r.favorite_count,0) DESC,r.id DESC";
       args.add(keyword);
-    } else if(!keyword.isBlank()) {
-      order=" ORDER BY CASE WHEN r.name=? OR EXISTS(SELECT 1 FROM content_translations ct WHERE ct.source_hash=SHA2(r.name,256) AND ct.kind='content' AND ct.status='ready' AND ct.translated_text=?) THEN 0 "
-          + "WHEN r.name LIKE ? OR EXISTS(SELECT 1 FROM content_translations ct WHERE ct.source_hash=SHA2(r.name,256) AND ct.kind='content' AND ct.status='ready' AND ct.translated_text LIKE ?) THEN 1 "
-          + "WHEN EXISTS(SELECT 1 FROM recipe_ingredient ri JOIN ingredient i ON i.id=ri.ingredient_id WHERE ri.recipe_id=r.id AND i.name LIKE ?) THEN 2 ELSE 3 END,"
-          + " COALESCE(r.view_count,0) DESC, COALESCE(r.favorite_count,0) DESC,r.id DESC";
-      Collections.addAll(args,keyword,keyword,"%"+keyword+"%","%"+keyword+"%","%"+keyword+"%");
-    }
-    if(scope.equals("discovery") && keyword.isBlank()) {
-      String score=user==null ? "MOD(CRC32(CONCAT(r.id,':',#{seed})),100)/50.0" : com.familyrecipes.mapper.RecommendationScore.SQL;
-      int viewers=score.split("#\\{viewerId\\}",-1).length-1;
-      for(int i=0;i<viewers;i++) args.add(user);
+    } else if (!keyword.isBlank()) {
+      order =
+          " ORDER BY CASE WHEN r.name=? OR EXISTS(SELECT 1 FROM content_translations ct WHERE ct.source_hash=SHA2(r.name,256) AND ct.kind='content' AND ct.status='ready' AND ct.translated_text=?) THEN 0 "
+              + "WHEN r.name LIKE ? OR EXISTS(SELECT 1 FROM content_translations ct WHERE ct.source_hash=SHA2(r.name,256) AND ct.kind='content' AND ct.status='ready' AND ct.translated_text LIKE ?) THEN 1 "
+              + "WHEN EXISTS(SELECT 1 FROM recipe_ingredient ri JOIN ingredient i ON i.id=ri.ingredient_id WHERE ri.recipe_id=r.id AND i.name LIKE ?) THEN 2 ELSE 3 END,"
+              + " COALESCE(r.view_count,0) DESC, COALESCE(r.favorite_count,0) DESC,r.id DESC";
+      Collections.addAll(args, keyword, keyword, "%" + keyword + "%", "%" + keyword + "%", "%" + keyword + "%");
+    } else if ("fridge".equals(safeScene)) {
+      // 冰箱有材场景：临期生鲜优先 -> 命中生鲜种类越多越靠前
+      List<Long> expIds = freshStock.stream().filter(StockItemLite::expiring).map(StockItemLite::ingredientId).filter(Objects::nonNull).distinct().toList();
+      List<Long> allStockIds = freshStock.stream().map(StockItemLite::ingredientId).filter(Objects::nonNull).distinct().toList();
+      StringBuilder sc = new StringBuilder("(");
+      sc.append("MOD(CRC32(CONCAT(r.id,':',?)),100)/60.0");
       args.add(seed);
-      order=" ORDER BY "+score.replace("#{viewerId}","?").replace("#{seed}","?")+" DESC,r.id DESC";
+      if (!expIds.isEmpty()) {
+        sc.append(" + 10*(SELECT COUNT(*) FROM recipe_ingredient ri WHERE ri.recipe_id=r.id AND ri.ingredient_id IN (")
+            .append(String.join(",", Collections.nCopies(expIds.size(), "?")))
+            .append("))");
+        args.addAll(expIds);
+      }
+      if (!allStockIds.isEmpty()) {
+        sc.append(" + 4*(SELECT COUNT(*) FROM recipe_ingredient ri WHERE ri.recipe_id=r.id AND ri.ingredient_id IN (")
+            .append(String.join(",", Collections.nCopies(allStockIds.size(), "?")))
+            .append("))");
+        args.addAll(allStockIds);
+      }
+      sc.append(")");
+      order = " ORDER BY " + sc + " DESC, r.id DESC";
+    } else if ("quick".equals(safeScene)) {
+      order =
+          " ORDER BY (CASE WHEN r.cooking_time IS NOT NULL AND r.cooking_time<=20 THEN 5"
+              + " WHEN EXISTS(SELECT 1 FROM recipe_tag t WHERE t.recipe_id=r.id AND t.tag_value='快手') THEN 4"
+              + " WHEN r.creator_id=? THEN 3 ELSE 1 END + MOD(CRC32(CONCAT(r.id,':',?)),100)/40.0) DESC, r.id DESC";
+      args.add(user == null ? -1L : user);
+      args.add(seed);
+    } else if ("nostalgia".equals(safeScene)) {
+      order =
+          " ORDER BY COALESCE((SELECT MAX(h.cooked_at) FROM cooking_history h WHERE h.recipe_id=r.id AND h.user_id=?), '2000-01-01') ASC,"
+              + " MOD(CRC32(CONCAT(r.id,':',?)),100) DESC";
+      args.add(user);
+      args.add(seed);
+    } else if (scope.equals("discovery")) {
+      order = buildSmartDiscoveryOrder(user, seed, freshStock, memoWords, args);
     }
+
     args.add((page - 1) * 20);
     var ids =
         db.queryForList(
             "SELECT r.id FROM recipe r" + where + order + " LIMIT 20 OFFSET ?",
             Long.class,
             args.toArray());
-    return new PageResult<>(
-        browseCards(ids, user), total, page, 20);
+    return new PageResult<>(browseCards(ids, user, kitchen, freshStock, memoWords, english), total, page, 20);
   }
 
-  private static Set<String> selections(String csv,int maxItems,int maxLength) {
-    if(csv==null || csv.length()>maxItems*(maxLength+1))throw new ApiException(400,"筛选参数不合法");
-    if(csv.isBlank())return Set.of();
-    var values=new LinkedHashSet<>(Arrays.asList(csv.split(",",-1)));
-    if(values.size()>maxItems || values.stream().anyMatch(v->v.isBlank() || v.length()>maxLength))throw new ApiException(400,"筛选参数不合法");
-    return values;
+  /**
+   * 综合零录入智能推荐排序：
+   * - 临期与冰箱现有生鲜主料加分 + 公告板意图词加分 + 家人爱吃加分 + 久未做唤醒 + 当前饭点上下文
+   * - 近 3 天刚做过的菜自动降权去重（避免天天刷到刚吃过的同一道老菜）+ 明确忌口食材自动降权
+   */
+  private String buildSmartDiscoveryOrder(
+      Long user,
+      String seed,
+      List<StockItemLite> freshStock,
+      List<String> memoWords,
+      List<Object> args) {
+    if (user == null) {
+      args.add(seed);
+      return " ORDER BY MOD(CRC32(CONCAT(r.id,':',?)),100)/50.0 DESC, r.id DESC";
+    }
+    StringBuilder score = new StringBuilder("(MOD(CRC32(CONCAT(r.id,':',?)),100)/25.0");
+    args.add(seed);
+
+    // 1. 家人爱吃 / 收藏 / 会做适度加权（削弱原来的死焊权重，配合随机抖动保持新鲜感）
+    score.append(" + 3.5*EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)");
+    args.add(user);
+    score.append(" + 2.8*EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");
+    args.add(user);
+    score.append(" + 2.2*EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)");
+    args.add(user);
+
+    // 2. 近 3 天刚做过的菜显著降权休息（防刷屏疲劳），超过 20 天未做的收藏/会做菜唤醒加权
+    score.append(" - 7.5*EXISTS(SELECT 1 FROM cooking_history h WHERE h.recipe_id=r.id AND h.user_id=? AND h.cooked_at > DATE_SUB(NOW(), INTERVAL 3 DAY))");
+    args.add(user);
+    score.append(" + 2.5*(EXISTS(SELECT 1 FROM user_favorite f2 WHERE f2.recipe_id=r.id AND f2.user_id=?) AND NOT EXISTS(SELECT 1 FROM cooking_history h2 WHERE h2.recipe_id=r.id AND h2.user_id=? AND h2.cooked_at > DATE_SUB(NOW(), INTERVAL 20 DAY)))");
+    args.add(user);
+    args.add(user);
+
+    // 3. 冰箱现有生鲜主料（尤其临期食材！）柔性加权
+    List<Long> expIds = freshStock.stream().filter(StockItemLite::expiring).map(StockItemLite::ingredientId).filter(Objects::nonNull).distinct().toList();
+    List<Long> normalIds = freshStock.stream().filter(s -> !s.expiring()).map(StockItemLite::ingredientId).filter(Objects::nonNull).distinct().toList();
+    if (!expIds.isEmpty()) {
+      score.append(" + 5.5*EXISTS(SELECT 1 FROM recipe_ingredient ri WHERE ri.recipe_id=r.id AND ri.ingredient_id IN (")
+          .append(String.join(",", Collections.nCopies(expIds.size(), "?")))
+          .append("))");
+      args.addAll(expIds);
+    }
+    if (!normalIds.isEmpty()) {
+      score.append(" + 3.0*EXISTS(SELECT 1 FROM recipe_ingredient ri WHERE ri.recipe_id=r.id AND ri.ingredient_id IN (")
+          .append(String.join(",", Collections.nCopies(normalIds.size(), "?")))
+          .append("))");
+      args.addAll(normalIds);
+    }
+
+    // 4. 冰箱手写公告板提到的食材彩蛋提权（如“记得泡香菇”）
+    for (String mw : memoWords) {
+      score.append(" + 4.5*(r.name LIKE ?)");
+      args.add("%" + mw + "%");
+    }
+
+    // 5. 早晨饭点自动提权早餐粥面蛋类
+    int hour = LocalDateTime.now().getHour();
+    if (hour >= 5 && hour < 10) {
+      score.append(" + 3.0*(r.name LIKE '%粥%' OR r.name LIKE '%蛋%' OR r.name LIKE '%面%' OR EXISTS(SELECT 1 FROM recipe_tag tm WHERE tm.recipe_id=r.id AND tm.tag_value='早餐'))");
+    }
+
+    // 6. 明确不喜/忌口降权
+    score.append(" - 5.0*EXISTS(SELECT 1 FROM user_dislike d WHERE d.user_id=? AND d.recipe_id=r.id)");
+    args.add(user);
+    score.append(
+        " - 5.0*EXISTS(SELECT 1 FROM user_preference up JOIN recipe_ingredient ri2 ON ri2.ingredient_id=up.ingredient_id"
+            + " WHERE up.user_id=? AND up.kind='AVOID' AND up.ingredient_id IS NOT NULL AND ri2.recipe_id=r.id)");
+    args.add(user);
+
+    score.append(")");
+    return " ORDER BY " + score + " DESC, r.id DESC";
   }
 
-  /** List cards do not need steps, media albums or per-recipe detail/translation queries. */
-  private List<Recipe> browseCards(List<Long> ids, Long user) {
-    if(ids.isEmpty()) return List.of();
-    String placeholders=String.join(",",Collections.nCopies(ids.size(),"?"));
-    var rows=db.query("SELECT r.id,r.name,r.cover_image,r.cooking_time,r.creator_id,r.visibility,"
-        + "r.favorite_count,r.like_count,r.dislike_count,r.view_count "
-        + "FROM recipe r WHERE r.id IN ("+placeholders+")",
-        org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(Recipe.class),ids.toArray());
-    var tags=db.query("SELECT * FROM recipe_tag WHERE recipe_id IN ("+placeholders+") ORDER BY id",
-        org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(RecipeTag.class),ids.toArray());
-    Set<Long> favorites=new HashSet<>();
-    if(user!=null) {
-      var args=new ArrayList<Object>();args.add(user);args.addAll(ids);
-      favorites.addAll(db.queryForList("SELECT recipe_id FROM user_favorite WHERE user_id=? AND recipe_id IN ("+placeholders+")",Long.class,args.toArray()));
+  /** 点开搜索框时的智能一键搜词：冰箱临期/现有生鲜 + 公告板提及食材 + 饭点灵感。 */
+  public List<Map<String, String>> searchHints(Long user, Long kitchen, boolean english) {
+    if (user == null) {
+      kitchen = null;
+    } else if (kitchen != null) {
+      try {
+        kitchens.requireMember(kitchen, user);
+      } catch (Exception ignored) {
+        kitchen = null;
+      }
     }
-    Map<Long,Recipe> byId=new HashMap<>();
-    for(Recipe recipe:rows) {
-      recipe.setTags(tags.stream().filter(t->recipe.getId().equals(t.getRecipeId())).toList());
-      recipe.setIsFavorite(favorites.contains(recipe.getId()));
-      byId.put(recipe.getId(),recipe);
+    List<Map<String, String>> out = new ArrayList<>();
+    Set<String> seenQueries = new HashSet<>();
+
+    if (kitchen != null) {
+      for (StockItemLite st : loadFreshKitchenStock(kitchen)) {
+        if (st.name() == null || st.name().isBlank()) continue;
+        String q = st.name().trim();
+        if (seenQueries.add(q)) {
+          String prefix = st.expiring() ? "⏰ " : "🧊 ";
+          out.add(RecipeSmartHelper.chip(prefix + q, q));
+          if (out.size() >= 4) break;
+        }
+      }
+      for (String mw : loadKitchenMemoKeywords(kitchen)) {
+        if (seenQueries.add(mw)) {
+          out.add(RecipeSmartHelper.chip("📌 " + mw, mw));
+        }
+      }
     }
-    var result=ids.stream().map(byId::get).filter(Objects::nonNull).toList();
-    likes.markLiked(result,user);
+
+    for (Map<String, String> tChip : RecipeSmartHelper.timeInspirationChips(LocalDateTime.now(), english)) {
+      if (seenQueries.add(tChip.get("query"))) {
+        out.add(tChip);
+      }
+      if (out.size() >= 8) break;
+    }
+    return out;
+  }
+
+  private List<StockItemLite> loadFreshKitchenStock(Long kitchen) {
+    if (kitchen == null) return List.of();
+    return db.query(
+        "SELECT f.ingredient_id, COALESCE(NULLIF(TRIM(i.name),''), '') AS ing_name, f.status, f.expiry_date"
+            + " FROM fridge_item f LEFT JOIN ingredient i ON i.id = f.ingredient_id"
+            + " WHERE f.kitchen_id = ? AND f.status IN ('normal', 'expiring')"
+            + " AND (f.expiry_date IS NULL OR f.expiry_date >= CURRENT_DATE)"
+            + " ORDER BY CASE WHEN f.status='expiring' THEN 0 ELSE 1 END, COALESCE(f.expiry_date, '2099-12-31') ASC LIMIT 30",
+        (rs, n) -> {
+          String nm = rs.getString("ing_name");
+          boolean exp = "expiring".equals(rs.getString("status"));
+          return new StockItemLite((Long) rs.getObject("ingredient_id"), nm, exp);
+        },
+        kitchen)
+        .stream()
+        .filter(s -> !RecipeSmartHelper.isPantryStaple(s.name()))
+        .toList();
+  }
+
+  private List<String> loadKitchenMemoKeywords(Long kitchen) {
+    if (kitchen == null) return List.of();
+    try {
+      var list = db.queryForList("SELECT content FROM kitchen_memo WHERE kitchen_id = ?", String.class, kitchen);
+      if (list.isEmpty()) return List.of();
+      return RecipeSmartHelper.extractMemoFoodKeywords(list.get(0));
+    } catch (Exception e) {
+      return List.of();
+    }
+  }
+
+  /** 为列表卡片高效批量组装标签、主料预览以及一句话温情推荐理由（recommendReason）。 */
+  private List<Recipe> browseCards(
+      List<Long> ids,
+      Long user,
+      Long kitchen,
+      List<StockItemLite> freshStock,
+      List<String> memoWords,
+      boolean english) {
+    if (ids.isEmpty()) return List.of();
+    String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+    var rows =
+        db.query(
+            "SELECT r.id,r.name,r.cover_image,r.cooking_time,r.difficulty,r.servings,r.creator_id,r.visibility,"
+                + "r.favorite_count,r.like_count,r.dislike_count,r.view_count,"
+                + "NULLIF(LEFT(TRIM(REPLACE(REPLACE(COALESCE(r.description,''), '\\r', ' '), '\\n', ' ')), 120), '') AS summary_text "
+                + "FROM recipe r WHERE r.id IN ("
+                + placeholders
+                + ")",
+            org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(Recipe.class),
+            ids.toArray());
+    var tags =
+        db.query(
+            "SELECT * FROM recipe_tag WHERE recipe_id IN (" + placeholders + ") ORDER BY id",
+            org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(RecipeTag.class),
+            ids.toArray());
+
+    Map<Long, List<String>> recipeIngNames = new HashMap<>();
+    Map<Long, Set<Long>> recipeIngIds = new HashMap<>();
+    db.query(
+        "SELECT ri.recipe_id, ri.ingredient_id, i.name"
+            + " FROM recipe_ingredient ri JOIN ingredient i ON i.id=ri.ingredient_id"
+            + " WHERE ri.recipe_id IN ("
+            + placeholders
+            + ") ORDER BY COALESCE(ri.is_main,0) DESC, ri.id ASC",
+        rs -> {
+          long rid = rs.getLong("recipe_id");
+          Long iid = (Long) rs.getObject("ingredient_id");
+          String nm = rs.getString("name");
+          if (iid != null) recipeIngIds.computeIfAbsent(rid, k -> new HashSet<>()).add(iid);
+          if (nm != null && !nm.isBlank()) recipeIngNames.computeIfAbsent(rid, k -> new ArrayList<>()).add(nm);
+        },
+        ids.toArray());
+
+    Set<Long> favorites = new HashSet<>();
+    Set<Long> longNoCook = new HashSet<>();
+    Map<Long, String> familyLoverByRecipe = new HashMap<>();
+
+    if (user != null) {
+      var uArgs = new ArrayList<Object>();
+      uArgs.add(user);
+      uArgs.addAll(ids);
+      favorites.addAll(
+          db.queryForList(
+              "SELECT recipe_id FROM user_favorite WHERE user_id=? AND recipe_id IN (" + placeholders + ")",
+              Long.class,
+              uArgs.toArray()));
+
+      // 收藏或会做、且最近 21 天未做过的拿手菜
+      var ncArgs = new ArrayList<Object>();
+      ncArgs.add(user);
+      ncArgs.add(user);
+      ncArgs.add(user);
+      ncArgs.addAll(ids);
+      longNoCook.addAll(
+          db.queryForList(
+              "SELECT r2.id FROM recipe r2 WHERE (EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r2.id AND f.user_id=?)"
+                  + " OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r2.id AND c.user_id=?))"
+                  + " AND NOT EXISTS(SELECT 1 FROM cooking_history h WHERE h.recipe_id=r2.id AND h.user_id=? AND h.cooked_at > DATE_SUB(NOW(), INTERVAL 21 DAY))"
+                  + " AND r2.id IN ("
+                  + placeholders
+                  + ")",
+              Long.class,
+              ncArgs.toArray()));
+
+      // 同厨房群成员谁标过爱吃这道菜
+      if (kitchen != null) {
+        var lkArgs = new ArrayList<Object>();
+        lkArgs.add(kitchen);
+        lkArgs.add(kitchen);
+        lkArgs.addAll(ids);
+        db.query(
+            "SELECT l.recipe_id, COALESCE(NULLIF(TRIM(gm.nickname),''), u.username) AS who"
+                + " FROM user_recipe_like l"
+                + " JOIN kitchen k ON k.id = ?"
+                + " JOIN group_member gm ON gm.group_id = k.group_id AND gm.user_id = l.user_id"
+                + " JOIN user u ON u.id = l.user_id"
+                + " WHERE k.id = ? AND l.recipe_id IN ("
+                + placeholders
+                + ")",
+            rs -> {
+              long rid = rs.getLong("recipe_id");
+              String who = rs.getString("who");
+              if (who != null && !who.isBlank()) {
+                familyLoverByRecipe.merge(rid, who, (a, b) -> a.contains(b) ? a : a + "、" + b);
+              }
+            },
+            lkArgs.toArray());
+      }
+    }
+
+    Map<Long, Recipe> byId = new HashMap<>();
+    for (Recipe recipe : rows) {
+      Long rid = recipe.getId();
+      recipe.setTags(tags.stream().filter(t -> rid.equals(t.getRecipeId())).toList());
+      List<String> ingList = recipeIngNames.getOrDefault(rid, List.of());
+      if (!ingList.isEmpty()) {
+        recipe.setIngredientPreview(String.join(" · ", ingList.subList(0, Math.min(6, ingList.size()))));
+      }
+      recipe.setIsFavorite(favorites.contains(rid));
+      recipe.setCanDelete(access.canDelete(recipe, user));
+      recipe.setRecommendReason(
+          computeReasonBadge(
+              recipe,
+              user,
+              recipeIngIds.getOrDefault(rid, Set.of()),
+              freshStock,
+              memoWords,
+              familyLoverByRecipe.get(rid),
+              longNoCook.contains(rid),
+              english));
+      byId.put(rid, recipe);
+    }
+    var result = ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    likes.markLiked(result, user);
     return result;
+  }
+
+  private String computeReasonBadge(
+      Recipe recipe,
+      Long user,
+      Set<Long> recipeIngIds,
+      List<StockItemLite> freshStock,
+      List<String> memoWords,
+      String familyLover,
+      boolean isLongNoCook,
+      boolean english) {
+    String rName = recipe.getName() == null ? "" : recipe.getName();
+    // 1. 优先命中临期生鲜
+    for (StockItemLite st : freshStock) {
+      if (st.expiring() && matchesStockItem(rName, recipeIngIds, st)) {
+        return english ? "⏰ Uses expiring " + st.name() : "⏰ 可消耗临期" + st.name();
+      }
+    }
+    // 2. 命中冰箱现有生鲜主料
+    for (StockItemLite st : freshStock) {
+      if (matchesStockItem(rName, recipeIngIds, st)) {
+        return english ? "🧊 Have " + st.name() : "🧊 冰箱有" + st.name();
+      }
+    }
+    // 3. 呼应冰箱公告板备忘
+    for (String mw : memoWords) {
+      if (rName.contains(mw)) {
+        return english ? "📌 Memo: " + mw : "📌 公告板提过" + mw;
+      }
+    }
+    // 4. 家人爱吃
+    if (familyLover != null && !familyLover.isBlank()) {
+      String displayWho = familyLover.length() > 10 ? familyLover.substring(0, 10) + "…" : familyLover;
+      return english ? "❤️ Loved by " + displayWho : "❤️ " + displayWho + "爱吃";
+    }
+    // 5. 久未翻牌唤醒
+    if (isLongNoCook) {
+      return english ? "⏳ Long time no cook" : "⏳ 好久没做啦";
+    }
+    // 6. 家人/群共享私房菜
+    if (user != null && "group".equals(recipe.getVisibility()) && !user.equals(recipe.getCreatorId())) {
+      return english ? "✨ Family shared" : "✨ 家人分享";
+    }
+    return null;
+  }
+
+  private boolean matchesStockItem(String recipeName, Set<Long> recipeIngIds, StockItemLite st) {
+    if (st.ingredientId() != null && recipeIngIds.contains(st.ingredientId())) return true;
+    return st.name() != null && st.name().length() >= 2 && recipeName.contains(st.name());
   }
 
   @Transactional
@@ -290,9 +755,8 @@ public class RecipeWorkflowService {
     r.setOwnerGroupId(null);
     List<RestaurantLink> restaurantLinks =
         user != null && user.equals(originalCreatorId) ? r.getRestaurantLinks() : List.of();
-    Recipe adapted = recipes.createRecipe(
+    return recipes.createRecipe(
         r, r.getTags(), r.getIngredients(), r.getSteps(), List.of(), r.getExternalRecipes(), restaurantLinks);
-    return adapted;
   }
 
   @Transactional
@@ -369,12 +833,20 @@ public class RecipeWorkflowService {
           h.getCookedAt(),
           h.getNotes(),
           json.writeValueAsString(images));
-      // 做完这道菜，就顺手把今天菜单里同一道菜标成已完成
       meals.markCookedByRecipe(user, id);
     } catch (ApiException e) {
       throw e;
     } catch (Exception e) {
       throw new ApiException(400, "记录格式不正确");
     }
+  }
+
+  private static Set<String> selections(String csv, int maxItems, int maxLength) {
+    if (csv == null || csv.length() > maxItems * (maxLength + 1)) throw new ApiException(400, "筛选参数不合法");
+    if (csv.isBlank()) return Set.of();
+    var values = new LinkedHashSet<>(Arrays.asList(csv.split(",", -1)));
+    if (values.size() > maxItems || values.stream().anyMatch(v -> v.isBlank() || v.length() > maxLength))
+      throw new ApiException(400, "筛选参数不合法");
+    return values;
   }
 }

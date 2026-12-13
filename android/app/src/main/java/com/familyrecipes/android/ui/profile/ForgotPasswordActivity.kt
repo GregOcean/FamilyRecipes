@@ -47,7 +47,7 @@ class ForgotPasswordActivity : AppCompatActivity() {
             send.isEnabled=false;status.text=""
             lifecycleScope.launch {
                 try{Ui.data(ApiClient.getService().sendPasswordResetCode(mapOf("email" to address)));until=System.currentTimeMillis()+60000;status.text=getString(R.string.reset_sent)}
-                catch(e:CancellationException){throw e}catch(e:Exception){status.text=e.message?:getString(R.string.reset_failed)}
+                catch(e:CancellationException){throw e}catch(e:Exception){status.text=Ui.errorMessage(this@ForgotPasswordActivity,e)}
                 finally{countdown()}
             }
         }
@@ -67,7 +67,7 @@ class ForgotPasswordActivity : AppCompatActivity() {
                     password.text.clear();confirm.text.clear();send.isEnabled=false
                     status.text=getString(R.string.reset_success)
                     root.addView(Ui.button(this@ForgotPasswordActivity,getString(R.string.reset_return)){finish()})
-                }catch(e:CancellationException){throw e}catch(e:Exception){status.text=e.message?:getString(R.string.reset_failed);submit.isEnabled=true}
+                }catch(e:CancellationException){throw e}catch(e:Exception){status.text=Ui.errorMessage(this@ForgotPasswordActivity,e);submit.isEnabled=true}
             }
         }
     }

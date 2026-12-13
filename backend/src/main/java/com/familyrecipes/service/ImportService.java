@@ -9,12 +9,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Statement;
-import java.time.LocalDate;
 import java.util.*;
 
 /** 批量导入：逐条落库，单条失败不影响其他；每次导入都写 import_history 供回看。 */
@@ -40,6 +40,22 @@ public class ImportService {
     public record Item(Long historyId, String name, String status, Long recipeId, String error) { }
     public record Result(String batchId, String format, int total, int imported, int skipped, int failed,
                          List<Item> items) { }
+    public record BatchSummary(
+        String batchId,
+        String sourceName,
+        Long kitchenId,
+        String kitchenName,
+        String createdAt,
+        int totalCount,
+        int importedCount,
+        int activeRecipeCount,
+        int unreviewedCount,
+        int skippedCount,
+        int failedCount,
+        String sampleNames
+    ) { }
+    public record BatchDetail(BatchSummary summary, List<Map<String, Object>> items) { }
+    public record DeleteBatchResult(String batchId, int deletedRecipes, int deletedRecords, List<Long> recipeIds) { }
 
     public Result importBatch(Long userId, Long kitchenId, String filename, byte[] payload) {
         ImportParser.ParseResult parsed = parser.parse(filename, payload);
@@ -88,8 +104,17 @@ public class ImportService {
         r.setDescription(truncate(in.getNotes() == null ? "" : in.getNotes(), 5000));
         r.setCreatorId(userId);
         r.setKitchenId(kitchen);
-        r.setVisibility("group");
-        if (in.getServings() != null && in.getServings() > 0 && in.getServings() <= 50) r.setServings(in.getServings());
+        // 批量导入不含自有上传图片，默认落私人厨房（group），也可显式指定 private（仅自己可见）
+        r.setVisibility("private".equals(in.getVisibility()) ? "private" : "group");
+        if (in.getCookingTime() != null && in.getCookingTime() >= 1 && in.getCookingTime() <= 10080) {
+            r.setCookingTime(in.getCookingTime());
+        }
+        if (in.getDifficulty() != null && in.getDifficulty() >= 1 && in.getDifficulty() <= 5) {
+            r.setDifficulty(in.getDifficulty());
+        }
+        if (in.getServings() != null && in.getServings() > 0 && in.getServings() <= 50) {
+            r.setServings(in.getServings());
+        }
 
         List<RecipeTag> tags = new ArrayList<>();
         if (in.getTags() != null) {
@@ -97,7 +122,7 @@ public class ImportService {
                 for (String value : entry.getValue()) {
                     if (value == null || value.isBlank()) continue;
                     var tag = new RecipeTag();
-                    tag.setTagType(TAG_TYPES.contains(entry.getKey()) ? entry.getKey() : "special");
+                    tag.setTagType(TAG_TYPES.contains(entry.getKey()) ? entry.getKey() : "custom");
                     tag.setTagValue(truncate(value.trim(), 50));
                     tags.add(tag);
                 }
@@ -105,19 +130,20 @@ public class ImportService {
         }
         List<RecipeIngredient> ingredients = new ArrayList<>();
         if (in.getIngredients() != null) {
-            LocalDate today = LocalDate.now();
-            for (String raw : in.getIngredients()) {
-                if (raw == null || raw.isBlank()) continue;
-                IngredientTextParser.Parsed parsed = IngredientTextParser.parse(raw, today);
-                String name = truncate(parsed.name() == null || parsed.name().isBlank() ? raw.trim() : parsed.name().trim(), 50);
+            for (ImportRecord.IngredientItem item : in.getIngredients()) {
+                if (item == null || item.name() == null || item.name().isBlank()) continue;
+                String name = truncate(item.name().trim(), 50);
                 if (name.isEmpty()) continue;
                 try {
                     Ingredient ingredient = fridge.getOrCreateIngredient(name, null);
                     var ri = new RecipeIngredient();
                     ri.setIngredientId(ingredient.getId());
                     ri.setIngredient(ingredient);
-                    if (parsed.amount() != null && !parsed.amount().isBlank()) {
-                        ri.setAmount(truncate(parsed.amount().trim(), 50));
+                    if (item.amount() != null && !item.amount().isBlank()) {
+                        ri.setAmount(truncate(item.amount().trim(), 50));
+                    }
+                    if (item.isMain() != null) {
+                        ri.setIsMain(item.isMain());
                     }
                     ingredients.add(ri);
                 } catch (Exception e) {
@@ -128,31 +154,54 @@ public class ImportService {
         List<CookingStep> steps = new ArrayList<>();
         if (in.getSteps() != null) {
             int i = 1;
-            for (String text : in.getSteps()) {
-                if (text == null || text.isBlank()) continue;
+            for (ImportRecord.StepItem item : in.getSteps()) {
+                if (item == null || item.description() == null || item.description().isBlank()) continue;
                 var step = new CookingStep();
                 step.setStepNumber(i++);
-                step.setDescription(truncate(text.trim(), 10000));
+                step.setDescription(truncate(item.description().trim(), 10000));
+                if (item.duration() != null && item.duration() > 0 && item.duration() <= 1440) {
+                    step.setDuration(item.duration());
+                }
                 steps.add(step);
             }
         }
-        List<ExternalRecipe> externalRecipes = new ArrayList<>();
-        String cleanUrl = validHttpUrl(in.getUrl(), 500);
-        if (cleanUrl != null) {
-            var ext = new ExternalRecipe();
-            String title = (in.getSource() != null && !in.getSource().isBlank()) ? in.getSource().trim() : r.getName();
-            ext.setTitle(truncate(title, 200));
-            ext.setUrl(cleanUrl);
-            externalRecipes.add(ext);
-        }
+        List<ExternalRecipe> externalRecipes = buildExternalRecipes(in, r.getName());
         List<RestaurantLink> restaurantLinks = buildRestaurantLinks(in, r.getName());
         return recipes.createRecipe(r, tags, ingredients, steps, List.of(), externalRecipes, restaurantLinks);
     }
 
+    private List<ExternalRecipe> buildExternalRecipes(ImportRecord in, String fallbackTitle) {
+        List<ExternalRecipe> links = new ArrayList<>();
+        Set<String> seenUrls = new LinkedHashSet<>();
+        String singleUrl = validHttpUrl(in.getUrl(), 500);
+        if (singleUrl != null && seenUrls.add(singleUrl)) {
+            var ext = new ExternalRecipe();
+            String title = (in.getSource() != null && !in.getSource().isBlank()) ? in.getSource().trim() : fallbackTitle;
+            ext.setTitle(truncate(title, 200));
+            ext.setUrl(singleUrl);
+            links.add(ext);
+        }
+        if (in.getExternalRecipes() != null) {
+            for (ImportRecord.LinkItem item : in.getExternalRecipes()) {
+                if (links.size() >= 30) break;
+                String u = validHttpUrl(item.url(), 500);
+                if (u == null || !seenUrls.add(u)) continue;
+                var ext = new ExternalRecipe();
+                String title = (item.title() != null && !item.title().isBlank()) ? item.title().trim() : fallbackTitle;
+                ext.setTitle(truncate(title, 200));
+                ext.setUrl(u);
+                if (item.notes() != null && !item.notes().isBlank()) ext.setNotes(truncate(item.notes().trim(), 2000));
+                links.add(ext);
+            }
+        }
+        return links;
+    }
+
     private List<RestaurantLink> buildRestaurantLinks(ImportRecord in, String fallbackTitle) {
         List<RestaurantLink> links = new ArrayList<>();
+        Set<String> seenUrls = new LinkedHashSet<>();
         String singleUrl = validHttpUrl(in.getRestaurantUrl(), 1000);
-        if (singleUrl != null) {
+        if (singleUrl != null && seenUrls.add(singleUrl)) {
             var rl = new RestaurantLink();
             String title = (in.getRestaurantName() != null && !in.getRestaurantName().isBlank())
                 ? in.getRestaurantName().trim() : fallbackTitle;
@@ -161,10 +210,10 @@ public class ImportService {
             links.add(rl);
         }
         if (in.getRestaurantLinks() != null) {
-            for (ImportRecord.RestaurantItem item : in.getRestaurantLinks()) {
+            for (ImportRecord.LinkItem item : in.getRestaurantLinks()) {
                 if (links.size() >= 30) break;
                 String u = validHttpUrl(item.url(), 1000);
-                if (u == null) continue;
+                if (u == null || !seenUrls.add(u)) continue;
                 var rl = new RestaurantLink();
                 String title = (item.title() != null && !item.title().isBlank()) ? item.title().trim() : fallbackTitle;
                 rl.setTitle(truncate(title, 200));
@@ -192,18 +241,131 @@ public class ImportService {
         }
     }
 
+    public List<BatchSummary> listBatches(Long userId, int limit) {
+        int cap = Math.max(1, Math.min(limit, 200));
+        String sql = """
+            SELECT h.batch_id,
+                   MAX(h.source_name) AS source_name,
+                   MAX(h.kitchen_id) AS kitchen_id,
+                   MAX(k.name) AS kitchen_name,
+                   DATE_FORMAT(MIN(h.created_at), '%Y-%m-%d %H:%i') AS created_at,
+                   COUNT(*) AS total_count,
+                   COALESCE(SUM(CASE WHEN h.status IN ('imported','reviewed') THEN 1 ELSE 0 END), 0) AS imported_count,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS active_recipe_count,
+                   COALESCE(SUM(CASE WHEN h.status='imported' AND r.id IS NOT NULL AND r.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS unreviewed_count,
+                   COALESCE(SUM(CASE WHEN h.status='skipped' THEN 1 ELSE 0 END), 0) AS skipped_count,
+                   COALESCE(SUM(CASE WHEN h.status='failed' THEN 1 ELSE 0 END), 0) AS failed_count,
+                   SUBSTRING_INDEX(GROUP_CONCAT(NULLIF(h.name,'') ORDER BY h.id SEPARATOR '、'), '、', 3) AS sample_names
+            FROM import_history h
+            LEFT JOIN recipe r ON r.id = h.recipe_id
+            LEFT JOIN kitchen k ON k.id = h.kitchen_id
+            WHERE h.user_id = ?
+            GROUP BY h.batch_id
+            ORDER BY MAX(h.id) DESC
+            LIMIT ?""";
+        return db.query(sql, (rs, n) -> mapBatchSummary(rs), userId, cap);
+    }
+
+    public BatchDetail getBatchDetail(Long userId, String batchId, String status) {
+        validateBatchId(batchId);
+        String summarySql = """
+            SELECT h.batch_id,
+                   MAX(h.source_name) AS source_name,
+                   MAX(h.kitchen_id) AS kitchen_id,
+                   MAX(k.name) AS kitchen_name,
+                   DATE_FORMAT(MIN(h.created_at), '%Y-%m-%d %H:%i') AS created_at,
+                   COUNT(*) AS total_count,
+                   COALESCE(SUM(CASE WHEN h.status IN ('imported','reviewed') THEN 1 ELSE 0 END), 0) AS imported_count,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS active_recipe_count,
+                   COALESCE(SUM(CASE WHEN h.status='imported' AND r.id IS NOT NULL AND r.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS unreviewed_count,
+                   COALESCE(SUM(CASE WHEN h.status='skipped' THEN 1 ELSE 0 END), 0) AS skipped_count,
+                   COALESCE(SUM(CASE WHEN h.status='failed' THEN 1 ELSE 0 END), 0) AS failed_count,
+                   SUBSTRING_INDEX(GROUP_CONCAT(NULLIF(h.name,'') ORDER BY h.id SEPARATOR '、'), '、', 3) AS sample_names
+            FROM import_history h
+            LEFT JOIN recipe r ON r.id = h.recipe_id
+            LEFT JOIN kitchen k ON k.id = h.kitchen_id
+            WHERE h.user_id = ? AND h.batch_id = ?
+            GROUP BY h.batch_id""";
+        List<BatchSummary> summaries = db.query(summarySql, (rs, n) -> mapBatchSummary(rs), userId, batchId);
+        if (summaries.isEmpty()) {
+            throw new com.familyrecipes.common.ApiException(404, "该次导入记录不存在或已删除");
+        }
+        List<Map<String, Object>> items = history(userId, batchId, status, ImportParser.MAX_ROWS);
+        return new BatchDetail(summaries.get(0), items);
+    }
+
+    @Transactional
+    public DeleteBatchResult deleteBatch(Long userId, String batchId) {
+        validateBatchId(batchId);
+        Integer recordCount = db.queryForObject(
+            "SELECT COUNT(*) FROM import_history WHERE user_id=? AND batch_id=?",
+            Integer.class, userId, batchId);
+        if (recordCount == null || recordCount == 0) {
+            throw new com.familyrecipes.common.ApiException(404, "该次导入记录不存在或已删除");
+        }
+        List<Long> activeRecipeIds = db.queryForList("""
+            SELECT DISTINCT r.id
+            FROM import_history h
+            JOIN recipe r ON r.id = h.recipe_id
+            WHERE h.user_id = ? AND h.batch_id = ? AND r.creator_id = ? AND r.deleted_at IS NULL""",
+            Long.class, userId, batchId, userId);
+
+        int deletedRecipes = 0;
+        if (!activeRecipeIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(activeRecipeIds.size(), "?"));
+            deletedRecipes = db.update(
+                "UPDATE recipe SET deleted_at=NOW(), updated_at=NOW() WHERE id IN (" + placeholders + ") AND deleted_at IS NULL",
+                activeRecipeIds.toArray());
+            db.update(
+                "UPDATE recipe_share SET revoked_at=NOW() WHERE recipe_id IN (" + placeholders + ") AND revoked_at IS NULL",
+                activeRecipeIds.toArray());
+        }
+        int deletedRecords = db.update("DELETE FROM import_history WHERE user_id=? AND batch_id=?", userId, batchId);
+        return new DeleteBatchResult(batchId, deletedRecipes, deletedRecords, activeRecipeIds);
+    }
+
+    private static void validateBatchId(String batchId) {
+        if (batchId == null || batchId.isBlank() || batchId.length() > 64) {
+            throw new com.familyrecipes.common.ApiException(400, "导入批次参数不合法");
+        }
+    }
+
+    private static BatchSummary mapBatchSummary(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new BatchSummary(
+            rs.getString("batch_id"),
+            rs.getString("source_name"),
+            (Long) rs.getObject("kitchen_id"),
+            rs.getString("kitchen_name"),
+            rs.getString("created_at"),
+            rs.getInt("total_count"),
+            rs.getInt("imported_count"),
+            rs.getInt("active_recipe_count"),
+            rs.getInt("unreviewed_count"),
+            rs.getInt("skipped_count"),
+            rs.getInt("failed_count"),
+            rs.getString("sample_names")
+        );
+    }
+
     public List<Map<String, Object>> history(Long userId, String status, int limit) {
-        int cap = Math.max(1, Math.min(limit, 300));
+        return history(userId, null, status, limit);
+    }
+
+    public List<Map<String, Object>> history(Long userId, String batchId, String status, int limit) {
+        int maxCap = batchId != null ? ImportParser.MAX_ROWS : 300;
+        int cap = Math.max(1, Math.min(limit, maxCap));
+        String order = batchId != null ? "ASC" : "DESC";
         String sql = """
             SELECT h.id, h.batch_id, h.format, h.source_name,
-                   CASE WHEN r.deleted_at IS NULL THEN r.id ELSE NULL END AS recipe_id,
+                   h.recipe_id AS original_recipe_id,
+                   CASE WHEN r.id IS NOT NULL AND r.deleted_at IS NULL THEN r.id ELSE NULL END AS recipe_id,
                    h.name, h.status, h.error, h.created_at, h.updated_at,
-                   CASE WHEN r.deleted_at IS NULL THEN r.cover_image ELSE NULL END AS cover_image,
-                   CASE WHEN r.deleted_at IS NULL THEN r.description ELSE NULL END AS description
+                   CASE WHEN r.id IS NOT NULL AND r.deleted_at IS NULL THEN r.cover_image ELSE NULL END AS cover_image,
+                   CASE WHEN r.id IS NOT NULL AND r.deleted_at IS NULL THEN r.description ELSE NULL END AS description
             FROM import_history h LEFT JOIN recipe r ON r.id=h.recipe_id
-            WHERE h.user_id=? AND (? IS NULL OR h.status=?)
-            ORDER BY h.id DESC LIMIT ?""";
-        return db.queryForList(sql, userId, status, status, cap);
+            WHERE h.user_id=? AND (? IS NULL OR h.batch_id=?) AND (? IS NULL OR h.status=?)
+            ORDER BY h.id\s""" + order + " LIMIT ?";
+        return db.queryForList(sql, userId, batchId, batchId, status, status, cap);
     }
 
     public int markReviewed(Long userId, Long id) {

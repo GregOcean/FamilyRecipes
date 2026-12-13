@@ -44,21 +44,31 @@ class EditRecipeActivity : AppCompatActivity() {
     private lateinit var cuisineField:EditText
     private lateinit var stepBox:android.widget.LinearLayout
     private val stepDrafts=mutableListOf<StepDraft>()
-    private data class StepDraft(var text:String="",var image:String?=null)
+    private data class StepDraft(var text:String="",var image:String?=null,var duration:Int?=null)
     private var pendingStep:Int?=null
+    private var aiBannerBtn: com.google.android.material.button.MaterialButton? = null
     private fun setupStructuredEditor() {
         val parent=binding.etRecipeContent.parent.parent.parent as android.widget.LinearLayout
+        val aiBtn = Ui.tonalButton(this, getString(R.string.ai_recipe_entry_btn)) {
+            showAiParseDialog()
+        }.apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = (12 * resources.displayMetrics.density).toInt()
+            }
+        }
+        aiBannerBtn = aiBtn
+        parent.addView(aiBtn, 0)
         val box=com.familyrecipes.android.ui.design.Ui.box(this,0)
-        box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_c45c4747bb),20f,true))
+        box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_c45c4747bb),18f,true))
         ingredientField=com.familyrecipes.android.ui.design.Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_93b21972a4),multi=true);box.addView(ingredientField)
-        fun fieldLabel(value:String)=com.familyrecipes.android.ui.design.Ui.text(this,value,12f).apply{setTextColor(com.familyrecipes.android.ui.design.Ui.muted)}
+        fun fieldLabel(value:String)=com.familyrecipes.android.ui.design.Ui.text(this,value,12.5f).apply{setTextColor(com.familyrecipes.android.ui.design.Ui.muted)}
         box.addView(fieldLabel(UiStrings.s(com.familyrecipes.android.R.string.ui_1c0e1e271a)))
         timeField=com.familyrecipes.android.ui.design.Ui.field(this,"");timeField.inputType=android.text.InputType.TYPE_CLASS_NUMBER;box.addView(timeField)
         box.addView(fieldLabel(getString(R.string.review_taste_hint)))
         tasteField=Ui.field(this,"");box.addView(tasteField)
         box.addView(fieldLabel(getString(R.string.review_cuisine_hint)))
         cuisineField=Ui.field(this,"");box.addView(cuisineField)
-        box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fea10d57e2),20f,true));stepBox=com.familyrecipes.android.ui.design.Ui.box(this,0);box.addView(stepBox)
+        box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fea10d57e2),18f,true));stepBox=com.familyrecipes.android.ui.design.Ui.box(this,0);box.addView(stepBox)
         box.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_dd24a90cd5)){stepDrafts.add(StepDraft());drawSteps();saveDraft()})
         parent.addView(box,parent.indexOfChild(binding.etRecipeContent.parent.parent as View)+1)
         listOf(ingredientField,timeField,tasteField,cuisineField).forEach{it.doAfterTextChanged{saveDraft()}}
@@ -67,7 +77,14 @@ class EditRecipeActivity : AppCompatActivity() {
         stepBox.removeAllViews()
         stepDrafts.forEachIndexed{index,step->
             val box=com.familyrecipes.android.ui.design.Ui.card(this)
-            box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.f(com.familyrecipes.android.R.string.step_number, index+1),18f,true))
+            val stepTitle = buildString {
+                append(UiStrings.f(com.familyrecipes.android.R.string.step_number, index + 1))
+                step.duration?.takeIf { it > 0 }?.let {
+                    append(" · ")
+                    append(UiStrings.f(com.familyrecipes.android.R.string.minutes_value, it))
+                }
+            }
+            box.addView(com.familyrecipes.android.ui.design.Ui.text(this,stepTitle,16f,true))
             val field=com.familyrecipes.android.ui.design.Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_6b939b6382),step.text,true);box.addView(field);field.doAfterTextChanged{step.text=it.toString();saveDraft()}
             step.image?.let{url->
                 val preview=ImageView(this).apply{adjustViewBounds=true;contentDescription=getString(R.string.review_image_description)}
@@ -76,15 +93,16 @@ class EditRecipeActivity : AppCompatActivity() {
                 box.addView(Ui.button(this,getString(R.string.review_step_remove_photo)){step.image=null;removeUnusedStepPhoto(url);drawSteps();saveDraft()})
             }
             box.addView(com.familyrecipes.android.ui.design.Ui.button(this,if(step.image==null)UiStrings.s(com.familyrecipes.android.R.string.ui_69f5326297) else UiStrings.s(com.familyrecipes.android.R.string.ui_0e8168f0dd)){pendingStep=index;pickImageLauncher.launch("image/*")})
+            val gap = (6 * resources.displayMetrics.density).toInt()
             val actions=com.familyrecipes.android.ui.design.Ui.row(this)
-            actions.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_315eacd193)){if(index>0){java.util.Collections.swap(stepDrafts,index,index-1);drawSteps();saveDraft()}}.apply{isEnabled=index>0},android.widget.LinearLayout.LayoutParams(0,-2,1f))
-            actions.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_407fd4f2fb)){val removed=stepDrafts.removeAt(index);removed.image?.let(::removeUnusedStepPhoto);drawSteps();saveDraft()},android.widget.LinearLayout.LayoutParams(0,-2,1f))
+            actions.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_315eacd193)){if(index>0){java.util.Collections.swap(stepDrafts,index,index-1);drawSteps();saveDraft()}}.apply{isEnabled=index>0},android.widget.LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=gap/2})
+            actions.addView(com.familyrecipes.android.ui.design.Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_407fd4f2fb)){val removed=stepDrafts.removeAt(index);removed.image?.let(::removeUnusedStepPhoto);drawSteps();saveDraft()},android.widget.LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=gap/2})
             box.addView(actions);stepBox.addView(box)
         }
     }
     private suspend fun prepareIngredients():List<RecipeIngredient> =
         com.familyrecipes.android.util.IngredientEntryResolver.resolveRecipeLines(ingredientField.text.toString(),existingRecipe?.ingredients.orEmpty())
-    private fun preparedSteps()=stepDrafts.mapIndexed{index,s->CookingStep(null,null,index+1,s.text,s.image,null)}
+    private fun preparedSteps()=stepDrafts.mapIndexed{index,s->CookingStep(null,null,index+1,s.text,s.image,s.duration)}
     private fun cuisineTags()=com.familyrecipes.android.util.RecipeEditorRules.labels(cuisineField.text.toString()).map{RecipeTag(null,null,"cuisine",it)}
     private fun tasteTags()=com.familyrecipes.android.util.RecipeEditorRules.labels(tasteField.text.toString()).map{RecipeTag(null,null,"taste",it)}
 
@@ -201,8 +219,145 @@ class EditRecipeActivity : AppCompatActivity() {
                 binding.etRecipeTitle.isEnabled=false;binding.etRecipeContent.isEnabled=false;binding.etTags.isEnabled=false
                 loadExistingRecipe(recipeId ?: adaptSourceId!!)
             } else { draftReady=true;setEditingEnabled(true) }
+            if (savedInstanceState == null && intent.getBooleanExtra("open_ai_parse", false)) {
+                intent.removeExtra("open_ai_parse")
+                showAiParseDialog()
+            }
         }
         if(recipeId!=null) { binding.toolbar.title=UiStrings.s(com.familyrecipes.android.R.string.ui_55a6506c29);binding.btnPublish.text=UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c) }
+    }
+
+    private fun showAiParseDialog() {
+        val box = Ui.box(this, 16)
+        val input = Ui.field(this, getString(R.string.ai_recipe_sheet_hint), "", true).apply {
+            minLines = 6
+            maxLines = 12
+            filters = arrayOf(android.text.InputFilter.LengthFilter(15000))
+        }
+        val statusText = Ui.text(this, "", 13f).apply {
+            setTextColor(Ui.primaryDark)
+            visibility = View.GONE
+        }
+        box.addView(input)
+        box.addView(statusText)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.ai_recipe_sheet_title)
+            .setView(Ui.scroll(this, box))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.ai_recipe_parse_btn, null)
+            .create()
+        dialog.setOnShowListener {
+            input.requestFocus()
+            val posBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val negBtn = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            posBtn.setOnClickListener {
+                val raw = input.text?.toString().orEmpty().trim()
+                if (raw.isEmpty()) {
+                    input.error = getString(R.string.ai_recipe_sheet_hint)
+                    return@setOnClickListener
+                }
+                posBtn.isEnabled = false
+                negBtn.isEnabled = false
+                input.isEnabled = false
+                statusText.text = getString(R.string.ai_recipe_parsing)
+                statusText.visibility = View.VISIBLE
+                lifecycleScope.launch {
+                    try {
+                        val draft = Ui.data(ApiClient.getService().aiParseRecipe(AiParseRecipeRequest(raw)))
+                        applyAiParsedDraft(draft)
+                        dialog.dismiss()
+                        val tokens = draft.usage?.totalTokens ?: 0
+                        android.widget.Toast.makeText(
+                            this@EditRecipeActivity,
+                            getString(R.string.ai_recipe_done_toast, tokens),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        statusText.text = Ui.errorMessage(this@EditRecipeActivity, e)
+                        posBtn.isEnabled = true
+                        negBtn.isEnabled = true
+                        input.isEnabled = true
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun applyAiParsedDraft(parsed: AiParsedRecipeDraft) {
+        if (parsed.name.isNotBlank()) binding.etRecipeTitle.setText(parsed.name.trim())
+        if (!parsed.notes.isNullOrBlank()) binding.etRecipeContent.setText(parsed.notes.trim())
+        if (parsed.cookingTime != null && parsed.cookingTime > 0) {
+            timeField.setText(parsed.cookingTime.toString())
+        }
+        if (parsed.ingredients.isNotEmpty()) {
+            val lines = parsed.ingredients.filter { it.name.isNotBlank() }.joinToString("\n") { ing ->
+                val amt = ing.amount?.trim().orEmpty()
+                if (amt.isEmpty()) ing.name.trim() else "${ing.name.trim()} | $amt"
+            }
+            if (lines.isNotBlank()) ingredientField.setText(lines)
+        }
+        if (parsed.steps.isNotEmpty()) {
+            val newSteps = parsed.steps.filter { it.description.isNotBlank() }
+                .map { StepDraft(it.description.trim(), null, it.duration?.takeIf { d -> d > 0 }) }
+            if (newSteps.isNotEmpty()) {
+                stepDrafts.clear()
+                stepDrafts.addAll(newSteps)
+                drawSteps()
+            }
+        }
+        parsed.tags["taste"]?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let {
+            tasteField.setText(it.joinToString("、"))
+        }
+        parsed.tags["cuisine"]?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let {
+            cuisineField.setText(it.joinToString("、"))
+        }
+        val otherTags = parsed.tags
+            .filterKeys { it != "taste" && it != "cuisine" }
+            .values.flatten()
+            .map { it.trim().removePrefix("#").trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (otherTags.isNotEmpty()) {
+            binding.etTags.setText(otherTags.joinToString(" ") { "#$it" })
+        }
+        parsed.externalRecipes.forEach { l ->
+            val clean = runCatching { com.familyrecipes.android.util.ExternalLinkUrl.validate(l.url) }.getOrNull()
+            if (clean != null && externalLinks.none { it.url == clean } && externalLinks.size < 30) {
+                val platform = com.familyrecipes.android.util.LinkPlatform.fromUrl(clean)
+                externalLinks.add(ParsedExternalLink(
+                    title = l.title?.takeIf { it.isNotBlank() } ?: parsed.name.ifBlank { platform.label },
+                    url = clean,
+                    source = platform.label,
+                    thumbnail = null,
+                    notes = l.notes
+                ))
+            }
+        }
+        linkAdapter.notifyDataSetChanged()
+
+        parsed.restaurantLinks.forEach { l ->
+            val clean = runCatching { com.familyrecipes.android.util.ExternalLinkUrl.validate(l.url) }.getOrNull()
+            if (clean != null && restaurantLinks.none { it.url == clean } && restaurantLinks.size < 30) {
+                val platform = com.familyrecipes.android.util.LinkPlatform.fromUrl(clean)
+                restaurantLinks.add(ParsedExternalLink(
+                    title = l.title?.takeIf { it.isNotBlank() } ?: parsed.name.ifBlank { platform.label },
+                    url = clean,
+                    source = platform.label,
+                    thumbnail = null,
+                    notes = l.notes
+                ))
+            }
+        }
+        restaurantLinkAdapter.notifyDataSetChanged()
+        if (!hasAnyImage() && selectedVisibility == "public") {
+            selectedVisibility = "group"
+            updatePermissionDisplay()
+        }
+        saveDraft()
     }
     private fun setEditingEnabled(enabled:Boolean) {
         binding.etRecipeTitle.isEnabled=enabled;binding.etRecipeContent.isEnabled=enabled;binding.etTags.isEnabled=enabled
@@ -1143,7 +1298,7 @@ class EditRecipeActivity : AppCompatActivity() {
      * 显示现有菜谱数据
      */
     private fun displayExistingRecipe(recipe: Recipe) {
-        ingredientField.setText(recipe.ingredients.orEmpty().joinToString("\n"){"${it.ingredient?.name.orEmpty()} | ${it.amount.orEmpty()}"});timeField.setText(recipe.cookingTime?.toString().orEmpty());tasteField.setText(recipe.tags.orEmpty().filter{it.tagType=="taste"}.joinToString("、"){it.tagValue});stepDrafts.clear();stepDrafts.addAll(recipe.steps.orEmpty().map{StepDraft(it.description,it.image)});drawSteps()
+        ingredientField.setText(recipe.ingredients.orEmpty().joinToString("\n"){"${it.ingredient?.name.orEmpty()} | ${it.amount.orEmpty()}"});timeField.setText(recipe.cookingTime?.toString().orEmpty());tasteField.setText(recipe.tags.orEmpty().filter{it.tagType=="taste"}.joinToString("、"){it.tagValue});stepDrafts.clear();stepDrafts.addAll(recipe.steps.orEmpty().map{StepDraft(it.description,it.image,it.duration)});drawSteps()
         cuisineField.setText(recipe.tags.orEmpty().filter{it.tagType=="cuisine"}.joinToString("、"){it.tagValue})
         // 填充菜名
         binding.etRecipeTitle.setText(recipe.name)

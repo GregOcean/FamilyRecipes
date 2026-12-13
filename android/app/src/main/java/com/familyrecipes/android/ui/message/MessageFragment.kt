@@ -125,9 +125,34 @@ class MessageFragment : Fragment() {
             }
     }
 
+    fun refreshNotificationState() {
+        if (isAdded) draw()
+    }
+
     private fun draw() {
         if (!isAdded || !::list.isInitialized) return
         list.removeAllViews()
+        val ctx = requireContext()
+        if (!androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()) {
+            val banner = Ui.card(ctx).apply {
+                val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                val row = Ui.row(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(
+                    Ui.text(ctx, getString(R.string.notify_banner_hint), 13.5f).apply {
+                        setTextColor(Ui.primaryDark)
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+                )
+                row.addView(
+                    Ui.pillButton(ctx, getString(R.string.notify_prompt_enable)) {
+                        (activity as? com.familyrecipes.android.ui.MainActivity)?.requestEnableNotifications()
+                    }
+                )
+                addView(row)
+            }
+            list.addView(banner)
+        }
         if(search.text.toString().isNotBlank()) {
             list.addView(Ui.text(requireContext(),getString(if(searching) R.string.chat_search_loading else if(cachedOnly) R.string.chat_search_cached else R.string.chat_search_results),14f))
             hits.forEach { message ->

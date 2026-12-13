@@ -27,8 +27,13 @@ class FriendsListActivity:AppCompatActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
         if(!PreferenceManager.isLoggedIn() || intent.getStringExtra("invitation_account")?.let{it!=account}==true){Toast.makeText(this,getString(R.string.social_account_changed),Toast.LENGTH_LONG).show();finish();return}
-        val root=Ui.box(this);val top=Ui.row(this)
-        top.addView(Ui.back(this){finish()});top.addView(Ui.text(this,getString(R.string.friends_title),22f,true));root.addView(top)
+        val root=Ui.box(this);val top=Ui.row(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        top.addView(Ui.back(this){finish()})
+        top.addView(Ui.text(this,getString(R.string.friends_title),22f,true), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(Ui.pillButton(this, "📷 " + getString(R.string.scan_friend_quick)) {
+            startActivity(android.content.Intent(this, ScanQRActivity::class.java))
+        })
+        root.addView(top)
         val inviteUrl = "https://familyrecipes.live/?invite=${PreferenceManager.userId}"
         val invite = Ui.card(this)
         invite.addView(Ui.text(this, getString(R.string.friends_invite_title), 18f, true))

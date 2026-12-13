@@ -58,7 +58,7 @@ class FamilyRecipesApp : Application() {
             PeriodicWorkRequestBuilder<com.familyrecipes.android.worker.ChatSyncWorker>(15,TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
         if(Build.VERSION.SDK_INT>=26) getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel("family_messages",getString(R.string.channel_messages),NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel("family_messages",getString(R.string.channel_messages),NotificationManager.IMPORTANCE_HIGH))
     }
     
     /**

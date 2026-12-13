@@ -97,6 +97,18 @@ class ProfileFragment : Fragment() {
             state.getString("login_username")?.takeIf { it.isNotEmpty() }?.let { binding.etUsername.setText(it) }
             state.getString("login_code")?.takeIf { it.isNotEmpty() }?.let { binding.etVerificationCode.setText(it) }
         }
+        if (savedInstanceState == null) {
+            val argPrefill = arguments?.getString("prefill_email").orEmpty()
+            if (argPrefill.isNotBlank()) {
+                binding.etEmail.setText(argPrefill)
+            } else if (!switchAccountMode && !PreferenceManager.isLoggedIn()) {
+                // 未登录时自动填入本机最近一次登录过的邮箱，免去每次重新输入长邮箱
+                PreferenceManager.getSavedAccounts().firstOrNull()?.let { recent ->
+                    val recentAccount = recent.email.ifBlank { recent.username }
+                    if (recentAccount.isNotBlank()) binding.etEmail.setText(recentAccount)
+                }
+            }
+        }
         binding.btnSendCode.setOnClickListener { requestRegistrationCode() }
         binding.tvLoginLanguageZh.setOnClickListener { switchUiLanguage("zh-CN") }
         binding.tvLoginLanguageEn.setOnClickListener { switchUiLanguage("en") }
@@ -126,6 +138,79 @@ class ProfileFragment : Fragment() {
         styleLoginLanguage()
         setupLoginListeners()
         addSwitchCancelButton()
+        addLoginFeedbackEntry()
+        renderSavedEmailChipsOnLogin()
+        if (!binding.etEmail.text.isNullOrBlank()) {
+            binding.etPassword.requestFocus()
+        }
+    }
+
+    /** 未登录页底部提供轻量问题反馈入口，避免新用户遇到验证码或登录异常时求助无门。 */
+    private fun addLoginFeedbackEntry() {
+        val container = binding.layoutLogin.getChildAt(0) as? LinearLayout ?: return
+        if (container.findViewWithTag<View>("login_feedback_link") != null) return
+        val c = requireContext()
+        val link = Ui.text(c, c.getString(R.string.login_feedback_entry), 13f, false).apply {
+            tag = "login_feedback_link"
+            gravity = android.view.Gravity.CENTER
+            setTextColor(Ui.muted)
+            setPadding(c.dp(8), c.dp(14), c.dp(8), c.dp(6))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.FeedbackActivity::class.java))
+            }
+        }
+        container.addView(link, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /** 供切换账号页点击历史账号时直接填入邮箱并聚焦密码框。 */
+    fun applyPrefillAccount(accountText: String) {
+        if (_binding == null) return
+        if (!isLoginMode) {
+            isLoginMode = true
+            renderLoginMode()
+        }
+        binding.etEmail.setText(accountText)
+        if (accountText.isNotBlank()) {
+            binding.etPassword.setText("")
+            binding.etPassword.requestFocus()
+        } else {
+            binding.etEmail.requestFocus()
+        }
+    }
+
+    /** 未登录页也展示本机登录过的历史邮箱胶囊：点击一键切换填入邮箱（若有未失效会话更可直接秒进）。 */
+    private fun renderSavedEmailChipsOnLogin() {
+        if (switchAccountMode) return
+        val container = binding.layoutLogin.getChildAt(0) as? LinearLayout ?: return
+        container.findViewWithTag<View>("saved_email_chips")?.let { container.removeView(it) }
+        val saved = PreferenceManager.getSavedAccounts().filter { it.email.isNotBlank() || it.username.isNotBlank() }
+        if (saved.isEmpty()) return
+
+        val c = requireContext()
+        val strip = HorizontalScrollView(c).apply {
+            tag = "saved_email_chips"
+            isHorizontalScrollBarEnabled = false
+        }
+        val row = Ui.row(c).apply { setPadding(0, c.dp(2), 0, c.dp(8)) }
+        saved.forEach { acc ->
+            val label = acc.email.ifBlank { acc.username }
+            val chip = Ui.pillButton(c, "👤 $label") {
+                if (!acc.token.isNullOrBlank() && PreferenceManager.switchToSavedAccount(acc)) {
+                    quickLinksAdded = false
+                    showProfilePage()
+                    (activity as? com.familyrecipes.android.ui.MainActivity)?.initializeKitchen()
+                    com.familyrecipes.android.util.AuthUtil.completeLogin(requireActivity())
+                } else {
+                    applyPrefillAccount(label)
+                }
+            }
+            row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = c.dp(6) })
+        }
+        strip.addView(row)
+        val tilEmailIndex = (0 until container.childCount).firstOrNull { container.getChildAt(it).id == R.id.til_email } ?: 1
+        container.addView(strip, tilEmailIndex, LinearLayout.LayoutParams(-1, -2))
     }
 
     /** 登录/注册页右上角的中文 / EN 切换，与设置页的“应用语言”共用同一份语言设置。 */
@@ -186,75 +271,157 @@ class ProfileFragment : Fragment() {
         host.switchMealTab(tab)
     }
     private fun showProfilePage() {
-        binding.layoutLogin.visibility=View.GONE
-        binding.layoutProfile.visibility=View.VISIBLE
-        binding.layoutLoginLanguage.visibility=View.GONE
-        if(quickLinksAdded)return
-        quickLinksAdded=true
-        val c=requireContext()
-        val root=Ui.box(c).apply{clipChildren=false;clipToPadding=false}
-        binding.layoutProfile.removeAllViews();binding.layoutProfile.addView(root)
-        val identity=Ui.row(c)
+        binding.layoutLogin.visibility = View.GONE
+        binding.layoutProfile.visibility = View.VISIBLE
+        binding.layoutLoginLanguage.visibility = View.GONE
+        if (quickLinksAdded) return
+        quickLinksAdded = true
+        val c = requireContext()
+        val root = Ui.box(c, 16).apply { clipChildren = false; clipToPadding = false }
+        binding.layoutProfile.removeAllViews()
+        binding.layoutProfile.addView(root)
+
+        // 1. 个人信息名片卡（点击名片直接编辑资料，右侧配二维码，去掉原先重复占位的“编辑个人资料”大长条）
+        val profileCard = Ui.card(c).apply {
+            setPadding(c.dp(16), c.dp(14), c.dp(14), c.dp(14))
+        }
+        val identity = Ui.row(c).apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showEditProfile() }
+        }
         val avatarView = com.familyrecipes.android.ui.design.UserAvatar.current(c, viewLifecycleOwner)
         avatarView.setOnClickListener { avatarPicker.launch("image/*") }
-        identity.addView(avatarView,LinearLayout.LayoutParams(c.dp(76),c.dp(76)))
-        val bio=Ui.box(c,0).apply{setPadding(c.dp(16),0,0,0)}
-        bio.addView(Ui.text(c,PreferenceManager.userName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_2878420820),25f,true))
-        bio.addView(Ui.text(c,PreferenceManager.userEmail.orEmpty(),14f).apply{setTextColor(Ui.muted)})
-        identity.addView(bio,LinearLayout.LayoutParams(0,-2,1f));root.addView(identity)
-        val editRow=Ui.row(c).apply{gravity=android.view.Gravity.CENTER_VERTICAL; setPadding(0,0,0,0);clipChildren=false;clipToPadding=false;minimumHeight=c.dp(76)}
-        val edit=Ui.entry(c, UiStrings.s(R.string.edit_profile), UiStrings.s(R.string.edit_profile_sub), R.drawable.ic_person_filled) { showEditProfile() }.apply{
-            layoutParams=LinearLayout.LayoutParams(0,c.dp(60),1f)
+        identity.addView(avatarView, LinearLayout.LayoutParams(c.dp(60), c.dp(60)))
+
+        val bio = Ui.box(c, 0).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setPadding(c.dp(14), 0, c.dp(8), 0)
         }
-        editRow.addView(edit)
-        val qr=ImageView(c).apply{
-            setImageResource(R.drawable.ic_qr_code); imageTintList=android.content.res.ColorStateList.valueOf(Ui.ink)
-            background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.surface);cornerRadius=c.dp(18).toFloat();setStroke(c.dp(1),Ui.outline)}
-            setPadding(c.dp(15),c.dp(15),c.dp(15),c.dp(15)); isFocusable=true
-            contentDescription=UiStrings.s(R.string.ui_4a86cd505e)
-            setOnClickListener{startActivity(Intent(c,com.familyrecipes.android.ui.social.MyQRCodeActivity::class.java))}
+        bio.addView(Ui.text(
+            c,
+            PreferenceManager.userName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_2878420820),
+            20f,
+            true
+        ).apply { setPadding(0, 0, 0, c.dp(2)) })
+        val emailOrHint = PreferenceManager.userEmail?.takeIf { it.isNotBlank() } ?: c.getString(R.string.profile_tap_to_edit)
+        bio.addView(Ui.text(c, emailOrHint, 13f).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, 0, 0, 0)
+        })
+        identity.addView(bio, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val qr = ImageView(c).apply {
+            setImageResource(R.drawable.ic_qr_code)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.ink)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.surfaceAlt)
+                cornerRadius = c.dp(12).toFloat()
+            }
+            setPadding(c.dp(10), c.dp(10), c.dp(10), c.dp(10))
+            isFocusable = true
+            contentDescription = UiStrings.s(R.string.ui_4a86cd505e)
+            setOnClickListener { startActivity(Intent(c, com.familyrecipes.android.ui.social.MyQRCodeActivity::class.java)) }
         }
-        editRow.addView(qr, LinearLayout.LayoutParams(c.dp(60),c.dp(60)).apply{marginStart=c.dp(8)})
-        root.addView(editRow)
-        val numbers=Ui.card(c).apply{orientation=LinearLayout.HORIZONTAL;setPadding(0,c.dp(9),0,c.dp(9))}
-        listOf("created" to UiStrings.s(com.familyrecipes.android.R.string.ui_2f8ba39ad4),"favorites" to UiStrings.s(com.familyrecipes.android.R.string.ui_975ff67ee1),"known" to UiStrings.s(com.familyrecipes.android.R.string.ui_d3617a614a)).forEach{(key,label)->
-            val item=Ui.box(c,0).apply{setBackgroundColor(android.graphics.Color.TRANSPARENT);gravity=android.view.Gravity.CENTER;minimumHeight=c.dp(54);isFocusable=true}
-            val count=Ui.text(c,"—",23f,true).apply{gravity=android.view.Gravity.CENTER;setTextColor(Ui.blue);setPadding(0,0,0,0)}
-            stats[key]=count;item.addView(count);item.addView(Ui.text(c,label,13f).apply{gravity=android.view.Gravity.CENTER;setPadding(0,c.dp(2),0,0)})
-            item.setOnClickListener{openRecipes(if(key=="known")"all" else key,key=="known")}
-            numbers.addView(item,LinearLayout.LayoutParams(0,-2,1f))
+        identity.addView(qr, LinearLayout.LayoutParams(c.dp(40), c.dp(40)))
+        profileCard.addView(identity)
+
+        profileCard.addView(View(c).apply { setBackgroundColor(Ui.outlineSoft) },
+            LinearLayout.LayoutParams(-1, 1).apply { topMargin = c.dp(14); bottomMargin = c.dp(10) })
+
+        val numbers = Ui.row(c)
+        val statItems = listOf(
+            "created" to UiStrings.s(com.familyrecipes.android.R.string.ui_2f8ba39ad4),
+            "favorites" to UiStrings.s(com.familyrecipes.android.R.string.ui_975ff67ee1),
+            "known" to UiStrings.s(com.familyrecipes.android.R.string.ui_d3617a614a)
+        )
+        statItems.forEachIndexed { idx, (key, label) ->
+            val item = Ui.box(c, 0).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                gravity = android.view.Gravity.CENTER
+                minimumHeight = c.dp(48)
+                isFocusable = true
+            }
+            val count = Ui.text(c, "—", 20f, true).apply {
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Ui.ink)
+                setPadding(0, 0, 0, 0)
+            }
+            stats[key] = count
+            item.addView(count)
+            item.addView(Ui.text(c, label, 12.5f).apply {
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Ui.muted)
+                setPadding(0, c.dp(2), 0, 0)
+            })
+            item.setOnClickListener { openRecipes(if (key == "known") "all" else key, key == "known") }
+            numbers.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+            if (idx < statItems.lastIndex) {
+                numbers.addView(View(c).apply { setBackgroundColor(Ui.outlineSoft) },
+                    LinearLayout.LayoutParams(1, c.dp(28)))
+            }
         }
-        root.addView(numbers,LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(12);bottomMargin=c.dp(8)})
-        root.addView(Ui.text(c,c.getString(R.string.profile_section_traits),21f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(10)})
-        root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.cooking_records_title),c.getString(com.familyrecipes.android.R.string.cooking_records_subtitle),R.drawable.ic_clock_filled){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.preferences_title),UiStrings.s(com.familyrecipes.android.R.string.preferences_subtitle),R.drawable.ic_tag_note){startActivity(Intent(c,PreferencesActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,c.getString(com.familyrecipes.android.R.string.achievements_title),c.getString(com.familyrecipes.android.R.string.achievements_subtitle),R.drawable.ic_trophy){startActivity(Intent(c,com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_eddeaaf2ee),21f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(14)})
-        val kitchens=Ui.box(c,0);root.addView(kitchens)
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val all=Ui.data(ApiClient.getService().getKitchens())
-                // 个人空间（私人厨房）只展示一个厨房，多余的历史厨房放到「厨房管理」里处理，避免同名重复
-                val personalGroups=runCatching{Ui.data(ApiClient.getService().getGroupsList()).filter{it.personal}.map{it.id}.toSet()}.getOrDefault(emptySet())
-                val rows=all.groupBy{it.groupId}.flatMap{(gid,ks)->
-                    if(gid in personalGroups) listOf(ks.firstOrNull{it.id==PreferenceManager.currentKitchenId} ?: ks.first()) else ks
-                }
-                rows.forEach{k->kitchens.addView(Ui.entry(c,UiStrings.kitchenName(k.name),if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_d2d6ba5b26) else UiStrings.s(com.familyrecipes.android.R.string.ui_c018eeb2d2),R.drawable.ic_ui_kitchen){PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId;(activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock");requireActivity().recreate()})}
-                if(rows.isEmpty())kitchens.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e22e0575cb)))
-            }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){kitchens.addView(Ui.button(c,UiStrings.s(com.familyrecipes.android.R.string.ui_867f270c2e)){quickLinksAdded=false;showProfilePage()})}
+        profileCard.addView(numbers)
+        root.addView(profileCard)
+
+        // 2. 分组一：我的烹饪（与左侧抽屉栏排序、图标、命名完全一致）
+        root.addView(Ui.sectionHeader(c, c.getString(R.string.section_my_cooking)))
+        val cookingGroup = Ui.groupCard(c).apply {
+            addView(Ui.groupRow(c, c.getString(R.string.menu_cooking_records), "", R.drawable.ic_clock_filled) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_taste_preferences), "", R.drawable.ic_tag_note) {
+                startActivity(Intent(c, PreferencesActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_achievements), "", R.drawable.ic_trophy) {
+                startActivity(Intent(c, AchievementsActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_browse_history), "", R.drawable.ic_history, showDivider = false) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))
+            })
         }
-        root.addView(Ui.text(c,UiStrings.s(com.familyrecipes.android.R.string.ui_4fa105b9e2),20f,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(14)})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd),"",R.drawable.ic_history){startActivity(Intent(c,com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,UiStrings.s(R.string.profile_import_entry),UiStrings.s(R.string.profile_import_subtitle),R.drawable.ic_book_outline){startActivity(Intent(c,com.familyrecipes.android.ui.importer.ImportActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_c3af9f8f1d),UiStrings.s(com.familyrecipes.android.R.string.ui_a1d036fe76),R.drawable.ic_ui_draft){startActivity(Intent(c,com.familyrecipes.android.ui.profile.RecentlyDeletedActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
-        root.addView(Ui.entry(c,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),UiStrings.s(com.familyrecipes.android.R.string.ui_c86435dc69),R.drawable.ic_settings){startActivity(Intent(c,com.familyrecipes.android.ui.settings.SettingsActivity::class.java))},
-            LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(6)})
+        root.addView(cookingGroup)
+
+        // 3. 分组二：家庭与空间（与左侧抽屉栏完全一致）
+        root.addView(Ui.sectionHeader(c, c.getString(R.string.section_family_space)))
+        val curKitchen = PreferenceManager.currentKitchenName?.let { UiStrings.kitchenName(it) }.orEmpty()
+        val familyGroup = Ui.groupCard(c).apply {
+            addView(Ui.groupRow(c, c.getString(R.string.menu_friends), "", R.drawable.ic_friends) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.social.FriendsListActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_groups), "", R.drawable.ic_groups) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.ManagementActivity::class.java).putExtra("groups", true))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_kitchens), curKitchen, R.drawable.ic_ui_kitchen, showDivider = false) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.ManagementActivity::class.java))
+            })
+        }
+        root.addView(familyGroup)
+
+        // 4. 分组三：工具与系统（与左侧抽屉栏完全一致）
+        root.addView(Ui.sectionHeader(c, c.getString(R.string.section_tools_system)))
+        val systemGroup = Ui.groupCard(c).apply {
+            addView(Ui.groupRow(c, c.getString(R.string.menu_batch_import), "JSON", R.drawable.ic_import_json) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.importer.ImportActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_ai_usage), "", R.drawable.ic_recommend) {
+                startActivity(Intent(c, AiUsageActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_recently_deleted), "", R.drawable.ic_ui_draft) {
+                startActivity(Intent(c, RecentlyDeletedActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_guide), "", R.drawable.ic_recipe_open_book) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.LearningActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_bug_report), "", R.drawable.ic_message) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.FeedbackActivity::class.java))
+            })
+            addView(Ui.groupRow(c, c.getString(R.string.menu_settings), "", R.drawable.ic_settings, showDivider = false) {
+                startActivity(Intent(c, com.familyrecipes.android.ui.settings.SettingsActivity::class.java))
+            })
+        }
+        root.addView(systemGroup)
+
         loadRecipeCounts()
     }
 
@@ -360,7 +527,7 @@ class ProfileFragment : Fragment() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.widget.Toast.makeText(context, UiStrings.s(com.familyrecipes.android.R.string.ui_0bffc62bb3), android.widget.Toast.LENGTH_SHORT).show()
+                context?.let { android.widget.Toast.makeText(it, Ui.errorMessage(it, e), android.widget.Toast.LENGTH_SHORT).show() }
             } finally {
                 _binding?.btnLogin?.isEnabled = true
             }
@@ -409,8 +576,9 @@ class ProfileFragment : Fragment() {
 
                 if (response.isSuccessful && response.body()?.code == 200) {
                     android.widget.Toast.makeText(context, UiStrings.s(com.familyrecipes.android.R.string.ui_784c4de2e4), android.widget.Toast.LENGTH_SHORT).show()
-                    
-                    // 注册成功后自动登录
+                    // 先切回登录态视图再自动登录，即使网络偶发抖动也不会卡在已消耗验证码的注册表单上
+                    isLoginMode = true
+                    renderLoginMode()
                     performLogin()
                 } else {
                     android.widget.Toast.makeText(context, com.familyrecipes.android.data.remote.ApiErrors.message(response, UiStrings.s(com.familyrecipes.android.R.string.ui_1c56d8c5aa)), android.widget.Toast.LENGTH_SHORT).show()

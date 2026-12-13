@@ -32,6 +32,7 @@ public class ReceiptService {
     private final JdbcTemplate db;
     private final java.time.Clock clock;
     @org.springframework.beans.factory.annotation.Autowired private com.familyrecipes.service.IngredientResolutionService resolution;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private AiUsageService usageService;
     private final Semaphore slots=new Semaphore(2);
     public ReceiptService(ChatCompletionClient client,AiRoutes routes,AiProviderStore providers,ObjectMapper json,KitchenService kitchens,FridgeService fridge,JdbcTemplate db,java.time.Clock clock) {
         this.client=client;this.routes=routes;this.providers=providers;this.json=json;this.kitchens=kitchens;this.fridge=fridge;this.db=db;this.clock=clock;
@@ -48,6 +49,8 @@ public class ReceiptService {
         var chain=chain(AiRoutes.VISION);
         if(!configured(chain)) throw new ApiException(503,"小票识别尚未配置 / Receipt recognition is not configured");
         if(image.isEmpty() || image.getSize()>8*1024*1024) throw new ApiException(400,"请选择 8MB 以内的图片 / Select an image under 8MB");
+        String visionFeature = mode.equals("item") ? AiUsageService.FEATURE_ITEM_VISION : AiUsageService.FEATURE_RECEIPT_VISION;
+        if(usageService!=null) usageService.checkDailyQuota(user, visionFeature);
         if(!slots.tryAcquire()) throw new ApiException(429,"识别繁忙，请稍后重试 / Please retry shortly");
         try {
             byte[] bytes=image.getBytes();
@@ -62,9 +65,11 @@ public class ReceiptService {
             }
             String prompt=new ClassPathResource(mode.equals("item")?"prompts/item-inventory.txt":"prompts/receipt-inventory.txt").getContentAsString(StandardCharsets.UTF_8);
             String url="data:image/"+format+";base64,"+Base64.getEncoder().encodeToString(bytes);
-            var recognized=client.completeChain(chain,List.of(Map.of("role","user","content",List.of(
-                Map.of("type","text","text",prompt),Map.of("type","image_url","image_url",Map.of("url",url))))),this::parse).value();
-            return normalize(recognized,user);
+            long started=System.currentTimeMillis();
+            var completion=client.completeChain(chain,List.of(Map.of("role","user","content",List.of(
+                Map.of("type","text","text",prompt),Map.of("type","image_url","image_url",Map.of("url",url))))),this::parse);
+            if(usageService!=null) usageService.record(user, mode.equals("item")?AiUsageService.FEATURE_ITEM_VISION:AiUsageService.FEATURE_RECEIPT_VISION, AiRoutes.VISION, completion.provider(), completion.model(), completion.usage(), System.currentTimeMillis()-started);
+            return normalize(completion.value(),user);
         } catch(ApiException e){throw e;} catch(Exception e){throw new ApiException(502,"识别失败，请重试 / Recognition failed; please retry",e);}
         finally {slots.release();}
     }
@@ -77,11 +82,14 @@ public class ReceiptService {
         if(!configured(chain)) throw new ApiException(503,"小票文字识别尚未配置 / Receipt text recognition is not configured");
         String body=text==null?"":text.trim();
         if(body.isEmpty() || body.length()>20_000) throw new ApiException(400,"小票文字为空或过长 / Receipt text is empty or too long");
+        if(usageService!=null) usageService.checkDailyQuota(user, AiUsageService.FEATURE_RECEIPT_TEXT);
         if(!slots.tryAcquire()) throw new ApiException(429,"识别繁忙，请稍后重试 / Please retry shortly");
         try {
             String prompt=new ClassPathResource("prompts/receipt-text.txt").getContentAsString(StandardCharsets.UTF_8);
-            var recognized=client.completeChain(chain,List.of(Map.of("role","user","content",prompt+body)),this::parse).value();
-            return normalize(recognized,user);
+            long started=System.currentTimeMillis();
+            var completion=client.completeChain(chain,List.of(Map.of("role","user","content",prompt+body)),this::parse);
+            if(usageService!=null) usageService.record(user, AiUsageService.FEATURE_RECEIPT_TEXT, AiRoutes.RECEIPT_TEXT, completion.provider(), completion.model(), completion.usage(), System.currentTimeMillis()-started);
+            return normalize(completion.value(),user);
         } catch(ApiException e){throw e;} catch(Exception e){throw new ApiException(502,"识别失败，请重试 / Recognition failed; please retry",e);}
         finally {slots.release();}
     }

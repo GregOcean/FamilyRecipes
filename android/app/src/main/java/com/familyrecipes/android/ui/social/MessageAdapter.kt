@@ -86,11 +86,22 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             bubble.addView(image,LinearLayout.LayoutParams(dp(128),dp(128)))
             Glide.with(image).load(MediaImages.model(message.content)).signature(ObjectKey(currentUserId)).fitCenter().into(image)
         }else if(link!=null){
-            val prep=message.content.trimStart().startsWith("备菜")
-            val kind=if(link.kind=="staple")R.string.staples_title else if(link.kind=="meal")R.string.menu_title else if(link.kind=="recipe")R.string.chat_recipe else if(prep)R.string.chat_prep else R.string.chat_order
-            val icon=if(link.kind=="recipe")R.drawable.ic_book_outline else if(prep)R.drawable.ic_ui_prep else R.drawable.ic_ui_order
-            val accent=if(link.kind=="recipe")Ui.blue else c.getColor(if(prep)R.color.message_group_icon else R.color.message_reminder_icon)
-            val tint=if(link.kind=="recipe")Ui.pale else c.getColor(if(prep)R.color.message_group_bg else R.color.message_reminder_bg)
+            val trimmedContent=message.content.trimStart()
+            val prep=trimmedContent.startsWith("备菜") || trimmedContent.startsWith("Prep",ignoreCase=true)
+            val kind=when(link.kind){
+                "staple" -> R.string.staples_title
+                "memo" -> R.string.chat_memo_title
+                "meal" -> R.string.menu_title
+                "recipe" -> R.string.chat_recipe
+                else -> if(prep)R.string.chat_prep else R.string.chat_order
+            }
+            val icon=when(link.kind){
+                "recipe" -> R.drawable.ic_book_outline
+                "memo" -> R.drawable.ic_tag_note
+                else -> if(prep)R.drawable.ic_ui_prep else R.drawable.ic_ui_order
+            }
+            val accent=if(link.kind=="recipe")Ui.blue else if(link.kind=="memo")Ui.primaryDark else c.getColor(if(prep)R.color.message_group_icon else R.color.message_reminder_icon)
+            val tint=if(link.kind=="recipe" || link.kind=="memo")Ui.pale else c.getColor(if(prep)R.color.message_group_bg else R.color.message_reminder_bg)
             bubble.background=GradientDrawable().apply{setColor(Ui.surface);cornerRadius=dp(20).toFloat();setStroke(dp(1),c.getColor(R.color.outline))}
             val header=Ui.row(c).apply{
                 setPadding(dp(8),dp(4),dp(8),dp(4))
@@ -100,8 +111,19 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             header.addView(Ui.text(c,c.getString(kind),12f,true).apply{setTextColor(accent);setPadding(0,0,0,0)},LinearLayout.LayoutParams(-2,-2))
             bubble.addView(header,LinearLayout.LayoutParams(-2,-2))
             val lines=message.content.replace(ChatContent.linkPattern,"").trim().lines().filter{it.isNotBlank()}
-            val title=lines.firstOrNull().orEmpty().removePrefix("菜谱：").removePrefix("点菜：").removePrefix("备菜：").removePrefix("安排菜单：").ifBlank{c.getString(kind)}
+            val title=lines.firstOrNull().orEmpty()
+                .replace(Regex("^(菜谱|点菜|备菜|安排菜单|公告板|Recipe|Order|Prep|Menu|Board)[：:]\\s*",RegexOption.IGNORE_CASE),"")
+                .ifBlank{c.getString(kind)}
             bubble.addView(Ui.text(c,title,17f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,dp(8),0,dp(6))},LinearLayout.LayoutParams(-1,-2))
+            if(link.kind=="memo" && lines.size>1){
+                bubble.addView(Ui.text(c,lines.drop(1).joinToString(" · "),14.5f).apply{
+                    setTextColor(Ui.ink)
+                    maxLines=4
+                    ellipsize=android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(10),dp(7),dp(10),dp(7))
+                    background=GradientDrawable().apply{setColor(Ui.surfaceAlt);cornerRadius=dp(10).toFloat()}
+                },LinearLayout.LayoutParams(-1,-2))
+            }
             if(link.kind=="staple"){
                 val url=lines.firstOrNull{line->
                     (line.startsWith("https://")||line.startsWith("http://")) &&
@@ -132,13 +154,20 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             val divider=View(c).apply{setBackgroundColor(Ui.outline);alpha=0.5f}
             bubble.addView(divider,LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(8);bottomMargin=dp(6)})
             val footer=Ui.row(c)
-            footer.addView(Ui.text(c,c.getString(if(link.kind=="staple")R.string.staple_open else if(link.kind=="meal")R.string.social_open_meal else R.string.social_open_recipe),13f,true).apply{setTextColor(accent);setPadding(0,0,dp(4),0)},LinearLayout.LayoutParams(0,-2,1f))
+            val openLabel = when(link.kind){
+                "staple" -> R.string.staple_open
+                "memo" -> R.string.social_open_memo
+                "meal" -> R.string.social_open_meal
+                else -> R.string.social_open_recipe
+            }
+            footer.addView(Ui.text(c,c.getString(openLabel),13f,true).apply{setTextColor(accent);setPadding(0,0,dp(4),0)},LinearLayout.LayoutParams(0,-2,1f))
             footer.addView(Ui.text(c,"›",20f).apply{setTextColor(accent);setPadding(0,0,0,0)})
             bubble.addView(footer,LinearLayout.LayoutParams(-1,-2))
             bubble.isFocusable=true
             bubble.setOnClickListener{
                 if(message.id==null)pendingAction(message)
                 else if(link.kind=="staple")c.startActivity(Intent(c,com.familyrecipes.android.ui.fridge.StaplesActivity::class.java).putExtra("staple_id",link.id))
+                else if(link.kind=="memo")c.startActivity(Intent(c,com.familyrecipes.android.ui.MainActivity::class.java).putExtra("navigate_to","meals").putExtra("kitchen_id",link.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 else if(link.kind=="meal")c.startActivity(Intent(c,MealEditorActivity::class.java).putExtra("meal_id",link.id))
                 else c.startActivity(Intent(c,RecipeDetailActivity::class.java).putExtra("recipe_id",link.id))
             }

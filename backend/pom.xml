@@ -14,7 +14,7 @@
 
     <groupId>com.familyrecipes</groupId>
     <artifactId>backend</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <name>FamilyRecipes Backend</name>
     <description>家庭菜谱管理系统后端服务</description>
 

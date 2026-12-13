@@ -1,5 +1,6 @@
 package com.familyrecipes.ai;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,8 +40,19 @@ public class ChatCompletionClient {
         T parse(String content) throws Exception;
     }
 
+    public record TokenUsage(int promptTokens, int completionTokens, int totalTokens, boolean estimated) {
+        public static TokenUsage empty() {
+            return new TokenUsage(0, 0, 0, true);
+        }
+    }
+
+    public record RawCompletion(String content, TokenUsage usage) {}
     public record Attempt(String provider, String model, int status, long millis, String error) {}
-    public record Completion<T>(T value, String provider, String model, List<Attempt> attempts) {}
+    public record Completion<T>(T value, String provider, String model, List<Attempt> attempts, TokenUsage usage) {
+        public Completion(T value, String provider, String model, List<Attempt> attempts) {
+            this(value, provider, model, attempts, TokenUsage.empty());
+        }
+    }
 
     public static class AiProviderException extends Exception {
         private final int status;
@@ -69,6 +81,10 @@ public class ChatCompletionClient {
     }
 
     public String complete(AiModelRoute route, List<Map<String, Object>> messages) throws Exception {
+        return completeWithUsage(route, messages).content();
+    }
+
+    public RawCompletion completeWithUsage(AiModelRoute route, List<Map<String, Object>> messages) throws Exception {
         if (!route.configured()) throw new IllegalStateException("AI route is not configured");
         route.validateEndpoint();
         URI uri = URI.create(route.url());
@@ -80,21 +96,72 @@ public class ChatCompletionClient {
         body.put("max_tokens", route.maxTokens());
         if (!route.thinkingType().isBlank()) body.put("thinking", Map.of("type", route.thinkingType()));
         if (!route.reasoningEffort().isBlank()) body.put("reasoning_effort", route.reasoningEffort());
+        String requestPayload = json.writeValueAsString(body);
         var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(route.timeoutSeconds()))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + route.key())
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
+                .POST(HttpRequest.BodyPublishers.ofString(requestPayload)).build();
         var response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new AiProviderException(response.statusCode(), "AI provider HTTP " + response.statusCode());
         }
-        var choice = json.readTree(response.body()).path("choices").path(0);
+        JsonNode root = json.readTree(response.body());
+        var choice = root.path("choices").path(0);
         if ("length".equals(choice.path("finish_reason").asText())) {
             throw new IllegalStateException("AI output truncated");
         }
         String result = choice.path("message").path("content").asText();
         if (result.isBlank()) throw new IllegalStateException("Empty AI response");
-        return result;
+        TokenUsage usage = extractUsage(root.path("usage"), messages, result);
+        return new RawCompletion(result, usage);
+    }
+
+    static TokenUsage extractUsage(JsonNode usageNode, List<Map<String, Object>> messages, String output) {
+        if (usageNode != null && usageNode.isObject()) {
+            int prompt = usageNode.path("prompt_tokens").asInt(0);
+            int completion = usageNode.path("completion_tokens").asInt(0);
+            int total = usageNode.path("total_tokens").asInt(prompt + completion);
+            if (total > 0) {
+                if (prompt == 0 && completion > 0) prompt = Math.max(0, total - completion);
+                if (completion == 0 && prompt > 0) completion = Math.max(0, total - prompt);
+                return new TokenUsage(prompt, completion, total, false);
+            }
+        }
+        int estPrompt = estimateMessagesTokens(messages);
+        int estCompletion = estimateTextTokens(output);
+        return new TokenUsage(estPrompt, estCompletion, estPrompt + estCompletion, true);
+    }
+
+    private static int estimateMessagesTokens(List<Map<String, Object>> messages) {
+        if (messages == null) return 0;
+        int sum = 0;
+        for (Map<String, Object> m : messages) {
+            Object content = m.get("content");
+            if (content instanceof String s) {
+                sum += estimateTextTokens(s) + 4;
+            } else if (content instanceof List<?> parts) {
+                for (Object part : parts) {
+                    if (part instanceof Map<?, ?> map) {
+                        Object type = map.get("type");
+                        if ("image_url".equals(type)) sum += 765; // typical vision tile token budget
+                        else if (map.get("text") != null) sum += estimateTextTokens(map.get("text").toString());
+                    }
+                }
+                sum += 4;
+            }
+        }
+        return Math.max(1, sum);
+    }
+
+    static int estimateTextTokens(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        int cjk = 0, ascii = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c > 0x7F) cjk++;
+            else ascii++;
+        }
+        return Math.max(1, (int) Math.ceil(cjk * 1.15 + ascii / 3.8));
     }
 
     /**
@@ -116,13 +183,14 @@ public class ChatCompletionClient {
             }
             long started = System.currentTimeMillis();
             try {
-                String content = complete(route, messages);
-                T value = parser.parse(content);
-                attempts.add(new Attempt(route.name(), route.model(), 200, System.currentTimeMillis() - started, ""));
+                RawCompletion raw = completeWithUsage(route, messages);
+                T value = parser.parse(raw.content());
+                long elapsed = System.currentTimeMillis() - started;
+                attempts.add(new Attempt(route.name(), route.model(), 200, elapsed, ""));
                 cooldownUntil.remove(route.cacheKey());
-                log.info("AI route succeeded provider={} model={} ms={} attempts={}",
-                        route.name(), route.model(), System.currentTimeMillis() - started, attempts.size());
-                return new Completion<>(value, route.name(), route.model(), List.copyOf(attempts));
+                log.info("AI route succeeded provider={} model={} tokens={} ms={} attempts={}",
+                        route.name(), route.model(), raw.usage().totalTokens(), elapsed, attempts.size());
+                return new Completion<>(value, route.name(), route.model(), List.copyOf(attempts), raw.usage());
             } catch (Exception e) {
                 last = e;
                 int status = e instanceof AiProviderException p ? p.status() : 0;

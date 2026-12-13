@@ -39,7 +39,7 @@ class ManagementActivity : AppCompatActivity() {
                 if(groupsMode){
                     root.addView(Ui.text(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_117723f7be),15f))
                     root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_88fdfcc249),true){startActivity(Intent(this@ManagementActivity,CreateGroupActivity::class.java))})
-                    groups.forEach{g->root.addView(Ui.entry(this@ManagementActivity,g.name,resources.getQuantityString(com.familyrecipes.android.R.plurals.social_member_count,g.memberCount?:1,g.memberCount?:1),if(g.personal)com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups){startActivity(Intent(this@ManagementActivity,GroupSettingsActivity::class.java).putExtra("group_id",g.id))})}
+                    groups.forEach{g->root.addView(Ui.entry(this@ManagementActivity,UiStrings.kitchenName(g.name),resources.getQuantityString(com.familyrecipes.android.R.plurals.social_member_count,g.memberCount?:1,g.memberCount?:1),if(g.personal)com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups){startActivity(Intent(this@ManagementActivity,GroupSettingsActivity::class.java).putExtra("group_id",g.id))})}
                 } else {
                     root.addView(Ui.text(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_3392783de7),15f))
                     if(groups.any{it.managerId==PreferenceManager.userId && !it.personal})root.addView(Ui.button(this@ManagementActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_36d00ad97b),true){startActivity(Intent(this@ManagementActivity,KitchenEditorActivity::class.java))})
@@ -47,8 +47,8 @@ class ManagementActivity : AppCompatActivity() {
                     if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
                     kitchens.forEach{k->
                         val card=Ui.card(this@ManagementActivity)
-                        card.addView(Ui.text(this@ManagementActivity,k.name,20f,true))
-                        card.addView(Ui.text(this@ManagementActivity,getString(com.familyrecipes.android.R.string.kitchen_group_label,k.groupName.orEmpty()),15f))
+                        card.addView(Ui.text(this@ManagementActivity,UiStrings.kitchenName(k.name),20f,true))
+                        card.addView(Ui.text(this@ManagementActivity,getString(com.familyrecipes.android.R.string.kitchen_group_label,UiStrings.kitchenName(k.groupName.orEmpty())),15f))
                         val switch=Ui.button(this@ManagementActivity,if(k.id==PreferenceManager.currentKitchenId)UiStrings.s(com.familyrecipes.android.R.string.ui_33f8952802) else UiStrings.s(com.familyrecipes.android.R.string.ui_bde123ec96)){
                             if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@button}
                             PreferenceManager.saveCurrentKitchen(k.id,k.name);PreferenceManager.currentGroupId=k.groupId
@@ -160,7 +160,7 @@ class GroupSettingsActivity:AppCompatActivity(){
                 root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.social_linked_kitchens),20f,true).apply{setPadding(0,dp(14),0,dp(2))})
                 val ownKitchens=Ui.data(ApiClient.getAccountService(account).getKitchens()).filter{it.groupId==groupId}
                 if(account!=com.familyrecipes.android.data.local.LocalStore.account){finish();return@launch}
-                ownKitchens.forEach{k->root.addView(Ui.text(this@GroupSettingsActivity,k.name,17f))}
+                ownKitchens.forEach{k->root.addView(Ui.text(this@GroupSettingsActivity,UiStrings.kitchenName(k.name),17f))}
                 root.addView(Ui.text(this@GroupSettingsActivity,s(com.familyrecipes.android.R.string.group_personal_space_kitchen_hint),14f))
                 return@launch
             }

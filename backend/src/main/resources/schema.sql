@@ -462,13 +462,41 @@ CREATE TABLE meal_arrangement (
  title VARCHAR(100) NOT NULL,
  meal_date DATE NULL,
  meal VARCHAR(20) NULL,
+ ink_color VARCHAR(16) NULL,
+ responder_id BIGINT NULL,
+ responder_name VARCHAR(60) NULL,
  dishes JSON NOT NULL,
  shopping JSON NOT NULL,
  source_id BIGINT NULL,
  revision INT NOT NULL DEFAULT 1,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
- INDEX idx_meal_owner(owner_id,updated_at)
+ INDEX idx_meal_owner(owner_id,updated_at),
+ INDEX idx_meal_kitchen_slot(kitchen_id,meal_date,meal)
+);
+CREATE TABLE IF NOT EXISTS kitchen_memo (
+ kitchen_id BIGINT PRIMARY KEY,
+ content TEXT NOT NULL,
+ spans_json TEXT NULL,
+ pen_key VARCHAR(20) NOT NULL DEFAULT 'charcoal',
+ updated_by BIGINT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS user_feedback (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ user_id BIGINT NULL,
+ category VARCHAR(24) NOT NULL DEFAULT 'bug',
+ content TEXT NOT NULL,
+ images_json TEXT NULL,
+ contact VARCHAR(120) NULL,
+ app_version VARCHAR(40) NULL,
+ device_info VARCHAR(160) NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'open',
+ admin_reply TEXT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_feedback_user_time(user_id, created_at),
+ INDEX idx_feedback_status_time(status, created_at)
 );
 CREATE TABLE meal_share (
  meal_id BIGINT NOT NULL, group_id BIGINT NOT NULL,
@@ -662,6 +690,8 @@ CREATE TABLE IF NOT EXISTS ai_provider (
     `max_tokens` INT NOT NULL DEFAULT 4096,
     `reasoning_effort` VARCHAR(20) NOT NULL DEFAULT '',
     `thinking_type` VARCHAR(20) NOT NULL DEFAULT '',
+    `input_price_per_million` DECIMAL(10,4) NOT NULL DEFAULT 0.0000,
+    `output_price_per_million` DECIMAL(10,4) NOT NULL DEFAULT 0.0000,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_ai_provider_route_name` (`route`,`name`),
@@ -753,3 +783,24 @@ CREATE TABLE IF NOT EXISTS `recipe_restaurant_link` (
     KEY `idx_restaurant_link_recipe` (`recipe_id`, `sort_order`, `id`),
     CONSTRAINT `fk_restaurant_link_recipe` FOREIGN KEY (`recipe_id`) REFERENCES `recipe` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜谱关联的外部饭店/外卖链接（仅自己、好友、同群成员可见）';
+
+-- 用户级 AI Agent Token 与费用账本
+CREATE TABLE IF NOT EXISTS `ai_usage_log` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `user_id` BIGINT NULL,
+    `feature` VARCHAR(40) NOT NULL,
+    `route` VARCHAR(40) NOT NULL DEFAULT '',
+    `provider_name` VARCHAR(80) NOT NULL DEFAULT '',
+    `model` VARCHAR(100) NOT NULL DEFAULT '',
+    `prompt_tokens` INT NOT NULL DEFAULT 0,
+    `completion_tokens` INT NOT NULL DEFAULT 0,
+    `total_tokens` INT NOT NULL DEFAULT 0,
+    `estimated_cost` DECIMAL(12, 6) NOT NULL DEFAULT 0.000000,
+    `currency` VARCHAR(8) NOT NULL DEFAULT 'CNY',
+    `latency_ms` INT NOT NULL DEFAULT 0,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'ok',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY `idx_ai_usage_user_time` (`user_id`, `created_at`),
+    KEY `idx_ai_usage_feature_time` (`feature`, `created_at`),
+    KEY `idx_ai_usage_time` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户级AI Agent Token与费用账本';

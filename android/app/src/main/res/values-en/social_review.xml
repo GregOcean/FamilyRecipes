@@ -80,7 +80,7 @@
     <string name="member_preferences_self_recorded">Recorded by member</string>
     <string name="member_preferences_recorded_by">Recorded by %1$s</string>
     <string name="member_preferences_add_like">Add like</string>
-    <string name="member_preferences_add_avoid">Add avoid</string>
+    <string name="member_preferences_add_avoid">Add dislike</string>
     <string name="member_preferences_ingredient_hint">Ingredient, e.g. cilantro</string>
     <string name="member_preferences_note_hint">Note, e.g. only a little / allergy</string>
     <string name="member_preferences_saved">Saved</string>

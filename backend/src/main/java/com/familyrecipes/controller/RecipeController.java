@@ -30,6 +30,8 @@ public class RecipeController {
     
     @Autowired
     private ExternalLinkParseService externalLinkParseService;
+    @Autowired
+    private com.familyrecipes.ai.RecipeAgentService recipeAgentService;
 
     @Autowired private com.familyrecipes.mapper.RecommendationMapper recommendations;
     @Autowired private com.familyrecipes.service.KitchenService kitchens;
@@ -123,6 +125,40 @@ public class RecipeController {
     public Result<Recipe> quickCreate(@RequestBody QuickRecipeRequest body, HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
         return Result.success(recipeService.quickCreate(body.name, body.note, body.kitchenId, userId));
+    }
+
+    /** AI Agent 单道菜谱文字智能整理：输入一大段自由文本，结构化提取菜名、食材、步骤、标签与链接，并记录用户 Token/费用。 */
+    @PostMapping("/ai-parse")
+    public Result<com.familyrecipes.ai.RecipeAgentService.ParsedRecipeDraft> aiParseRecipe(
+            @RequestBody AiParseRecipeRequest body, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        return Result.success(recipeAgentService.parseFromText(userId, body == null ? null : body.getText()));
+    }
+
+    /** 获取当前用户可标记「爱吃」的家庭成员列表（支持批量标记）。 */
+    @GetMapping("/family-members")
+    public Result<List<com.familyrecipes.service.RecipeLikeService.GroupLikeMember>> familyMembers(
+            @RequestParam(required = false) Long kitchenId, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        return Result.success(recipeLikeService.familyMembers(kitchenId, userId));
+    }
+
+    /** 多选菜谱批量操作：批量标记家人爱吃 / 批量收藏 / 批量标为我会做。 */
+    @PostMapping("/batch-action")
+    public Result<java.util.Map<String, Object>> batchAction(
+            @RequestBody BatchRecipeActionRequest body, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        if (body == null || body.getAction() == null) {
+            throw new com.familyrecipes.common.ApiException(400, "请选择批量操作类型");
+        }
+        boolean val = body.getValue() == null || body.getValue();
+        int updated = switch (body.getAction()) {
+            case "like_for" -> recipeLikeService.batchLikeFor(userId, body.getRecipeIds(), body.getTargetUserIds(), val);
+            case "favorite" -> recipeService.batchSetFavorite(userId, body.getRecipeIds(), val);
+            case "known" -> recipeService.batchSetKnown(userId, body.getRecipeIds(), val);
+            default -> throw new com.familyrecipes.common.ApiException(400, "不支持的批量操作类型");
+        };
+        return Result.success(java.util.Map.of("updated", updated));
     }
 
     /**
@@ -408,6 +444,19 @@ public class RecipeController {
         private String name;
         private String note;
         private Long kitchenId;
+    }
+
+    @Data
+    static class AiParseRecipeRequest {
+        private String text;
+    }
+
+    @Data
+    static class BatchRecipeActionRequest {
+        private List<Long> recipeIds;
+        private String action;
+        private List<Long> targetUserIds;
+        private Boolean value;
     }
     
     public static class ParseLinkRequest {

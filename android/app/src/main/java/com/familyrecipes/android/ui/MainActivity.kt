@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recipeSearch: TextView
     private lateinit var inventorySearch: EditText
     private lateinit var messageSearch: EditText
+    private lateinit var stockScanBtn: androidx.appcompat.widget.AppCompatImageButton
+    private lateinit var messageScanBtn: androidx.appcompat.widget.AppCompatImageButton
     private lateinit var headerSpacer: android.view.View
     private lateinit var mealOrderTab: com.google.android.material.button.MaterialButton
     private lateinit var mealPrepTab: com.google.android.material.button.MaterialButton
@@ -49,10 +51,18 @@ class MainActivity : AppCompatActivity() {
     private var pendingLaunch: Intent? = null
     private var pendingNeedsKitchen = false
     private var pendingSources: String? = null
+    private var pendingStorageFilter: String? = null
+    private val notificationPermission =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { _ ->
+            (supportFragmentManager.findFragmentByTag("main:messages") as? MessageFragment)?.refreshNotificationState()
+        }
     private var kitchenJob: Job? = null
     private var selected = "recipes"
     private var lastBackAt = 0L
-    private var mealTab = "prep"
+    private var mealTab = "fridge"
+    private lateinit var mealModeSwitch: LinearLayout
+    private lateinit var mealFridgeSeg: TextView
+    private lateinit var mealListSeg: TextView
     private var currentKitchenName = UiStrings.s(com.familyrecipes.android.R.string.ui_056b3fdd26)
 
     override fun onCreate(state: Bundle?) {
@@ -62,7 +72,7 @@ class MainActivity : AppCompatActivity() {
         pendingLaunch = state?.getParcelable("pending_launch")
         pendingNeedsKitchen = state?.getBoolean("pending_kitchen") ?: false
         pendingSources = state?.getString("pending_sources")
-        mealTab = if (state?.getString("meal_tab") == "order") "order" else "prep"
+        mealTab = if (state?.getString("meal_tab") == "list") "list" else "fridge"
         drawer = DrawerLayout(this)
         val shell = Ui.box(this, 0)
         val top =
@@ -208,22 +218,82 @@ class MainActivity : AppCompatActivity() {
             }
         })
         top.addView(messageSearch, LinearLayout.LayoutParams(0, 40.dp(), 1f).apply { marginEnd = 4.dp() })
+        stockScanBtn = androidx.appcompat.widget.AppCompatImageButton(this).apply {
+            setImageResource(R.drawable.ic_scan_square)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.iconColor(R.drawable.ic_scan_square))
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_paper_pill)
+            setPadding(9.dp(), 9.dp(), 9.dp(), 9.dp())
+            contentDescription = getString(R.string.scan_receipt_quick)
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                openAuthorized(Intent(this@MainActivity, ReceiptActivity::class.java).putExtra("mode", "receipt"), true)
+            }
+        }
+        top.addView(stockScanBtn, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            marginEnd = 4.dp()
+        })
+        messageScanBtn = androidx.appcompat.widget.AppCompatImageButton(this).apply {
+            setImageResource(R.drawable.ic_scan_qr)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.iconColor(R.drawable.ic_scan_qr))
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_paper_pill)
+            setPadding(9.dp(), 9.dp(), 9.dp(), 9.dp())
+            contentDescription = getString(R.string.scan_friend_quick)
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.social.ScanQRActivity::class.java))
+            }
+        }
+        top.addView(messageScanBtn, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            marginEnd = 4.dp()
+        })
         headerSpacer = android.view.View(this)
         top.addView(headerSpacer, LinearLayout.LayoutParams(0, 1, 1f))
-        mealOrderTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_d85522beda)) { switchMealTab("order") }.apply {
-            isAllCaps=false;textSize=13f;minWidth=0;minimumWidth=0;minHeight=0;minimumHeight=0
-            cornerRadius=24.dp()
-            setPadding(12.dp(),0,12.dp(),0)
+        mealOrderTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_d85522beda)) { switchMealTab("fridge") }.apply {
             visibility=android.view.View.GONE
         }
-        mealPrepTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_90e2746c75)) { switchMealTab("prep") }.apply {
-            isAllCaps=false;textSize=13f;minWidth=0;minimumWidth=0;minHeight=0;minimumHeight=0
-            cornerRadius=24.dp()
-            setPadding(12.dp(),0,12.dp(),0)
+        mealPrepTab = Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_90e2746c75)) { switchMealTab("list") }.apply {
             visibility=android.view.View.GONE
         }
-        top.addView(mealPrepTab, LinearLayout.LayoutParams(0, 38.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=3.dp() })
-        top.addView(mealOrderTab, LinearLayout.LayoutParams(0, 38.dp(), 1f).apply { gravity=Gravity.CENTER_VERTICAL; marginEnd=8.dp() })
+        // 「安排」顶栏右侧双段式视图切换：[ 🧊 冰箱门 | 📋 备菜单 ]
+        mealModeSwitch = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(2.dp(), 2.dp(), 2.dp(), 2.dp())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.surface)
+                cornerRadius = 18.dp().toFloat()
+                setStroke(1.dp(), Ui.outline)
+            }
+            visibility = android.view.View.GONE
+        }
+        mealFridgeSeg = TextView(this).apply {
+            text = getString(R.string.meal_tab_fridge_door)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            paint.isFakeBoldText = true
+            setPadding(10.dp(), 0, 10.dp(), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { switchMealTab("fridge") }
+        }
+        mealListSeg = TextView(this).apply {
+            text = getString(R.string.meal_tab_prep_list)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            paint.isFakeBoldText = true
+            setPadding(10.dp(), 0, 10.dp(), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { switchMealTab("list") }
+        }
+        mealModeSwitch.addView(mealFridgeSeg, LinearLayout.LayoutParams(-2, -1))
+        mealModeSwitch.addView(mealListSeg, LinearLayout.LayoutParams(-2, -1))
+        top.addView(mealModeSwitch, LinearLayout.LayoutParams(-2, 36.dp()).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            marginEnd = 2.dp()
+        })
         avatar=FrameLayout(this).apply {
             contentDescription=getString(R.string.ui_c32eedbf88)
             isFocusable=true
@@ -244,64 +314,72 @@ class MainActivity : AppCompatActivity() {
             setMargins(10.dp(), 2.dp(), 10.dp(), 4.dp())
         })
         drawer.addView(shell, DrawerLayout.LayoutParams(-1, -1))
-        val panel = Ui.box(this,12)
-        fun section(label: String) {
-            panel.addView(Ui.text(this, label, 13f, true).apply {
-                setTextColor(Ui.muted)
-                setPadding(8.dp(), 14.dp(), 8.dp(), 6.dp())
-            })
-        }
-        fun entry(title: String, icon: Int, action: () -> Unit) {
-            panel.addView(Ui.entry(this, title, "", icon) {
+        val panel = Ui.box(this, 14)
+        panel.addView(Ui.text(this, getString(R.string.app_name), 19f, true).apply {
+            setPadding(4.dp(), 6.dp(), 4.dp(), 2.dp())
+        })
+        fun addDrawerRow(card: LinearLayout, titleRes: Int, icon: Int, showDivider: Boolean = true, action: () -> Unit) {
+            card.addView(Ui.groupRow(this, getString(titleRes), "", icon, showDivider = showDivider) {
                 drawer.closeDrawers()
                 action()
             })
         }
-        section(getString(R.string.nav_section_family))
-        entry(getString(R.string.nav_friend_invites), R.drawable.ic_friends) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.social.FriendsListActivity::class.java))
-        }
-        entry(UiStrings.s(com.familyrecipes.android.R.string.nav_kitchen), R.drawable.ic_ui_kitchen) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.settings.ManagementActivity::class.java))
-        }
-        entry(UiStrings.s(com.familyrecipes.android.R.string.nav_groups), R.drawable.ic_groups) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.settings.ManagementActivity::class.java).putExtra("groups", true))
-        }
-        section(getString(R.string.nav_section_mine))
-        entry(R.string.my_recipes.let { getString(it) }, R.drawable.ic_book_outline) {
-            pendingSources = "created"
-            if (!PreferenceManager.isLoggedIn()) {
-                pendingPage = "recipes"
-                showPage("profile")
-            } else showPage("recipes")
-        }
-        entry(getString(com.familyrecipes.android.R.string.cooking_records_title), R.drawable.ic_clock_filled) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))
-        }
-        entry(getString(R.string.preferences_title), R.drawable.ic_tag_note) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
-        }
-        entry(getString(com.familyrecipes.android.R.string.achievements_title), R.drawable.ic_trophy) {
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))
-        }
-        entry(UiStrings.s(com.familyrecipes.android.R.string.ui_5ac95e3cdd), R.drawable.ic_history) {
-            startActivity(Intent(this, com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))
-        }
-        entry(getString(R.string.nav_my_orders), R.drawable.ic_ui_order) {
-            mealTab = "order"
-            showPage("meals")
-        }
-        entry(getString(R.string.nav_my_prep), R.drawable.ic_ui_prep) {
-            mealTab = "prep"
-            showPage("meals")
-        }
-        section(getString(R.string.nav_section_learn))
-        entry(getString(R.string.learning_beginner), R.drawable.ic_book_outline) {
-            startActivity(Intent(this, com.familyrecipes.android.ui.settings.LearningActivity::class.java).putExtra("section", "beginner"))
-        }
-        entry(getString(R.string.learning_advanced), R.drawable.ic_recommend) {
-            startActivity(Intent(this, com.familyrecipes.android.ui.settings.LearningActivity::class.java).putExtra("section", "advanced"))
-        }
+
+        // 与「我的」页面严格保持同一套三段式分组、排序与命名
+        panel.addView(Ui.sectionHeader(this, getString(R.string.section_my_cooking)))
+        panel.addView(Ui.groupCard(this).apply {
+            addDrawerRow(this, R.string.menu_my_recipes, R.drawable.ic_book_outline) {
+                pendingSources = "created"
+                if (!PreferenceManager.isLoggedIn()) {
+                    pendingPage = "recipes"
+                    showPage("profile")
+                } else showPage("recipes")
+            }
+            addDrawerRow(this, R.string.menu_cooking_records, R.drawable.ic_clock_filled) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.recipe.CookingRecordsActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_taste_preferences, R.drawable.ic_tag_note) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.profile.PreferencesActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_achievements, R.drawable.ic_trophy) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.profile.AchievementsActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_browse_history, R.drawable.ic_history, showDivider = false) {
+                startActivity(Intent(this@MainActivity, com.familyrecipes.android.ui.recipe.RecipeHistoryActivity::class.java))
+            }
+        })
+
+        panel.addView(Ui.sectionHeader(this, getString(R.string.section_family_space)))
+        panel.addView(Ui.groupCard(this).apply {
+            addDrawerRow(this, R.string.menu_friends, R.drawable.ic_friends) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.social.FriendsListActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_groups, R.drawable.ic_groups) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.settings.ManagementActivity::class.java).putExtra("groups", true))
+            }
+            addDrawerRow(this, R.string.menu_kitchens, R.drawable.ic_ui_kitchen, showDivider = false) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.settings.ManagementActivity::class.java))
+            }
+        })
+
+        panel.addView(Ui.sectionHeader(this, getString(R.string.section_tools_system)))
+        panel.addView(Ui.groupCard(this).apply {
+            addDrawerRow(this, R.string.menu_batch_import, R.drawable.ic_import_json) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.importer.ImportActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_ai_usage, R.drawable.ic_recommend) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.profile.AiUsageActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_recently_deleted, R.drawable.ic_ui_draft) {
+                openAuthorized(Intent(this@MainActivity, com.familyrecipes.android.ui.profile.RecentlyDeletedActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_guide, R.drawable.ic_recipe_open_book) {
+                startActivity(Intent(this@MainActivity, com.familyrecipes.android.ui.settings.LearningActivity::class.java))
+            }
+            addDrawerRow(this, R.string.menu_bug_report, R.drawable.ic_message, showDivider = false) {
+                startActivity(Intent(this@MainActivity, com.familyrecipes.android.ui.settings.FeedbackActivity::class.java))
+            }
+        })
         fun bottomAction(label: String, icon: Int, action: () -> Unit): LinearLayout {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -358,10 +436,14 @@ class MainActivity : AppCompatActivity() {
             DrawerLayout.LayoutParams(
                 minOf(272.dp(), (resources.displayMetrics.widthPixels * 0.78f).toInt()), -1, Gravity.START))
         setContentView(drawer)
+        intent.getLongExtra("kitchen_id", 0L).takeIf { it > 0L }?.let { kid ->
+            PreferenceManager.currentKitchenId = kid
+        }
         selected =
             state?.getString("page")
                 ?: when (intent.getStringExtra("navigate_to")) {
                     "fridge" -> "stock"
+                    "meals" -> "meals"
                     "message" -> "messages"
                     "profile" -> "profile"
                     else -> "recipes"
@@ -442,7 +524,7 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 val fridge = supportFragmentManager.findFragmentByTag("main:stock") as? FridgeFragment
-                if (fridge?.exitSelection() == true) {
+                if (fridge?.exitSelection() == true || fridge?.exitStaplesMode() == true) {
                     lastBackAt = SystemClock.elapsedRealtime()
                     return
                 }
@@ -466,10 +548,18 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getLongExtra("kitchen_id", 0L).takeIf { it > 0L }?.let { kid ->
+            PreferenceManager.currentKitchenId = kid
+            initializeKitchen()
+        }
         when(intent.getStringExtra("navigate_to")) {
             "profile" -> showPage("profile")
             "message" -> showPage("messages")
             "fridge" -> showPage("stock")
+            "meals" -> {
+                switchMealTab("fridge")
+                showPage("meals")
+            }
             "recipes" -> showPage("recipes")
         }
         applySearchIntent(intent)
@@ -488,7 +578,65 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume(){super.onResume();lastBackAt=0;if(::kitchenLabel.isInitialized)initializeKitchen()
-        com.familyrecipes.android.ui.profile.AchievementCelebration.maybeShow(this)}
+        com.familyrecipes.android.ui.profile.AchievementCelebration.maybeShow(this)
+        maybePromptNotifications()}
+
+    /** 群聊消息默认尽量开启：首次登录后主动弹出系统通知授权（或一次性温和引导框），也可从消息页横幅一键开启。 */
+    private fun maybePromptNotifications() {
+        if (!PreferenceManager.isLoggedIn()) return
+        if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val prefs = getSharedPreferences("message-permission", 0)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)) {
+            prefs.edit().putBoolean("asked", true).apply()
+            window.decorView.postDelayed({
+                if (!isFinishing && !isDestroyed && PreferenceManager.isLoggedIn()) {
+                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }, 450)
+            return
+        }
+        val guideKey = "guide_shown:${PreferenceManager.userId}"
+        if (!prefs.getBoolean(guideKey, false)) {
+            prefs.edit().putBoolean(guideKey, true).apply()
+            window.decorView.postDelayed({
+                if (!isFinishing && !isDestroyed &&
+                    PreferenceManager.isLoggedIn() &&
+                    !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+                ) {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.notify_prompt_title)
+                        .setMessage(R.string.notify_prompt_body)
+                        .setPositiveButton(R.string.notify_prompt_enable) { _, _ -> requestEnableNotifications() }
+                        .setNegativeButton(R.string.update_later, null)
+                        .show()
+                }
+            }, 600)
+        }
+    }
+
+    fun requestEnableNotifications() {
+        if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val prefs = getSharedPreferences("message-permission", 0)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            (!prefs.getBoolean("asked", false) ||
+                androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+                    this, android.Manifest.permission.POST_NOTIFICATIONS))
+        ) {
+            prefs.edit().putBoolean("asked", true).apply()
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            } else {
+                Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")
+                )
+            }
+            startActivity(intent)
+        }
+    }
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
@@ -513,7 +661,11 @@ class MainActivity : AppCompatActivity() {
         updateHeaderLayout()
         val fragment: Fragment =
             when (page) {
-                "stock" -> FridgeFragment()
+                "stock" -> FridgeFragment().apply {
+                    pendingStorageFilter?.let { storage ->
+                        arguments = Bundle().apply { putString("storage", storage) }
+                    }
+                }
                 "meals" -> MealFragment()
                 "messages" -> MessageFragment()
                 "profile" -> ProfileFragment()
@@ -548,6 +700,10 @@ class MainActivity : AppCompatActivity() {
         if(page=="stock") {
             supportFragmentManager.executePendingTransactions()
             val fridge = supportFragmentManager.findFragmentByTag(tag) as? FridgeFragment
+            pendingStorageFilter?.let { storage ->
+                fridge?.applyStorageFilter(storage)
+                pendingStorageFilter = null
+            }
             inventorySearch.setText(fridge?.externalQueryText().orEmpty())
         } else hideKeyboard()
         if(page=="messages") {
@@ -568,38 +724,59 @@ class MainActivity : AppCompatActivity() {
     private fun updateHeaderLayout() {
         recipeSearch.visibility=if(selected=="recipes")android.view.View.VISIBLE else android.view.View.GONE
         inventorySearch.visibility=if(selected=="stock")android.view.View.VISIBLE else android.view.View.GONE
+        stockScanBtn.visibility=if(selected=="stock")android.view.View.VISIBLE else android.view.View.GONE
         messageSearch.visibility=if(selected=="messages")android.view.View.VISIBLE else android.view.View.GONE
-        val showMealTabs = selected == "meals"
-        mealOrderTab.visibility=if(showMealTabs)android.view.View.VISIBLE else android.view.View.GONE
-        mealPrepTab.visibility=if(showMealTabs)android.view.View.VISIBLE else android.view.View.GONE
-        // Pages without a search field or meal tabs use the spacer so the avatar stays at the top right.
-        headerSpacer.visibility=if(selected in setOf("recipes","stock","messages","meals"))android.view.View.GONE else android.view.View.VISIBLE
-        // Show kitchen label for both recipes and stock pages
-        val showKitchen = selected=="recipes" || selected=="stock"
+        messageScanBtn.visibility=if(selected=="messages")android.view.View.VISIBLE else android.view.View.GONE
+        mealOrderTab.visibility=android.view.View.GONE
+        mealPrepTab.visibility=android.view.View.GONE
+        mealModeSwitch.visibility=if(selected=="meals")android.view.View.VISIBLE else android.view.View.GONE
+        // 在「菜谱」「消息」「我的」页保留右上角头像；「库存」让位给最右扫码拓宽搜索栏，「安排」让给「冰箱门|备菜单」切换器
+        avatar.visibility=if(selected in setOf("recipes","messages","profile"))android.view.View.VISIBLE else android.view.View.GONE
+        headerSpacer.visibility=if(selected in setOf("recipes","stock","messages"))android.view.View.GONE else android.view.View.VISIBLE
+        val showKitchen = selected in setOf("recipes", "stock", "meals")
         kitchenLabel.visibility = if(showKitchen) android.view.View.VISIBLE else android.view.View.INVISIBLE
         kitchenLabel.layoutParams=LinearLayout.LayoutParams(if(showKitchen)96.dp() else 0,-2,0f)
         refreshMealTabStyle()
     }
 
-    /** 点菜/备菜由顶部按钮和页面左右滑动共同控制。 */
+    /** 从「安排」冰箱上下门拉手跳到「库存」，自动带上「冷藏」或「冷冻」筛选与对应冰箱内舱背景。 */
+    fun openStockWithStorageFilter(storage: String) {
+        pendingStorageFilter = storage
+        showPage("stock")
+        container.alpha = 0.78f
+        container.translationX = 12.dp().toFloat()
+        container.animate()
+            .alpha(1f)
+            .translationX(0f)
+            .setDuration(210)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+    }
+
+    /** 「安排」顶部切换：fridge（冰箱门拟态视图） | list（备菜单全量状态列表）。 */
     fun switchMealTab(value: String) {
-        mealTab = if (value == "prep") "prep" else "order"
+        mealTab = if (value == "list" || value == "prep") "list" else "fridge"
         refreshMealTabStyle()
         supportFragmentManager.executePendingTransactions()
         (supportFragmentManager.findFragmentByTag("main:meals") as? MealFragment)?.showTab(mealTab)
     }
 
     private fun refreshMealTabStyle() {
-        if (!::mealOrderTab.isInitialized) return
-        listOf(mealOrderTab to "order", mealPrepTab to "prep").forEach { (button, key) ->
-            val active = key == mealTab
-            button.setTextColor(if (active) Ui.onBlue else Ui.ink)
-            button.typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
-            button.backgroundTintList = android.content.res.ColorStateList.valueOf(if (active) Ui.blue else Ui.surface)
-            button.strokeWidth = 1.dp()
-            button.strokeColor = android.content.res.ColorStateList.valueOf(
-                if (active) Ui.primaryDark else Ui.outline)
+        if (!::mealFridgeSeg.isInitialized) return
+        fun styleSeg(tv: TextView, active: Boolean) {
+            if (active) {
+                tv.setTextColor(Ui.onBlue)
+                tv.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Ui.blue)
+                    cornerRadius = 15.dp().toFloat()
+                }
+            } else {
+                tv.setTextColor(Ui.muted)
+                tv.background = null
+            }
         }
+        styleSeg(mealFridgeSeg, mealTab == "fridge")
+        styleSeg(mealListSeg, mealTab == "list")
     }
 
     fun setRecipeSearchQuery(query:String) {
@@ -610,22 +787,92 @@ class MainActivity : AppCompatActivity() {
     private fun openRecipeSearch() {
         supportFragmentManager.executePendingTransactions()
         val recipes=supportFragmentManager.findFragmentByTag("main:recipes") as? RecipeListFragment ?: return
+        val historyPrefs = getSharedPreferences("recipe-search-history", 0)
+        fun readHistory(): List<String> =
+            historyPrefs.getString("recent", "").orEmpty()
+                .split("\n").map { it.trim() }.filter { it.isNotBlank() }.distinct().take(6)
+        fun saveHistory(q: String) {
+            if (q.isBlank()) return
+            val updated = (listOf(q.trim()) + readHistory()).distinct().take(6)
+            historyPrefs.edit().putString("recent", updated.joinToString("\n")).apply()
+        }
+
         val input=Ui.field(this,getString(R.string.recipe_search_short),recipes.currentQuery()).apply {
             setSingleLine(true);imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             filters=arrayOf(android.text.InputFilter.LengthFilter(100))
             selectAll()
         }
-        val box=Ui.box(this,24).apply{
+        val hintsHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 10.dp(), 0, 0)
+        }
+        val recentHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8.dp(), 0, 0)
+        }
+        val box=Ui.box(this,20).apply{
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             addView(input)
+            addView(hintsHost)
+            addView(recentHost)
         }
         val dialog=androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.recipe_search_short).setView(box)
-            .setPositiveButton(R.string.recipe_search_short){_,_->recipes.performSearch(input.text.toString().trim())}
+            .setPositiveButton(R.string.recipe_search_short){_,_->
+                val q = input.text.toString().trim()
+                saveHistory(q)
+                recipes.performSearch(q)
+            }
             .setNeutralButton(R.string.recipe_search_clear){_,_->recipes.performSearch("")}
             .setNegativeButton(android.R.string.cancel,null).create()
+
+        fun buildChipStrip(items: List<Pair<String, String>>): HorizontalScrollView {
+            val hsv = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val row = Ui.row(this).apply { setPadding(0, 4.dp(), 0, 2.dp()) }
+            items.forEach { (label, query) ->
+                val chip = Ui.pillButton(this, label) {
+                    saveHistory(query)
+                    recipes.performSearch(query)
+                    dialog.dismiss()
+                }
+                row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 6.dp() })
+            }
+            hsv.addView(row)
+            return hsv
+        }
+
+        val recents = readHistory()
+        if (recents.isNotEmpty()) {
+            recentHost.addView(Ui.text(this, getString(R.string.recipe_search_recent), 12f, true).apply {
+                setTextColor(Ui.muted)
+            })
+            recentHost.addView(buildChipStrip(recents.map { it to it }))
+        }
+
+        // 异步拉取冰箱现有生鲜、临期食材、公告板关键词与饭点灵感胶囊
+        lifecycleScope.launch {
+            try {
+                val activeKitchenId = if (PreferenceManager.isLoggedIn()) PreferenceManager.currentKitchenId else null
+                val hints = Ui.data(ApiClient.getService().recipeSearchHints(activeKitchenId))
+                if (dialog.isShowing && hints.isNotEmpty()) {
+                    hintsHost.removeAllViews()
+                    hintsHost.addView(Ui.text(this@MainActivity, getString(R.string.recipe_search_inspirations), 12f, true).apply {
+                        setTextColor(Ui.primaryDark)
+                    })
+                    hintsHost.addView(buildChipStrip(hints.map { it.label to it.query }))
+                }
+            } catch (_: Exception) {
+            }
+        }
+
         input.setOnEditorActionListener {_,action,_->
-            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){recipes.performSearch(input.text.toString().trim());dialog.dismiss();true}else false
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){
+                val q = input.text.toString().trim()
+                saveHistory(q)
+                recipes.performSearch(q)
+                dialog.dismiss()
+                true
+            }else false
         }
         dialog.setOnShowListener{input.requestFocus();dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)}
         dialog.show()
@@ -710,19 +957,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAddMenu() {
         val dialog = BottomSheetDialog(this)
-        val box = Ui.box(this)
-        box.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_26bb841878), 23f, true))
+        val box = Ui.box(this, 16)
+        box.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_26bb841878), 19f, true).apply {
+            setPadding(4.dp(), 0, 4.dp(), 8.dp())
+        })
         listOf(
-            Triple(R.string.ui_43589f00eb, R.drawable.ic_ui_produce, "ingredient"),
             Triple(R.string.ui_ad237159d7, R.drawable.ic_book_outline, "recipe"),
+            Triple(R.string.ui_43589f00eb, R.drawable.ic_ui_produce, "ingredient"),
             Triple(R.string.ui_d85522beda, R.drawable.ic_ui_order, "order"),
             Triple(R.string.ui_90e2746c75, R.drawable.ic_ui_prep, "prep")
         ).chunked(2).forEach { pair ->
             val row = Ui.row(this)
             pair.forEach { (label, icon, kind) ->
-                val tint = Ui.pale
                 row.addView(
-                    Ui.tile(this, getString(label), icon, tint) {
+                    Ui.tile(this, getString(label), icon, Ui.surface) {
                         dialog.dismiss()
                         val target = when (kind) {
                             "ingredient" -> Intent(this, AddIngredientActivity::class.java)
@@ -796,7 +1044,7 @@ class MainActivity : AppCompatActivity() {
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                 setPadding(10.dp(),0,6.dp(),0)
                                 addView(Ui.text(context,UiStrings.kitchenName(kitchen.name),15f,true).apply {setPadding(0,0,0,2.dp());setTextColor(Ui.blue);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
-                                addView(Ui.text(context,kitchen.groupName.orEmpty(),12f).apply {setPadding(0,0,0,0);setTextColor(Ui.muted);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
+                                addView(Ui.text(context,UiStrings.kitchenName(kitchen.groupName.orEmpty()),12f).apply {setPadding(0,0,0,0);setTextColor(Ui.muted);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
                             }
                             addView(words,LinearLayout.LayoutParams(0,-2,1f))
                             if(active) addView(Ui.text(context,"✓",18f,true).apply {setTextColor(Ui.blue)})
@@ -837,6 +1085,7 @@ class MainActivity : AppCompatActivity() {
 
     fun onAuthenticated() {
         if(intent.getBooleanExtra("return_to_caller",false)){finish();return}
+        maybePromptNotifications()
         if(PreferenceManager.currentKitchenId==null) initializeKitchen() else continuePendingAction()
     }
 
@@ -850,18 +1099,21 @@ class MainActivity : AppCompatActivity() {
     /** No “what do you want to scan?” question: show the two actions directly. */
     private fun showScanMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val root = Ui.box(this, 0).apply { setPadding(10.dp(), 6.dp(), 10.dp(), 12.dp()) }
+        val root = Ui.box(this, 16)
+        root.addView(Ui.text(this, getString(R.string.ui_402b79ad66), 19f, true).apply {
+            setPadding(4.dp(), 0, 4.dp(), 8.dp())
+        })
         val row = Ui.row(this)
-        val friend = Ui.tile(this, getString(R.string.scan_friend), R.drawable.ic_scan_qr, Ui.warm) {
-            dialog.dismiss()
-            openAuthorized(Intent(this, com.familyrecipes.android.ui.social.ScanQRActivity::class.java))
-        }
-        val receipt = Ui.tile(this, getString(R.string.scan_receipt), R.drawable.ic_ui_order, Ui.pale) {
+        val receipt = Ui.tile(this, getString(R.string.scan_receipt_quick), R.drawable.ic_scan_square, Ui.surface) {
             dialog.dismiss()
             openAuthorized(Intent(this, ReceiptActivity::class.java).putExtra("mode", "receipt"), true)
         }
-        row.addView(friend, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4.dp() })
-        row.addView(receipt, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 4.dp() })
+        val friend = Ui.tile(this, getString(R.string.scan_friend_quick), R.drawable.ic_scan_qr, Ui.surface) {
+            dialog.dismiss()
+            openAuthorized(Intent(this, com.familyrecipes.android.ui.social.ScanQRActivity::class.java))
+        }
+        row.addView(receipt, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4.dp(), 4.dp(), 4.dp(), 4.dp()) })
+        row.addView(friend, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4.dp(), 4.dp(), 4.dp(), 4.dp()) })
         root.addView(row)
         dialog.setContentView(root)
         dialog.show()
@@ -890,6 +1142,7 @@ class MainActivity : AppCompatActivity() {
                     PreferenceManager.saveCurrentKitchen(kitchen.id, kitchen.name)
                     PreferenceManager.currentGroupId = kitchen.groupId
                     updateCurrentKitchen(kitchen.name)
+                    (supportFragmentManager.findFragmentByTag("main:meals") as? MealFragment)?.reload()
                     continuePendingAction()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

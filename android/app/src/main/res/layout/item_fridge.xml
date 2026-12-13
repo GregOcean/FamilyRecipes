@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="4dp"
-    android:layout_marginTop="3dp"
-    android:layout_marginBottom="7dp"
-    app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="20dp"
+    android:layout_marginHorizontal="6dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="4dp"
+    app:cardBackgroundColor="@color/fridge_item_card_bg"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/outline"
     app:strokeWidth="1dp">
@@ -14,12 +15,13 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="76dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="11dp"
-        android:paddingTop="10dp"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
         android:paddingEnd="4dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="8dp">
 
         <CheckBox
             android:id="@+id/cb_select"
@@ -33,8 +35,8 @@
 
         <ImageView
             android:id="@+id/iv_icon"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/bg_paper_icon"
             android:contentDescription="@string/ui_43589f00eb"
             android:padding="6dp"
@@ -55,7 +57,7 @@
                 android:fontFamily="sans-serif-rounded"
                 android:maxLines="1"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:textSize="15.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -71,10 +73,10 @@
                 android:id="@+id/tv_expiry_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="4dp"
                 android:fontFamily="sans-serif-rounded"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="3dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -85,7 +87,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ui_0ec9eaf9c3"
-            android:padding="11dp"
+            android:padding="10dp"
             android:src="@drawable/ic_more_vert"
             app:tint="@color/text_secondary" />
     </LinearLayout>

@@ -81,7 +81,15 @@ data class Recipe(
     @SerializedName("is_favorite") val isFavorite: Boolean?,
     @SerializedName("is_liked") val isLiked: Boolean? = null,
     @SerializedName("is_disliked") val isDisliked: Boolean?,
-    @SerializedName("can_delete") val canDelete: Boolean = false
+    @SerializedName("can_delete") val canDelete: Boolean = false,
+    @SerializedName("summary_text") val summaryText: String? = null,
+    @SerializedName("ingredient_preview") val ingredientPreview: String? = null,
+    @SerializedName("recommend_reason") val recommendReason: String? = null
+)
+
+data class SearchHintChip(
+    val label: String = "",
+    val query: String = ""
 )
 
 /**
@@ -347,14 +355,43 @@ data class Kitchen(val id: Long? = null, @SerializedName("group_id") val groupId
     val name: String, @SerializedName("group_name") val groupName: String? = null)
 data class RecipeImage(val url: String, val category: String = "screenshot", val caption: String? = null, val position: Int = 0)
 
-data class MealDish(@SerializedName("recipe_id") val recipeId:Long?=null,val name:String,val ingredients:List<String>?=null,
-    val cooked:Boolean=false,@SerializedName("cooked_at") val cookedAt:String?=null)
+data class MealDish(
+    @SerializedName("recipe_id") val recipeId:Long?=null,
+    val name:String,
+    val ingredients:List<String>?=null,
+    val cooked:Boolean=false,
+    @SerializedName("cooked_at") val cookedAt:String?=null,
+    @SerializedName("added_by") val addedBy:Long?=null,
+    @SerializedName("added_by_name") val addedByName:String?=null,
+    @SerializedName("added_after_prep") val addedAfterPrep:Boolean=false
+)
 data class ShoppingItem(val name:String,val done:Boolean=false)
-data class MealArrangement(val id:Long?=null,@SerializedName("owner_id") val ownerId:Long?=null,
- @SerializedName("kitchen_id") val kitchenId:Long?,val kind:String="order",val title:String="",
- @SerializedName("meal_date") val mealDate:String?=null,val meal:String?=null,
- val dishes:List<MealDish> = emptyList(),val shopping:List<ShoppingItem> = emptyList(),
- @SerializedName("source_id") val sourceId:Long?=null,val revision:Int?=null)
+data class MealArrangement(
+    val id:Long?=null,
+    @SerializedName("owner_id") val ownerId:Long?=null,
+    @SerializedName("kitchen_id") val kitchenId:Long?,
+    val kind:String="order",
+    val title:String="",
+    @SerializedName("meal_date") val mealDate:String?=null,
+    val meal:String?=null,
+    @SerializedName("ink_color") val inkColor:String?=null,
+    @SerializedName("responder_id") val responderId:Long?=null,
+    @SerializedName("responder_name") val responderName:String?=null,
+    @SerializedName("personal_kitchen") val personalKitchen:Boolean?=null,
+    @SerializedName("merge_only") val mergeOnly:Boolean?=null,
+    val dishes:List<MealDish> = emptyList(),
+    val shopping:List<ShoppingItem> = emptyList(),
+    @SerializedName("source_id") val sourceId:Long?=null,
+    val revision:Int?=null
+)
+
+data class KitchenMemo(
+ @SerializedName("kitchen_id") val kitchenId:Long?=null,
+ val content:String="",
+ @SerializedName("spans_json") val spansJson:String="[]",
+ @SerializedName("pen_key") val penKey:String="charcoal",
+ @SerializedName("updated_at") val updatedAt:String?=null
+)
 
 data class PublicMealShare(val token:String,val path:String)
 data class PublicStapleShare(val token:String,val path:String)
@@ -565,6 +602,7 @@ data class ImportHistoryRow(
     @SerializedName("batch_id") val batchId:String?=null,
     val format:String?=null,
     @SerializedName("source_name") val sourceName:String?=null,
+    @SerializedName("original_recipe_id") val originalRecipeId:Long?=null,
     @SerializedName("recipe_id") val recipeId:Long?=null,
     val name:String="",
     val status:String="",
@@ -572,4 +610,140 @@ data class ImportHistoryRow(
     @SerializedName("created_at") val createdAt:String?=null,
     @SerializedName("cover_image") val coverImage:String?=null,
     val description:String?=null
+)
+data class ImportBatchSummary(
+    @SerializedName("batch_id") val batchId:String="",
+    @SerializedName("source_name") val sourceName:String?=null,
+    @SerializedName("kitchen_id") val kitchenId:Long?=null,
+    @SerializedName("kitchen_name") val kitchenName:String?=null,
+    @SerializedName("created_at") val createdAt:String?=null,
+    @SerializedName("total_count") val totalCount:Int=0,
+    @SerializedName("imported_count") val importedCount:Int=0,
+    @SerializedName("active_recipe_count") val activeRecipeCount:Int=0,
+    @SerializedName("unreviewed_count") val unreviewedCount:Int=0,
+    @SerializedName("skipped_count") val skippedCount:Int=0,
+    @SerializedName("failed_count") val failedCount:Int=0,
+    @SerializedName("sample_names") val sampleNames:String?=null
+)
+data class ImportBatchDetail(
+    val summary:ImportBatchSummary,
+    val items:List<ImportHistoryRow> = emptyList()
+)
+data class DeleteImportBatchResult(
+    @SerializedName("batch_id") val batchId:String?=null,
+    @SerializedName("deleted_recipes") val deletedRecipes:Int=0,
+    @SerializedName("deleted_records") val deletedRecords:Int=0,
+    @SerializedName("recipe_ids") val recipeIds:List<Long> = emptyList()
+)
+
+// ---------- AI Agent 菜谱整理 & 用户级 Token/费用统计 & 批量操作 ----------
+data class AiParseRecipeRequest(val text: String)
+
+data class AiParsedIngredient(
+    val name: String = "",
+    val amount: String? = null,
+    @SerializedName("is_main") val isMain: Boolean? = null
+)
+
+data class AiParsedStep(
+    val description: String = "",
+    val duration: Int? = null
+)
+
+data class AiParsedLink(
+    val title: String? = null,
+    val url: String = "",
+    val notes: String? = null
+)
+
+data class AiUsageInfo(
+    @SerializedName("prompt_tokens") val promptTokens: Int = 0,
+    @SerializedName("completion_tokens") val completionTokens: Int = 0,
+    @SerializedName("total_tokens") val totalTokens: Int = 0,
+    @SerializedName("estimated_cost") val estimatedCost: Double = 0.0,
+    val currency: String = "CNY",
+    val model: String? = null
+)
+
+data class AiParsedRecipeDraft(
+    val name: String = "",
+    val notes: String? = null,
+    @SerializedName("cooking_time") val cookingTime: Int? = null,
+    val difficulty: Int? = null,
+    val servings: Int? = null,
+    val ingredients: List<AiParsedIngredient> = emptyList(),
+    val steps: List<AiParsedStep> = emptyList(),
+    val tags: Map<String, List<String>> = emptyMap(),
+    @SerializedName("external_recipes") val externalRecipes: List<AiParsedLink> = emptyList(),
+    @SerializedName("restaurant_links") val restaurantLinks: List<AiParsedLink> = emptyList(),
+    val usage: AiUsageInfo? = null
+)
+
+data class AiFeatureUsage(
+    val feature: String = "",
+    val calls: Long = 0,
+    @SerializedName("prompt_tokens") val promptTokens: Long = 0,
+    @SerializedName("completion_tokens") val completionTokens: Long = 0,
+    @SerializedName("total_tokens") val totalTokens: Long = 0,
+    @SerializedName("estimated_cost") val estimatedCost: Double = 0.0
+)
+
+data class AiRecentUsageRow(
+    val id: Long = 0,
+    val feature: String = "",
+    val model: String = "",
+    @SerializedName("prompt_tokens") val promptTokens: Int = 0,
+    @SerializedName("completion_tokens") val completionTokens: Int = 0,
+    @SerializedName("total_tokens") val totalTokens: Int = 0,
+    @SerializedName("estimated_cost") val estimatedCost: Double = 0.0,
+    val currency: String = "CNY",
+    @SerializedName("latency_ms") val latencyMs: Int = 0,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class MyAiUsageOverview(
+    @SerializedName("total_calls") val totalCalls: Long = 0,
+    @SerializedName("prompt_tokens") val promptTokens: Long = 0,
+    @SerializedName("completion_tokens") val completionTokens: Long = 0,
+    @SerializedName("total_tokens") val totalTokens: Long = 0,
+    @SerializedName("total_cost") val totalCost: Double = 0.0,
+    @SerializedName("month_tokens") val monthTokens: Long = 0,
+    @SerializedName("month_cost") val monthCost: Double = 0.0,
+    @SerializedName("today_calls") val todayCalls: Long = 0,
+    @SerializedName("today_vision_calls") val todayVisionCalls: Long = 0,
+    @SerializedName("today_tokens") val todayTokens: Long = 0,
+    @SerializedName("daily_call_limit") val dailyCallLimit: Int = 8,
+    @SerializedName("daily_vision_limit") val dailyVisionLimit: Int = 3,
+    @SerializedName("daily_token_limit") val dailyTokenLimit: Int = 50000,
+    val currency: String = "CNY",
+    @SerializedName("by_feature") val byFeature: List<AiFeatureUsage> = emptyList(),
+    val recent: List<AiRecentUsageRow> = emptyList()
+)
+
+data class FeedbackSubmitRequest(
+    val category: String = "bug",
+    val content: String,
+    val images: List<String> = emptyList(),
+    val contact: String? = null,
+    @SerializedName("app_version") val appVersion: String? = null,
+    @SerializedName("device_info") val deviceInfo: String? = null
+)
+
+data class FeedbackItem(
+    val id: Long = 0,
+    val category: String = "bug",
+    val content: String = "",
+    val images: List<String> = emptyList(),
+    val contact: String? = null,
+    @SerializedName("app_version") val appVersion: String? = null,
+    val status: String = "open",
+    @SerializedName("admin_reply") val adminReply: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class BatchRecipeActionRequest(
+    @SerializedName("recipe_ids") val recipeIds: List<Long>,
+    val action: String,
+    @SerializedName("target_user_ids") val targetUserIds: List<Long>? = null,
+    val value: Boolean = true
 )

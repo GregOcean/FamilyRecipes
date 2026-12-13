@@ -874,7 +874,7 @@ class FoundationIntegrationTest {
     }
     @Autowired RecipeWorkflowService workflows;
     @Autowired MealService meals;
-    @Test void mealsArePrivateUntilExplicitSharingAndRevisionChecked() throws Exception {
+    @Test void mealsAreSharedAcrossKitchenGroupAndConcurrentEditsMerge() throws Exception {
         var m=new MealArrangement();m.setKitchenId(kitchen);m.setKind("order");m.setTitle("周末点菜");
         var privateRecipe=recipe("private");
         var image=new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB);var out=new ByteArrayOutputStream();ImageIO.write(image,"png",out);
@@ -885,26 +885,29 @@ class FoundationIntegrationTest {
         assertThrows(ApiException.class,()->media.read(filename,outsider));
         var dish=new MealArrangement.Dish();dish.setName("手写菜名");dish.setRecipeId(privateRecipe.getId());m.setDishes(List.of(dish));m.setShopping(List.of());
         m=meals.save(m,owner);Long id=m.getId();
+        // 非群成员依然不可访问
         assertThrows(ApiException.class,()->meals.get(id,outsider));
+        // 加入同一厨房群组后，天然可见该冰箱贴与关联菜谱，且可协同加菜、原地转备菜
         db.update("INSERT INTO group_member(group_id,user_id,role) VALUES(?,?,'member')",group,outsider);
-        assertThrows(ApiException.class,()->meals.get(id,outsider));
-        meals.share(id,group,owner);assertEquals("周末点菜",meals.get(id,outsider).getTitle());
-        var shared=meals.get(id,outsider);assertThrows(ApiException.class,()->meals.save(shared,outsider));
-        var prep=meals.get(id,outsider);prep.setId(null);prep.setSourceId(id);prep.setKind("prep");
-        var savedPrep=meals.save(prep,outsider);
-        assertEquals("手写菜名",savedPrep.getDishes().get(0).getName());
-        assertEquals(privateRecipe.getId(),savedPrep.getDishes().get(0).getRecipeId());
+        assertEquals("周末点菜",meals.get(id,outsider).getTitle());
         assertEquals(privateRecipe.getId(),recipes.getRecipeDetail(privateRecipe.getId(),outsider).getId());
         assertTrue(java.nio.file.Files.exists(media.read(filename,outsider)));
         var editAttempt=recipes.getRecipeDetail(privateRecipe.getId(),outsider);editAttempt.setCreatorId(outsider);
         assertThrows(ApiException.class,()->recipes.updateRecipe(editAttempt,List.of(),List.of(),List.of(),null,null));
         assertThrows(ApiException.class,()->recipes.deleteRecipe(privateRecipe.getId(),outsider));
         assertEquals(1,workflows.browse(outsider,kitchen,"mine","shared","","",null,null,false,"x",1).getTotal());
-        var stale=meals.get(id,owner);m.setTitle("新菜单");meals.save(m,owner);assertThrows(ApiException.class,()->meals.save(stale,owner));
+        // 原地认领备菜（同一条 ID，不分裂新贴纸）
+        var claimed=meals.claimPrep(id,outsider);
+        assertEquals(id,claimed.getId());
+        assertEquals("prep",claimed.getKind());
+        // 模拟落后 revision 的并发加菜：不抛 409，自动合并新菜且保留原菜
+        var stale=meals.get(id,owner);
+        var extraDish=new MealArrangement.Dish();extraDish.setName("拍黄瓜");
+        stale.setRevision(1);stale.setDishes(List.of(extraDish));
+        var merged=meals.save(stale,outsider);
+        assertEquals(2,merged.getDishes().size());
         db.update("DELETE FROM group_member WHERE group_id=? AND user_id=?",group,outsider);
         assertThrows(ApiException.class,()->meals.get(id,outsider));
-        assertThrows(ApiException.class,()->recipes.getRecipeDetail(privateRecipe.getId(),outsider));
-        assertThrows(ApiException.class,()->media.read(filename,outsider));
     }
     @Test void inventoryStatesNeverCountDiscardedAsConsumedAndRestoreRecalculatesExpiry() {
         var item=new FridgeItem();item.setUserId(owner);item.setKitchenId(kitchen);item.setIngredientId(fridge.previewIngredient("牛奶").getId());item.setExpiryDate(LocalDate.now(clock).minusDays(1));

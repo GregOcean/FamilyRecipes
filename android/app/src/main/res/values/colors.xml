@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Warm kitchen palette: terracotta, saffron and sage on a deeper cream paper. -->
+    <!-- Commercial culinary palette: warm porcelain canvas, pure white cards, hairline borders, appetizing terracotta. -->
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
@@ -9,78 +9,100 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <color name="primary">#C25B33</color>
-    <color name="primary_dark">#8A371F</color>
-    <color name="primary_light">#F7C6A8</color>
-    <color name="primary_soft">#FBE1CE</color>
-    <color name="accent">#E0A21F</color>
-    <color name="accent_light">#F8D47C</color>
-    <color name="accent_dark">#7A4A06</color>
-    <color name="secondary">#829968</color>
-    <color name="secondary_dark">#4F6539</color>
+    <color name="primary">#D65A31</color>
+    <color name="primary_dark">#AD411E</color>
+    <color name="primary_light">#FCEEE9</color>
+    <color name="primary_soft">#FDF4F0</color>
+    <color name="accent">#D9941A</color>
+    <color name="accent_light">#FEF5E4</color>
+    <color name="accent_dark">#8A5A06</color>
+    <color name="secondary">#4E8C57</color>
+    <color name="secondary_dark">#35663C</color>
 
-    <color name="gray">#7C6552</color>
-    <color name="gray_light">#C9AE94</color>
-    <color name="light_gray">#E4CFB7</color>
-    <color name="gray_bg">#F4E4D0</color>
+    <color name="gray">#706B63</color>
+    <color name="gray_light">#C8C3BA</color>
+    <color name="light_gray">#F2F0EB</color>
+    <color name="gray_bg">#F5F3EE</color>
 
-    <color name="background">#FAEEDB</color>
-    <color name="background_light">#FFF8EC</color>
-    <color name="surface">#FFFCF3</color>
-    <color name="surface_alt">#F8E6CF</color>
-    <color name="surface_sunken">#EFD9BF</color>
+    <color name="background">#F6F5F2</color>
+    <color name="background_light">#FAF9F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_alt">#F2F0EB</color>
+    <color name="surface_sunken">#EAE7E0</color>
 
-    <color name="success">#3E7B46</color>
-    <color name="warning">#A45F0C</color>
-    <color name="error">#B23A2B</color>
-    <color name="expiry_fresh">#3E7B46</color>
-    <color name="expiry_soon">#9A5A0A</color>
-    <color name="expiry_expired">#A62F22</color>
+    <color name="success">#2E8540</color>
+    <color name="warning">#C4730E</color>
+    <color name="error">#C93B2B</color>
+    <color name="expiry_fresh">#2E8540</color>
+    <color name="expiry_soon">#C4730E</color>
+    <color name="expiry_expired">#C93B2B</color>
 
-    <color name="text_primary">#2D2117</color>
-    <color name="text_secondary">#6A5240</color>
-    <color name="text_hint">#87705B</color>
-    <color name="text_dark">#211811</color>
-    <color name="outline">#593A27</color>
-    <color name="outline_soft">#BFA189</color>
-    <color name="on_primary">#FFF8EE</color>
+    <color name="text_primary">#1C1A17</color>
+    <color name="text_secondary">#6E6A63</color>
+    <color name="text_hint">#9E9990</color>
+    <color name="text_dark">#141311</color>
+    <color name="outline">#E6E3DC</color>
+    <color name="outline_soft">#EFECE6</color>
+    <color name="on_primary">#FFFFFF</color>
     <color name="on_accent">#3A2608</color>
-    <color name="on_toolbar">#2D2117</color>
+    <color name="on_toolbar">#1C1A17</color>
 
-    <color name="toolbar_background">#FAEEDB</color>
-    <color name="warm_surface">#F8CFAE</color>
-    <color name="green_surface">#DEE8C6</color>
-    <color name="purple_surface">#F3D2C8</color>
-    <color name="selected_surface">#F5C2A2</color>
+    <color name="toolbar_background">#F6F5F2</color>
+    <color name="warm_surface">#FDF1EC</color>
+    <color name="green_surface">#ECF6EE</color>
+    <color name="purple_surface">#F3EFFA</color>
+    <color name="selected_surface">#FCECE6</color>
 
-    <color name="category_sidebar_bg">#F6E6D1</color>
-    <color name="category_parent_bg">#FAEEDB</color>
-    <color name="category_parent_selected_bg">#F5C2A2</color>
-    <color name="category_child_bg">#FFFCF3</color>
-    <color name="category_child_selected_bg">#FBDCC6</color>
-    <color name="category_text_normal">#6A5240</color>
-    <color name="category_text_selected">#8A371F</color>
+    <color name="category_sidebar_bg">#F2F0EB</color>
+    <color name="category_parent_bg">#F6F5F2</color>
+    <color name="category_parent_selected_bg">#FCEEE9</color>
+    <color name="category_child_bg">#FFFFFF</color>
+    <color name="category_child_selected_bg">#FDF3EF</color>
+    <color name="category_text_normal">#6E6A63</color>
+    <color name="category_text_selected">#AD411E</color>
 
     <color name="ic_launcher_background">#F7C6A8</color>
     <bool name="light_system_bars">true</bool>
 
-    <!-- 功能分类图标色：暖色基调，饱和度高 -->
-    <color name="icon_recipe">#B23A18</color>
-    <color name="icon_recipe_soft">#F6C7B2</color>
-    <color name="icon_kitchen">#5C7A1E</color>
-    <color name="icon_kitchen_soft">#DFEBB6</color>
-    <color name="icon_plan">#B36A08</color>
-    <color name="icon_plan_soft">#FADFA8</color>
-    <color name="icon_social">#B02A4E</color>
-    <color name="icon_social_soft">#F7C9D6</color>
-    <color name="icon_profile">#853063</color>
-    <color name="icon_profile_soft">#F4CEE0</color>
-    <color name="icon_history">#9E4C1C</color>
-    <color name="icon_history_soft">#F8D4B8</color>
-    <color name="icon_achievement">#C08600</color>
-    <color name="icon_achievement_soft">#FBE6A0</color>
-    <color name="icon_tool">#77604F</color>
-    <color name="icon_tool_soft">#EBDFD2</color>
-    <color name="icon_danger">#AC2019</color>
-    <color name="icon_danger_soft">#F6CBC6</color>
+    <!-- 现代克制的功能分类图标色：食材(绿)、备菜(靛蓝)、点菜(琥珀)、导入(青蓝)严格区分 -->
+    <color name="icon_recipe">#D65A31</color>
+    <color name="icon_recipe_soft">#FDF0EB</color>
+    <color name="icon_kitchen">#2E8548</color>
+    <color name="icon_kitchen_soft">#EAF6EE</color>
+    <color name="icon_prep">#4361EE</color>
+    <color name="icon_prep_soft">#EDF1FE</color>
+    <color name="icon_import">#0E7C86</color>
+    <color name="icon_import_soft">#E7F6F7</color>
+    <color name="icon_plan">#C47A14</color>
+
+    <!-- 冰箱门（暖奶油哑光轻拟物）与冰箱内部（清爽微凉内壁） -->
+    <color name="fridge_door_panel">#F5EDE2</color>
+    <color name="fridge_door_edge">#DFD1C0</color>
+    <color name="fridge_door_handle">#EADCCB</color>
+    <color name="fridge_door_handle_grip">#C8B59E</color>
+    <color name="fridge_whiteboard_bg">#FFFEFA</color>
+    <color name="fridge_whiteboard_frame">#4A3F37</color>
+    <color name="fridge_whiteboard_rule">#EFE7DC</color>
+    <color name="fridge_interior_bg">#EDF4F7</color>
+    <color name="fridge_interior_liner">#D5E4EC</color>
+    <color name="fridge_interior_bar">#E1EEF4</color>
+    <color name="sticker_breakfast_bg">#FFF6D6</color>
+    <color name="sticker_lunch_bg">#FFE8D9</color>
+    <color name="sticker_dinner_bg">#E6EEFF</color>
+    <color name="sticker_latenight_bg">#F1E6FF</color>
+    <color name="fridge_item_card_bg">#F2FFFFFF</color>
+    <color name="fridge_empty_badge_bg">#EBFFFFFF</color>
+    <color name="icon_plan_soft">#FEF5E6</color>
+    <color name="icon_social">#3B71CA</color>
+    <color name="icon_social_soft">#EDF3FC</color>
+    <color name="icon_profile">#9B4678</color>
+    <color name="icon_profile_soft">#FAF0F5</color>
+    <color name="icon_history">#8C5E3C</color>
+    <color name="icon_history_soft">#F6EFEA</color>
+    <color name="icon_achievement">#C88A08</color>
+    <color name="icon_achievement_soft">#FEF6E2</color>
+    <color name="icon_tool">#5E5A54</color>
+    <color name="icon_tool_soft">#F1EFEA</color>
+    <color name="icon_danger">#C93B2B</color>
+    <color name="icon_danger_soft">#FDEEEE</color>
 </resources>

@@ -56,6 +56,10 @@ object ApiClient {
             if(!token.isNullOrEmpty())header("Authorization","Bearer $token")
         }.build()
         val response=chain.proceed(request)
+        val renewed = response.header("X-Renewed-Token")
+        if (!renewed.isNullOrBlank() && !token.isNullOrEmpty()) {
+            PreferenceManager.renewActiveToken(token, renewed)
+        }
         if(response.code==401 && !token.isNullOrEmpty() &&
             (!request.url.encodedPath.startsWith("/api/auth/") || request.url.encodedPath=="/api/auth/me"))
             PreferenceManager.invalidateToken(token)

@@ -63,4 +63,49 @@ public interface UserRecipeLikeMapper {
     @Result(property = "likeCount", column = "like_count")
   })
   List<GroupLikeMember> groupMembers(@Param("groupId") Long groupId, @Param("viewerId") Long viewerId);
+
+  @Select("SELECT u.id,u.username,u.avatar,MAX(NULLIF(gm.nickname,'')) AS nickname "
+      + "FROM group_member gm JOIN user u ON u.id=gm.user_id "
+      + "WHERE gm.group_id IN (SELECT group_id FROM group_member WHERE user_id=#{viewerId}) "
+      + "GROUP BY u.id,u.username,u.avatar "
+      + "ORDER BY (u.id=#{viewerId}) DESC, u.username ASC")
+  @Results({
+    @Result(property = "id", column = "id"),
+    @Result(property = "username", column = "username"),
+    @Result(property = "avatar", column = "avatar"),
+    @Result(property = "nickname", column = "nickname")
+  })
+  List<GroupLikeMember> allFamilyMembers(@Param("viewerId") Long viewerId);
+
+  @Select("SELECT u.id,u.username,u.avatar,MAX(NULLIF(gm.nickname,'')) AS nickname, "
+      + "EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.user_id=u.id AND l.recipe_id=#{recipeId}) AS liked "
+      + "FROM group_member gm JOIN user u ON u.id=gm.user_id "
+      + "WHERE gm.group_id IN (SELECT group_id FROM group_member WHERE user_id=#{viewerId}) "
+      + "GROUP BY u.id,u.username,u.avatar "
+      + "ORDER BY (u.id=#{viewerId}) DESC, u.username ASC")
+  @Results({
+    @Result(property = "id", column = "id"),
+    @Result(property = "username", column = "username"),
+    @Result(property = "avatar", column = "avatar"),
+    @Result(property = "nickname", column = "nickname"),
+    @Result(property = "liked", column = "liked")
+  })
+  List<GroupLikeMember> allFamilyMembersWithLike(@Param("viewerId") Long viewerId, @Param("recipeId") Long recipeId);
+
+  @Select("SELECT u.id,u.username,u.avatar,MAX(NULLIF(gm.nickname,'')) AS nickname,COUNT(DISTINCT r.id) like_count "
+      + "FROM user_recipe_like l JOIN recipe r ON r.id=l.recipe_id "
+      + "JOIN user u ON u.id=l.user_id "
+      + "JOIN group_member gm ON gm.user_id=l.user_id "
+      + "WHERE gm.group_id IN (SELECT group_id FROM group_member WHERE user_id=#{viewerId}) "
+      + "AND r.deleted_at IS NULL AND " + RecipeMapper.VISIBLE + " "
+      + "GROUP BY u.id,u.username,u.avatar "
+      + "ORDER BY like_count DESC,u.username")
+  @Results({
+    @Result(property = "id", column = "id"),
+    @Result(property = "username", column = "username"),
+    @Result(property = "avatar", column = "avatar"),
+    @Result(property = "nickname", column = "nickname"),
+    @Result(property = "likeCount", column = "like_count")
+  })
+  List<GroupLikeMember> allSharedGroupMembersWithLikes(@Param("viewerId") Long viewerId);
 }

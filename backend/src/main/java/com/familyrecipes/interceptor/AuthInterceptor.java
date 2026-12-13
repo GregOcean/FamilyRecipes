@@ -14,18 +14,24 @@ public class AuthInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         if ("OPTIONS".equals(request.getMethod())) return true;
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        boolean publicFeedbackSubmit = "POST".equals(request.getMethod()) && path.equals("/api/feedback");
         String header = request.getHeader("Authorization");
         if (header != null) {
             if (header.startsWith("Bearer ")) {
                 var claims = jwtUtil.parseValidToken(header.substring(7));
                 if (claims != null) {
-                    request.setAttribute("userId", Long.parseLong(claims.getSubject()));
+                    long uid = Long.parseLong(claims.getSubject());
+                    request.setAttribute("userId", uid);
+                    if (jwtUtil.shouldRenew(claims)) {
+                        String email = claims.get("email", String.class);
+                        response.setHeader("X-Renewed-Token", jwtUtil.generateToken(uid, email == null ? "" : email));
+                    }
                     return true;
                 }
             }
-            return reject(response);
+            if (!publicFeedbackSubmit) return reject(response);
         }
-        String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean publicMealShare = path.matches("/api/public/meals/[0-9a-f]{32}")
             || path.matches("/api/public/meals/[0-9a-f]{32}/check");
         boolean publicPreferenceShare = path.matches("/api/public/preferences/[0-9a-f]{32}");
@@ -36,12 +42,13 @@ public class AuthInterceptor implements HandlerInterceptor {
             || path.matches("/api/public/recipes/[0-9a-f]{32}/cover")
             || path.matches("/api/public/recipes/[0-9a-f]{32}/steps/[0-9]+"));
         boolean publicRead = "GET".equals(request.getMethod()) && (
-            path.equals("/api/recipes/cuisines/tree") || path.equals("/api/recipes/browse") || path.equals("/api/recipes/search") || path.matches("/api/recipes/[0-9]+") ||
+            path.equals("/api/recipes/cuisines/tree") || path.equals("/api/recipes/browse") || path.equals("/api/recipes/search") ||
+            path.equals("/api/recipes/search-hints") || path.matches("/api/recipes/[0-9]+") ||
             path.equals("/api/recipes/recently-cooked") || path.startsWith("/api/recipes/tags/") ||
             path.matches("/api/recipes/[0-9]+/comments") ||
             path.equals("/api/catalog/sources") || path.equals("/api/search/global") || path.startsWith("/api/config/") ||
             path.startsWith("/api/upload/files/") || path.startsWith("/api/inventory/categories/"));
-        return publicRead || publicMealShare || publicPreferenceShare || publicStapleShare
+        return publicRead || publicFeedbackSubmit || publicMealShare || publicPreferenceShare || publicStapleShare
             || publicRecipeShare || reject(response);
     }
 

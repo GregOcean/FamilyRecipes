@@ -57,7 +57,8 @@ interface ApiService {
     @POST("/api/messages/translations")
     suspend fun chatTranslations(@Body request: ChatTranslationRequest): Response<ApiResponse<Map<String, ChatTranslation>>>
 
-    @GET("/api/recipes/browse") suspend fun browseRecipes(@Query("kitchenId") kitchenId:Long?,@Query("scope") scope:String="discovery",@Query("origin") origin:String="all",@Query("keyword") keyword:String="",@Query("taste") taste:String="",@Query("minutes") minutes:Int?=null,@Query("missing") missing:Int?=null,@Query("known") known:Boolean=false,@Query("seed") seed:String="0",@Query("page") page:Int=1,@Query("cuisine") cuisine:String="",@Query("sources") sources:String="",@Query("tastes") tastes:String="",@Query("cuisines") cuisines:String="",@Query("times") times:String="",@Query("stocks") stocks:String="", @Query("likedByUserId") likedByUserId:Long?=null):Response<ApiResponse<PageResult<Recipe>>>
+    @GET("/api/recipes/browse") suspend fun browseRecipes(@Query("kitchenId") kitchenId:Long?,@Query("scope") scope:String="discovery",@Query("origin") origin:String="all",@Query("keyword") keyword:String="",@Query("taste") taste:String="",@Query("minutes") minutes:Int?=null,@Query("missing") missing:Int?=null,@Query("known") known:Boolean=false,@Query("seed") seed:String="0",@Query("page") page:Int=1,@Query("cuisine") cuisine:String="",@Query("sources") sources:String="",@Query("tastes") tastes:String="",@Query("cuisines") cuisines:String="",@Query("times") times:String="",@Query("stocks") stocks:String="", @Query("likedByUserId") likedByUserId:Long?=null, @Query("scene") scene:String=""):Response<ApiResponse<PageResult<Recipe>>>
+    @GET("/api/recipes/search-hints") suspend fun recipeSearchHints(@Query("kitchenId") kitchenId:Long?):Response<ApiResponse<List<SearchHintChip>>>
     @POST("/api/recipes/{id}/adapt") suspend fun adaptRecipe(@Path("id") id:Long,@Body body:Map<String,Long>):Response<ApiResponse<Recipe>>
     @PUT("/api/recipes/{id}/known") suspend fun setKnown(@Path("id") id:Long,@Body body:Map<String,Boolean>):Response<ApiResponse<Unit>>
     @GET("/api/recipes/{id}/records") suspend fun cookingRecords(@Path("id") id:Long):Response<ApiResponse<List<CookingRecord>>>
@@ -76,12 +77,16 @@ interface ApiService {
     @GET("/api/meals") suspend fun meals(@Query("kitchenId") kitchenId:Long):Response<ApiResponse<List<MealArrangement>>>
     @POST("/api/meals/{id}/dishes/{index}/cooked") suspend fun markDishCooked(@Path("id") id:Long,
         @Path("index") index:Int, @Body body:Map<String,Boolean>):Response<ApiResponse<MealArrangement>>
+    @POST("/api/meals/{id}/complete") suspend fun completeMeal(@Path("id") id:Long,
+        @Body body:Map<String,Boolean>):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals/{id}/dishes/{index}/recipe") suspend fun draftDishRecipe(@Path("id") id:Long,
         @Path("index") index:Int):Response<ApiResponse<DraftDishAck>>
     @GET("/api/achievements") suspend fun achievements():Response<ApiResponse<AchievementsOverview>>
     @POST("/api/achievements/seen") suspend fun markAchievementsSeen(@Body body:AchievementsSeenRequest):Response<ApiResponse<Unit>>
     @GET("/api/meals/{id}") suspend fun meal(@Path("id") id:Long, @Header("X-Content-Original") original:Boolean = true):Response<ApiResponse<MealArrangement>>
     @POST("/api/meals") suspend fun saveMeal(@Body meal:MealArrangement):Response<ApiResponse<MealArrangement>>
+    @POST("/api/meals/{id}/claim-prep") suspend fun claimMealPrep(@Path("id") id:Long):Response<ApiResponse<MealArrangement>>
+    @DELETE("/api/meals/{id}") suspend fun deleteMeal(@Path("id") id:Long):Response<ApiResponse<Map<String,Any>>>
     @POST("/api/meals/{id}/share") suspend fun shareMeal(@Path("id") id:Long,@Body body:ChatShareRequest):Response<ApiResponse<Message>>
     @POST("/api/meals/{id}/public-share") suspend fun publicShareMeal(@Path("id") id:Long):Response<ApiResponse<PublicMealShare>>
     @GET("/api/preferences") suspend fun preferences():Response<ApiResponse<List<UserPreference>>>
@@ -409,6 +414,8 @@ interface ApiService {
     @GET("/api/kitchens") suspend fun getKitchens(): Response<ApiResponse<List<Kitchen>>>
     @POST("/api/kitchens") suspend fun createKitchen(@Body kitchen: Kitchen): Response<ApiResponse<Kitchen>>
     @PUT("/api/kitchens/{id}") suspend fun renameKitchen(@Path("id") id: Long, @Body kitchen: Kitchen): Response<ApiResponse<Kitchen>>
+    @GET("/api/kitchens/{id}/memo") suspend fun getKitchenMemo(@Path("id") id: Long): Response<ApiResponse<KitchenMemo>>
+    @PUT("/api/kitchens/{id}/memo") suspend fun saveKitchenMemo(@Path("id") id: Long, @Body memo: KitchenMemo): Response<ApiResponse<KitchenMemo>>
     @GET("/api/messages/search") suspend fun searchMessages(@Query("query") query: String,
         @Query("beforeId") beforeId: Long = Long.MAX_VALUE): Response<ApiResponse<List<Message>>>
 
@@ -424,13 +431,44 @@ interface ApiService {
     suspend fun importRecipes(@Part file: MultipartBody.Part,
         @Query("kitchen_id") kitchenId: Long? = null): Response<ApiResponse<ImportResult>>
 
+    @GET("/api/import/batches")
+    suspend fun importBatches(@Query("limit") limit: Int = 100): Response<ApiResponse<List<ImportBatchSummary>>>
+
+    @GET("/api/import/batches/{batchId}")
+    suspend fun importBatchDetail(@Path("batchId") batchId: String,
+        @Query("status") status: String? = null): Response<ApiResponse<ImportBatchDetail>>
+
+    @DELETE("/api/import/batches/{batchId}")
+    suspend fun deleteImportBatch(@Path("batchId") batchId: String): Response<ApiResponse<DeleteImportBatchResult>>
+
     @GET("/api/import/history")
     suspend fun importHistory(@Query("status") status: String? = null,
-        @Query("limit") limit: Int = 200): Response<ApiResponse<List<ImportHistoryRow>>>
+        @Query("limit") limit: Int = 200,
+        @Query("batch_id") batchId: String? = null): Response<ApiResponse<List<ImportHistoryRow>>>
 
     @POST("/api/import/history/{id}/reviewed")
     suspend fun markImportReviewed(@Path("id") id: Long): Response<ApiResponse<Boolean>>
 
+    // ---------- AI 菜谱整理 / AI 用量账单 / 批量菜谱操作 ----------
+    @POST("/api/recipes/ai-parse")
+    suspend fun aiParseRecipe(@Body body: AiParseRecipeRequest): Response<ApiResponse<AiParsedRecipeDraft>>
+
+    @GET("/api/ai/usage/my")
+    suspend fun myAiUsage(): Response<ApiResponse<MyAiUsageOverview>>
+
+    @GET("/api/recipes/family-members")
+    suspend fun recipeFamilyMembers(@Query("kitchenId") kitchenId: Long? = null): Response<ApiResponse<List<GroupLikeMember>>>
+
+    @POST("/api/recipes/batch-action")
+    suspend fun batchRecipeAction(@Body body: BatchRecipeActionRequest): Response<ApiResponse<Map<String, Int>>>
+
     @GET("/api/recipes/recommendations") suspend fun recommendations(@Query("mode") mode:String,
         @Query("kitchenId") kitchenId:Long?,@Query("seed") seed:String): Response<ApiResponse<PageResult<Recipe>>>
+
+    // ---------- 用户问题反馈与 Bug Report ----------
+    @POST("/api/feedback")
+    suspend fun submitFeedback(@Body body: FeedbackSubmitRequest): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("/api/feedback/my")
+    suspend fun myFeedback(): Response<ApiResponse<List<FeedbackItem>>>
 }

@@ -8,8 +8,13 @@ import java.util.*;
 @Component
 @ConfigurationProperties(prefix="app.ai")
 public class AiRoutes {
-    public static final String TRANSLATION="translation", VISION="vision", RECEIPT_TEXT="receipt_text", RECEIPT_TEXT_FALLBACK="receipt_text_fallback";
-    public static final Set<String> NAMES=Set.of(TRANSLATION,VISION,RECEIPT_TEXT,RECEIPT_TEXT_FALLBACK);
+    public static final String TRANSLATION = "translation",
+            VISION = "vision",
+            RECEIPT_TEXT = "receipt_text",
+            RECEIPT_TEXT_FALLBACK = "receipt_text_fallback",
+            RECIPE_TEXT = "recipe_text";
+    public static final Set<String> NAMES = Set.of(
+            TRANSLATION, VISION, RECEIPT_TEXT, RECEIPT_TEXT_FALLBACK, RECIPE_TEXT);
     private Map<String,Route> routes=new HashMap<>();
     public Map<String,Route> getRoutes(){return routes;}
     public void setRoutes(Map<String,Route> value){routes=value;}

@@ -14,12 +14,17 @@ public class AdminController {
     @Autowired private com.familyrecipes.service.AdminMonitoringService monitoring;
     @Autowired private com.familyrecipes.ai.AiAdminService ai;
     @Autowired private com.familyrecipes.service.CatalogCleanupService cleanup;
+    @Autowired(required = false) private com.familyrecipes.service.FeedbackService feedback;
     private Long check(HttpServletRequest r){Long id=(Long)r.getAttribute("userId");admin.requireAdmin(id);return id;}
+    @GetMapping("/feedback") public Result<?> feedbackList(HttpServletRequest r,@RequestParam(defaultValue="")String status){check(r);return Result.success(feedback.adminList(status));}
+    public record FeedbackReply(String status,String reply){}
+    @PostMapping("/feedback/{id}/reply") public Result<?> feedbackReply(HttpServletRequest r,@PathVariable long id,@RequestBody FeedbackReply body){check(r);feedback.adminReply(id,body==null?null:body.status(),body==null?null:body.reply());return Result.success();}
     @GetMapping("/catalog-cleanup") public Result<?> cleanupPreview(HttpServletRequest r){check(r);return Result.success(cleanup.preview());}
     @PostMapping("/catalog-cleanup") public Result<?> cleanupApply(HttpServletRequest r){check(r);return Result.success(cleanup.apply());}
     @GetMapping("/recipes") public Result<?> recipes(HttpServletRequest r,@RequestParam(defaultValue="")String q,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="false")boolean missing){check(r);return Result.success(admin.recipes(q,page,missing));}
     @GetMapping("/monitor") public Result<?> monitor(HttpServletRequest r)throws Exception{check(r);return Result.success(admin.monitor());}
     @GetMapping("/ai/providers") public Result<?> aiProviders(HttpServletRequest r,@RequestParam(defaultValue="")String route){check(r);return Result.success(ai.list(route));}
+    @GetMapping("/ai/usage") public Result<?> aiUsage(HttpServletRequest r,@RequestParam(defaultValue="30")int days){check(r);return Result.success(ai.usageOverview(days));}
     @PostMapping("/ai/providers") public Result<?> aiSave(HttpServletRequest r,@RequestBody com.familyrecipes.ai.AiProviderStore.Input body){check(r);return Result.success(ai.save(body));}
     @PostMapping("/ai/providers/{id}/test") public Result<?> aiTest(HttpServletRequest r,@PathVariable long id){check(r);return Result.success(ai.test(id));}
     @PostMapping("/ai/providers/{id}/toggle") public Result<?> aiToggle(HttpServletRequest r,@PathVariable long id,@RequestBody(required=false) Toggle body){check(r);return Result.success(ai.toggle(id,body==null?null:body.enabled()));}

@@ -513,7 +513,7 @@ class PreferencesActivity : AppCompatActivity() {
                 val id = preference.id ?: return@setPositiveButton
                 lifecycleScope.launch {
                     try {
-                        Ui.data(api.deletePreference(id))
+                        Ui.ok(api.deletePreference(id))
                         load()
                     } catch (e: CancellationException) {
                         throw e

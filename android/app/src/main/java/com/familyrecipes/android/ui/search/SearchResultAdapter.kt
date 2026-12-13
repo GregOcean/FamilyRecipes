@@ -62,18 +62,19 @@ class SearchResultAdapter(
             binding.tvRecipeName.text = item.name
             binding.tvRecipeDescription.text = item.description ?: UiStrings.s(com.familyrecipes.android.R.string.ui_8c3ec9dfd5)
 
-            // 加载封面图片
+            // 加载封面图片：无真图时直接隐藏图片位，把空间留给文字内容
             if (!item.coverImageUrl.isNullOrEmpty()) {
+                binding.ivRecipeCover.visibility = android.view.View.VISIBLE
                 Glide.with(binding.root.context)
                     .load(com.familyrecipes.android.util.MediaImages.model(item.coverImageUrl))
                     .signature(com.bumptech.glide.signature.ObjectKey(com.familyrecipes.android.data.local.PreferenceManager.userId))
-                    .placeholder(R.drawable.ic_recipe)
-                    .error(R.drawable.ic_recipe)
+                    .placeholder(R.drawable.placeholder_recipe)
+                    .error(R.drawable.placeholder_recipe)
                     .centerCrop()
                     .into(binding.ivRecipeCover)
             } else {
                 Glide.with(binding.root.context).clear(binding.ivRecipeCover)
-                binding.ivRecipeCover.setImageResource(R.drawable.ic_recipe)
+                binding.ivRecipeCover.visibility = android.view.View.GONE
             }
 
             // 显示难度和时间

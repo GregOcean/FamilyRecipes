@@ -91,7 +91,7 @@ object ChatRepository {
     suspend fun loadOlder(account:String,groupId:Long,before:Long):Int = lock(account,groupId).withLock {
         checkAccount(account)
         val response=ApiClient.getAccountService(account).messageHistory(groupId,before)
-        if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,"加载失败"))
+        if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,com.familyrecipes.android.ui.design.UiStrings.s(com.familyrecipes.android.R.string.ui_866b795eae)))
         checkAccount(account)
         val rows=response.body()?.data.orEmpty()
         db.withTransaction{rows.forEach {dao.put(LocalRecord(account,"chat:$groupId",it.id.toString(),json.toJson(it)))}}
@@ -124,7 +124,7 @@ object ChatRepository {
                 } else {
                     val code=if(result.isSuccessful)result.body()?.code?:400 else result.code()
                     saveFailure(account,pending,DeliveryPolicy.failureKind(code),ApiErrors.message(result,"HTTP $code"))
-                    if(code==401 || code==403 || code==404)throw ChatSyncException(code,"消息不可发送")
+                    if(code==401 || code==403 || code==404)throw ChatSyncException(code,com.familyrecipes.android.ui.design.UiStrings.s(com.familyrecipes.android.R.string.review_access_denied))
                     break
                 }
             }catch(e:CancellationException){throw e}catch(e:ChatSyncException){throw e}
@@ -135,7 +135,7 @@ object ChatRepository {
         if(cursor==null) {
             // First open shows recent history immediately; older history is loaded on demand.
             val response=ApiClient.getAccountService(account).messageHistory(groupId)
-            if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,"同步失败"))
+            if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,com.familyrecipes.android.ui.design.UiStrings.s(com.familyrecipes.android.R.string.ui_866b795eae)))
             checkAccount(account)
             val recent=response.body()?.data.orEmpty()
             cursor=recent.maxOfOrNull{it.id?:0}?:0L
@@ -149,7 +149,7 @@ object ChatRepository {
             repeat(5) {
                 checkAccount(account)
                 val response=ApiClient.getAccountService(account).syncMessages(groupId,cursor!!)
-                if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,"同步失败"))
+                if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,com.familyrecipes.android.ui.design.UiStrings.s(com.familyrecipes.android.R.string.ui_866b795eae)))
                 checkAccount(account)
                 val page=response.body()?.data.orEmpty()
                 if(page.isEmpty())return@withLock incoming

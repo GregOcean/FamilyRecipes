@@ -188,6 +188,7 @@ public class RecipeService {
         
         log.info("创建菜谱成功，ID: {}, 名称: {}", recipeId, recipe.getName());
 
+        tags = RecipeSmartHelper.enrichTags(recipe, tags, ingredients, steps);
         tags = RecipeClassification.complete(recipe.getName(), tags);
         // 插入标签
         if (tags != null) {
@@ -274,6 +275,7 @@ public class RecipeService {
                                List<ExternalRecipe> externalRecipes,
                                List<RestaurantLink> restaurantLinks) {
         access.requireEdit(recipe.getId(), recipe.getCreatorId());
+        tags = RecipeSmartHelper.enrichTags(recipe, tags, ingredients, steps);
         tags = RecipeClassification.complete(recipe.getName(), tags);
         var previousUrls=mediaUrls(recipe.getId());
         access.validateSharing(recipe);
@@ -598,6 +600,48 @@ public class RecipeService {
         recipe.setKitchenId(kitchenId);
         recipe.setVisibility("group");
         return createRecipe(recipe, null, null, null, null, null);
+    }
+
+    /** 批量幂等设置收藏 / 会做状态，不会把原本已收藏的菜翻转取消。 */
+    @Transactional
+    public int batchSetFavorite(Long userId, List<Long> recipeIds, boolean favorited) {
+        if (userId == null) throw new com.familyrecipes.common.ApiException(401, "请先登录");
+        if (recipeIds == null || recipeIds.isEmpty() || recipeIds.size() > 100)
+            throw new com.familyrecipes.common.ApiException(400, "每次最多批量操作 100 道菜谱");
+        int updated = 0;
+        for (Long recipeId : new LinkedHashSet<>(recipeIds)) {
+            if (recipeId == null || !recipeMapper.isVisible(recipeId, userId)) continue;
+            recipeMapper.lockById(recipeId);
+            boolean exists = userFavoriteMapper.existsByUserAndRecipe(userId, recipeId) > 0;
+            if (favorited && !exists) {
+                userFavoriteMapper.insert(userId, recipeId);
+                recipeMapper.incrementFavoriteCount(recipeId);
+                db.update("""
+                    INSERT IGNORE INTO recipe_favorite_notification(recipient_id,actor_id,recipe_id)
+                    SELECT creator_id,?,id FROM recipe WHERE id=? AND creator_id<>?
+                    """, userId, recipeId, userId);
+            } else if (!favorited && exists) {
+                userFavoriteMapper.delete(userId, recipeId);
+                recipeMapper.decrementFavoriteCount(recipeId);
+            }
+            updated++;
+        }
+        return updated;
+    }
+
+    @Transactional
+    public int batchSetKnown(Long userId, List<Long> recipeIds, boolean known) {
+        if (userId == null) throw new com.familyrecipes.common.ApiException(401, "请先登录");
+        if (recipeIds == null || recipeIds.isEmpty() || recipeIds.size() > 100)
+            throw new com.familyrecipes.common.ApiException(400, "每次最多批量操作 100 道菜谱");
+        int updated = 0;
+        for (Long recipeId : new LinkedHashSet<>(recipeIds)) {
+            if (recipeId == null || !recipeMapper.isVisible(recipeId, userId)) continue;
+            if (known) db.update("INSERT IGNORE INTO recipe_cook(recipe_id,user_id,skill_level) VALUES(?,?,3)", recipeId, userId);
+            else db.update("DELETE FROM recipe_cook WHERE recipe_id=? AND user_id=?", recipeId, userId);
+            updated++;
+        }
+        return updated;
     }
 
     /**

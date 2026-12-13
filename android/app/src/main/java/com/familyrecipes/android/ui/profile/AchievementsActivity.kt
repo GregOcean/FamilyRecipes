@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 class AchievementsActivity : AppCompatActivity() {
     private lateinit var host: LinearLayout
     private lateinit var hero: LinearLayout
-    private val isChinese get() = resources.configuration.locales[0].language == "zh"
+    private val isChinese get() = !com.familyrecipes.android.ui.design.UiStrings.isEnglish()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)

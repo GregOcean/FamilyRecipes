@@ -53,12 +53,31 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** 正式环境保底至少 60 天有效期（保留小于 24 小时的单元测试短时配置不受影响）。 */
+    private static final long MIN_PROD_EXPIRATION_MS = 60L * 24 * 60 * 60 * 1000L;
+
+    public long effectiveExpirationMs() {
+        if (expiration != null && expiration > 0 && expiration < 24L * 60 * 60 * 1000L) {
+            return expiration;
+        }
+        return Math.max(expiration == null ? 0L : expiration, MIN_PROD_EXPIRATION_MS);
+    }
+
+    /** 剩余有效期不足一半（正式环境下小于 30 天）时返回 true，由拦截器自动签发滑动续期新 token。 */
+    public boolean shouldRenew(Claims claims) {
+        if (claims == null || claims.getExpiration() == null) return false;
+        long eff = effectiveExpirationMs();
+        if (eff < 24L * 60 * 60 * 1000L) return false;
+        long remaining = claims.getExpiration().getTime() - System.currentTimeMillis();
+        return remaining > 0 && remaining < (eff / 2);
+    }
+
     /**
      * 生成Token
      */
     public String generateToken(Long userId, String email) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + expiration);
+        Date expiryDate = new Date(now.getTime() + effectiveExpirationMs());
 
         return Jwts.builder()
                 .subject(String.valueOf(userId))

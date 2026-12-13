@@ -43,7 +43,7 @@
 <string name="creator_value">By: %s</string>
 <string name="menu_reserved">Reserved for</string>
 <string name="menu_home">Home</string>
-<string name="menu_stock">Stock</string>
+<string name="menu_stock">Pantry</string>
 <string name="menu_messages">Messages</string>
 <string name="menu_profile">Profile</string>
 </resources>

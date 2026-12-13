@@ -3,6 +3,7 @@ package com.familyrecipes.controller;
 import com.familyrecipes.common.*;
 import com.familyrecipes.entity.*;
 import com.familyrecipes.service.RecipeWorkflowService;
+import com.familyrecipes.translation.TranslationService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ public class RecipeWorkflowController {
       @RequestParam(defaultValue = "") String cuisines,
       @RequestParam(defaultValue = "") String times,
       @RequestParam(defaultValue = "") String stocks,
+      @RequestParam(defaultValue = "") String scene,
       @RequestParam(required = false) Integer minutes,
       @RequestParam(required = false) Integer missing,
       @RequestParam(defaultValue = "false") boolean known,
@@ -33,6 +35,7 @@ public class RecipeWorkflowController {
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(required = false) Long likedByUserId,
       HttpServletRequest r) {
+    boolean english = "en".equals(TranslationService.language(r.getHeader("Accept-Language")));
     return Result.success(
         service.browse(
             (Long) r.getAttribute("userId"),
@@ -45,7 +48,25 @@ public class RecipeWorkflowController {
             missing,
             known,
             seed,
-            page, cuisine, sources, tastes, cuisines, times, stocks, likedByUserId));
+            page,
+            cuisine,
+            sources,
+            tastes,
+            cuisines,
+            times,
+            stocks,
+            likedByUserId,
+            scene,
+            english));
+  }
+
+  /** 点开搜索框时的零输入智能灵感词：融合冰箱现有生鲜、临期食材、公告板关键词与当前饭点。 */
+  @GetMapping("/search-hints")
+  public Result<List<Map<String, String>>> searchHints(
+      @RequestParam(required = false) Long kitchenId, HttpServletRequest r) {
+    boolean english = "en".equals(TranslationService.language(r.getHeader("Accept-Language")));
+    return Result.success(
+        service.searchHints((Long) r.getAttribute("userId"), kitchenId, english));
   }
 
   @PostMapping("/{id}/adapt")

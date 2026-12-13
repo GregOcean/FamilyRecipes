@@ -208,7 +208,7 @@ class MemberPreferencesActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 lifecycleScope.launch {
                     try {
-                        Ui.data(api.deleteMemberPreference(targetUserId, id, groupId))
+                        Ui.ok(api.deleteMemberPreference(targetUserId, id, groupId))
                         load()
                     } catch (e: CancellationException) {
                         throw e

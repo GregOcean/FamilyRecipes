@@ -61,6 +61,7 @@
         <activity android:name=".ui.recipe.RecipeHistoryActivity" android:exported="false" />
         <activity android:name=".ui.importer.ImportActivity" android:exported="false" />
         <activity android:name=".ui.importer.ImportHistoryActivity" android:exported="false" />
+        <activity android:name=".ui.profile.AiUsageActivity" android:exported="false" />
         <!-- 启动欢迎页 -->
         <activity
             android:name=".ui.SplashActivity"
@@ -127,7 +128,10 @@
             android:theme="@style/Theme.FamilyRecipes" />
 
         <!-- 添加食材Activity -->
-        <activity android:name=".ui.fridge.ReceiptActivity" android:exported="false" />
+        <activity
+            android:name=".ui.fridge.ReceiptActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".ui.fridge.AddIngredientActivity"
             android:exported="false"
@@ -175,7 +179,7 @@
         <activity
             android:name=".ui.social.ScanQRActivity"
             android:exported="false"
-            android:screenOrientation="fullSensor"
+            android:screenOrientation="portrait"
             android:stateNotNeeded="true"
             android:theme="@style/Theme.FamilyRecipes"
             android:windowSoftInputMode="stateAlwaysHidden" />
@@ -214,11 +218,16 @@
         
         <activity android:name=".ui.recipe.RecipePickerActivity" android:exported="false" />
         <activity android:name=".ui.recipe.CookingRecordActivity" android:exported="false" />
+        <activity android:name=".ui.meal.MealHistoryActivity" android:exported="false" />
         <activity android:name=".ui.meal.MealEditorActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="familyrecipes" android:host="meal" /></intent-filter>
         </activity>
         <activity android:name=".ui.recipe.RecipeCollectionActivity" android:exported="false" />
-    <activity android:name=".ui.settings.LearningActivity" android:exported="false" />
+        <activity android:name=".ui.settings.LearningActivity" android:exported="false" />
+        <activity
+            android:name=".ui.settings.FeedbackActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

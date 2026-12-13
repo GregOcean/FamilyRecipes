@@ -10,16 +10,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Reads the effective receipt/vision provider chain and owns its admin edits. */
+/** Reads the effective receipt/recipe/vision provider chain and owns its admin edits. */
 @Service
 public class AiProviderStore {
     private static final Logger log = LoggerFactory.getLogger(AiProviderStore.class);
     public static final Set<String> ADMIN_ROUTES = Set.of(
-            AiRoutes.RECEIPT_TEXT, AiRoutes.RECEIPT_TEXT_FALLBACK, AiRoutes.VISION);
+            AiRoutes.RECIPE_TEXT, AiRoutes.RECEIPT_TEXT, AiRoutes.RECEIPT_TEXT_FALLBACK, AiRoutes.VISION);
 
     private final JdbcTemplate db;
     private final AiRoutes routes;
@@ -30,16 +32,37 @@ public class AiProviderStore {
         this.db = db;
         this.routes = routes;
         this.cipher = cipher;
-        this.mapper = (rs, row) -> new AiProvider(
-                rs.getLong("id"), rs.getString("route"), rs.getString("name"), rs.getString("url"),
-                cipher.decrypt(rs.getString("api_key")), rs.getString("model"), rs.getBoolean("enabled"),
-                rs.getInt("sort_order"), rs.getInt("timeout_seconds"), rs.getInt("max_tokens"),
-                rs.getString("reasoning_effort"), rs.getString("thinking_type"));
+        this.mapper = (rs, row) -> {
+            BigDecimal inPrice = BigDecimal.ZERO;
+            BigDecimal outPrice = BigDecimal.ZERO;
+            try {
+                BigDecimal inCol = rs.getBigDecimal("input_price_per_million");
+                BigDecimal outCol = rs.getBigDecimal("output_price_per_million");
+                if (inCol != null) inPrice = inCol;
+                if (outCol != null) outPrice = outCol;
+            } catch (Exception ignored) {
+                // Tolerate pre-migration schema during boot.
+            }
+            return new AiProvider(
+                    rs.getLong("id"), rs.getString("route"), rs.getString("name"), rs.getString("url"),
+                    cipher.decrypt(rs.getString("api_key")), rs.getString("model"), rs.getBoolean("enabled"),
+                    rs.getInt("sort_order"), rs.getInt("timeout_seconds"), rs.getInt("max_tokens"),
+                    rs.getString("reasoning_effort"), rs.getString("thinking_type"),
+                    inPrice, outPrice);
+        };
     }
 
     public record Input(Long id, String route, String name, String url, String key, String model,
                         Boolean enabled, Integer timeoutSeconds, Integer maxTokens,
-                        String reasoningEffort, String thinkingType) {}
+                        String reasoningEffort, String thinkingType,
+                        BigDecimal inputPricePerMillion, BigDecimal outputPricePerMillion) {
+        public Input(Long id, String route, String name, String url, String key, String model,
+                     Boolean enabled, Integer timeoutSeconds, Integer maxTokens,
+                     String reasoningEffort, String thinkingType) {
+            this(id, route, name, url, key, model, enabled, timeoutSeconds, maxTokens,
+                    reasoningEffort, thinkingType, null, null);
+        }
+    }
 
     /** Seed the two GLM rows once, so the admin UI has an editable starting point. */
     @PostConstruct
@@ -82,19 +105,33 @@ public class AiProviderStore {
         return db.query("SELECT * FROM ai_provider WHERE route=? ORDER BY sort_order,id", mapper, route);
     }
 
-    /** No rows means "use environment defaults"; all rows disabled means intentionally empty. */
+    /** No rows means "use environment defaults"; recipe_text automatically falls back to receipt_text chain. */
     public List<AiModelRoute> chain(String route) {
+        if (AiRoutes.RECIPE_TEXT.equals(route)) return recipeTextChain();
         if (AiRoutes.RECEIPT_TEXT.equals(route)) return receiptTextChain();
         List<AiProvider> all = rows(route);
         if (all.isEmpty()) return defaults(route);
         return enabledRoutes(all);
     }
 
-    /**
-     * The primary receipt route and its fallback route are separate rows in the admin table,
-     * but one chain at runtime. This keeps a DB-seeded primary from silently dropping the
-     * fallback that was configured next to it.
-     */
+    private List<AiModelRoute> recipeTextChain() {
+        List<AiProvider> dedicated = rows(AiRoutes.RECIPE_TEXT);
+        if (!dedicated.isEmpty()) {
+            List<AiModelRoute> out = new ArrayList<>(enabledRoutes(dedicated));
+            List<AiProvider> fallback = rows(AiRoutes.RECEIPT_TEXT_FALLBACK);
+            if (fallback.isEmpty()) addIfConfigured(out, routes.route(AiRoutes.RECEIPT_TEXT_FALLBACK));
+            else out.addAll(enabledRoutes(fallback));
+            return out;
+        }
+        if (routes.route(AiRoutes.RECIPE_TEXT).configured()) {
+            List<AiModelRoute> out = new ArrayList<>();
+            addIfConfigured(out, routes.route(AiRoutes.RECIPE_TEXT));
+            out.addAll(receiptTextChain());
+            return out;
+        }
+        return receiptTextChain();
+    }
+
     private List<AiModelRoute> receiptTextChain() {
         List<AiProvider> primary = rows(AiRoutes.RECEIPT_TEXT);
         List<AiProvider> fallback = rows(AiRoutes.RECEIPT_TEXT_FALLBACK);
@@ -122,7 +159,8 @@ public class AiProviderStore {
 
     public List<AiModelRoute> defaults(String route) {
         List<AiModelRoute> out = new ArrayList<>();
-        if (AiRoutes.RECEIPT_TEXT.equals(route)) {
+        if (AiRoutes.RECEIPT_TEXT.equals(route) || AiRoutes.RECIPE_TEXT.equals(route)) {
+            if (AiRoutes.RECIPE_TEXT.equals(route)) addIfConfigured(out, routes.route(AiRoutes.RECIPE_TEXT));
             addIfConfigured(out, routes.route(AiRoutes.RECEIPT_TEXT));
             addIfConfigured(out, routes.route(AiRoutes.RECEIPT_TEXT_FALLBACK));
         } else if (AiRoutes.VISION.equals(route)) {
@@ -155,6 +193,8 @@ public class AiProviderStore {
         if (!Set.of("", "enabled", "disabled").contains(thinking)) throw new ApiException(400, "思考模式只能是空、enabled 或 disabled");
         int timeout = input.timeoutSeconds() == null ? 45 : Math.max(1, Math.min(input.timeoutSeconds(), 180));
         int maxTokens = input.maxTokens() == null ? 4096 : Math.max(1, Math.min(input.maxTokens(), 16384));
+        BigDecimal inPrice = cleanPrice(input.inputPricePerMillion());
+        BigDecimal outPrice = cleanPrice(input.outputPricePerMillion());
         new AiModelRoute("validate", name, url, "x", model, timeout, maxTokens, reasoning, thinking).validateEndpoint();
 
         AiProvider existing = input.id() == null ? null : get(input.id());
@@ -162,26 +202,38 @@ public class AiProviderStore {
         if (key.length() > 4000) throw new ApiException(400, "密钥过长");
         if (existing != null && key.isBlank()) key = existing.key();
         if (key.isBlank()) throw new ApiException(400, "请填写 API 密钥");
+        if (existing != null) {
+            if (input.inputPricePerMillion() == null) inPrice = existing.inputPricePerMillion();
+            if (input.outputPricePerMillion() == null) outPrice = existing.outputPricePerMillion();
+        }
         String encrypted = cipher.encrypt(key);
         try {
             if (existing == null) {
                 int sort = nextSort(input.route());
                 db.update("INSERT INTO ai_provider(route,name,url,api_key,model,enabled,sort_order,"
-                                + "timeout_seconds,max_tokens,reasoning_effort,thinking_type) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                                + "timeout_seconds,max_tokens,reasoning_effort,thinking_type,"
+                                + "input_price_per_million,output_price_per_million) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         input.route(), name, url, encrypted, model, input.enabled() == null || input.enabled(),
-                        sort, timeout, maxTokens, reasoning, thinking);
+                        sort, timeout, maxTokens, reasoning, thinking, inPrice, outPrice);
                 return get(db.queryForObject("SELECT LAST_INSERT_ID()", Long.class));
             }
             int sort = existing.route().equals(input.route()) ? existing.sortOrder() : nextSort(input.route());
             db.update("UPDATE ai_provider SET route=?,name=?,url=?,api_key=?,model=?,enabled=?,sort_order=?,"
-                            + "timeout_seconds=?,max_tokens=?,reasoning_effort=?,thinking_type=? WHERE id=?",
+                            + "timeout_seconds=?,max_tokens=?,reasoning_effort=?,thinking_type=?,"
+                            + "input_price_per_million=?,output_price_per_million=? WHERE id=?",
                     input.route(), name, url, encrypted, model,
                     input.enabled() == null ? existing.enabled() : input.enabled(), sort,
-                    timeout, maxTokens, reasoning, thinking, existing.id());
+                    timeout, maxTokens, reasoning, thinking, inPrice, outPrice, existing.id());
             return get(existing.id());
         } catch (DuplicateKeyException e) {
             throw new ApiException(409, "同一路由下名称不能重复");
         }
+    }
+
+    private BigDecimal cleanPrice(BigDecimal raw) {
+        if (raw == null || raw.compareTo(BigDecimal.ZERO) < 0) return BigDecimal.ZERO;
+        if (raw.compareTo(new BigDecimal("10000")) > 0) throw new ApiException(400, "单价超出合理范围");
+        return raw.setScale(4, RoundingMode.HALF_UP);
     }
 
     public AiProvider toggle(long id, Boolean enabled) {
@@ -197,7 +249,8 @@ public class AiProviderStore {
         return (max == null ? -1 : max) + 1;
     }
 
-    public void move(long id, String direction) {        AiProvider provider = get(id);
+    public void move(long id, String direction) {
+        AiProvider provider = get(id);
         if (!Set.of("up", "down").contains(direction)) throw new ApiException(400, "方向只能是 up 或 down");
         List<AiProvider> rows = list(provider.route());
         int index = -1;

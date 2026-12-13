@@ -30,7 +30,8 @@ class FridgeAdapter(
             val storage=when(item.storageLocation){"常温","Room temperature"->binding.root.context.getString(com.familyrecipes.android.R.string.receipt_room);"冷藏","冰箱冷藏","Refrigerated"->binding.root.context.getString(com.familyrecipes.android.R.string.receipt_cold);"冷冻","冰箱冷冻","Frozen"->binding.root.context.getString(com.familyrecipes.android.R.string.receipt_frozen);else->item.storageLocation?:binding.root.context.getString(com.familyrecipes.android.R.string.receipt_unspecified)}
             binding.tvAmount.text = listOfNotNull(
                 item.amount?.takeIf{it.isNotBlank()},
-                item.categoryOverrideName ?: item.ingredient?.category ?: binding.root.context.getString(com.familyrecipes.android.R.string.inventory_unclassified),
+                (item.categoryOverrideName ?: item.ingredient?.category)?.let { com.familyrecipes.android.ui.design.UiStrings.domain(it) }
+                    ?: binding.root.context.getString(com.familyrecipes.android.R.string.inventory_unclassified),
                 storage,
                 item.ownerUsername?.let{binding.root.context.getString(com.familyrecipes.android.R.string.reserved_value,it).trim()}
             ).joinToString(" · ")

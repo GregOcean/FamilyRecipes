@@ -25,6 +25,7 @@ import com.familyrecipes.android.ui.design.Ui.paperCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -57,15 +58,14 @@ object UpdateChecker {
         .build()
 
     /** 下载站根地址：正式环境 api.familyrecipes.live → familyrecipes.live；QA/调试环境用同源。 */
-    private fun downloadOrigin(): String {
-        val base = PreferenceManager.baseUrl.trimEnd('/')
-        val origin = base.substringBefore("/api")
-        val scheme = origin.substringBefore("://", "https")
-        val host = origin.substringAfter("://").replaceFirst("^api\\.", "")
-        return "$scheme://$host"
+    internal fun downloadOrigin(rawBase: String = PreferenceManager.baseUrl): String {
+        val parsed = rawBase.trim().toHttpUrlOrNull() ?: return "https://familyrecipes.live"
+        val host = parsed.host.removePrefix("api.")
+        val defaultPort = (parsed.scheme == "https" && parsed.port == 443) || (parsed.scheme == "http" && parsed.port == 80)
+        return if (defaultPort) "${parsed.scheme}://$host" else "${parsed.scheme}://$host:${parsed.port}"
     }
 
-    private fun releaseJsonUrl() = "${downloadOrigin()}/apk/release.json"
+    internal fun releaseJsonUrl(rawBase: String = PreferenceManager.baseUrl) = "${downloadOrigin(rawBase)}/apk/release.json"
 
     private fun fetch(): Release? {
         val request = Request.Builder()
@@ -123,12 +123,14 @@ object UpdateChecker {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         activity.lifecycleScope.launch {
             val release = withContext(Dispatchers.IO) { runCatching { fetch() }.getOrNull() }
-            prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            if (release != null) {
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            }
             val current = currentVersion()
             when {
                 release == null -> Toast.makeText(activity, R.string.update_check_failed, Toast.LENGTH_SHORT).show()
                 isNewer(release.version, current) -> {
-                    prefs.edit().remove(KEY_SNOOZE_VERSION).apply()
+                    prefs.edit().remove(KEY_SNOOZE_VERSION).remove(KEY_SKIPPED_VERSION).apply()
                     showDialog(activity, release, current)
                 }
                 else -> Toast.makeText(activity, activity.getString(R.string.update_is_latest, current), Toast.LENGTH_SHORT).show()

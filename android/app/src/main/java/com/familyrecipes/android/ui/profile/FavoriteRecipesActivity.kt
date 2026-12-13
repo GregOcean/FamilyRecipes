@@ -95,7 +95,7 @@ class FavoriteRecipesActivity : AppCompatActivity() {
                 } else {
                     Toast.makeText(
                         this@FavoriteRecipesActivity,
-                        "加载失败：${response.body()?.message}",
+                        UiStrings.s(com.familyrecipes.android.R.string.ui_866b795eae),
                         Toast.LENGTH_SHORT
                     ).show()
                 }

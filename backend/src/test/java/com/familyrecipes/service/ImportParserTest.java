@@ -1,7 +1,6 @@
 package com.familyrecipes.service;
 
 import com.familyrecipes.common.ApiException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -10,21 +9,83 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ImportParserTest {
     private final ImportParser parser = new ImportParser();
-    private final ObjectMapper json = new ObjectMapper();
 
-    @Test void parsesJsonArrayWithChineseKeysAndTags() {
-        var result = parser.parse("a.json", bytes("""
-            [{"菜名":"红菇蒸蛋","食材":"蛋、葱","时间":"早餐","属性":"蛋","口味":"清淡","菜系":"闽菜"}]
+    @Test void parsesFullFeaturedRecipeJsonWithAllElements() {
+        var result = parser.parse("full.json", bytes("""
+            {
+              "recipes": [
+                {
+                  "name": "炝肉汤",
+                  "notes": "外婆的拿手汤",
+                  "cooking_time": 25,
+                  "difficulty": 2,
+                  "servings": 3,
+                  "visibility": "private",
+                  "ingredients": [
+                    {"name": "猪里脊肉", "amount": "200g", "is_main": true},
+                    {"name": "盐", "amount": "少许", "is_main": false}
+                  ],
+                  "steps": [
+                    {"description": "1. 里脊肉切片裹粉"},
+                    {"description": "下锅小火煮熟", "duration": 5}
+                  ],
+                  "tags": {
+                    "cuisine": ["闽菜"],
+                    "taste": ["咸鲜"],
+                    "dish_type": ["汤"],
+                    "meal_time": ["晚餐"],
+                    "main_ingredient": ["猪肉"],
+                    "custom": ["#快手菜"],
+                    "special": ["家传"]
+                  },
+                  "external_recipes": [
+                    {"title": "下厨房参考", "url": "https://www.xiachufang.com/recipe/1/", "notes": "少盐"}
+                  ],
+                  "restaurant_links": [
+                    {"title": "老福鼎小吃·炝肉", "url": "https://www.dianping.com/shop/1", "notes": "加醋"}
+                  ]
+                }
+              ]
+            }
             """));
         assertEquals("json", result.format());
-        var record = result.records().get(0);
-        assertEquals("红菇蒸蛋", record.getName());
-        assertEquals(2, record.getIngredients().size());
-        assertEquals(4, record.getTags().size());
-        assertTrue(record.getTags().get("meal_time").contains("早餐"));
-        assertTrue(record.getTags().get("dish_type").contains("蛋"));
-        assertTrue(record.getTags().get("taste").contains("清淡"));
-        assertTrue(record.getTags().get("cuisine").contains("闽菜"));
+        var r = result.records().get(0);
+        assertEquals("炝肉汤", r.getName());
+        assertEquals("外婆的拿手汤", r.getNotes());
+        assertEquals(25, r.getCookingTime());
+        assertEquals(2, r.getDifficulty());
+        assertEquals(3, r.getServings());
+        assertEquals("private", r.getVisibility());
+
+        assertEquals(2, r.getIngredients().size());
+        assertEquals("猪里脊肉", r.getIngredients().get(0).name());
+        assertEquals("200g", r.getIngredients().get(0).amount());
+        assertEquals(Boolean.TRUE, r.getIngredients().get(0).isMain());
+        assertEquals("盐", r.getIngredients().get(1).name());
+        assertEquals("少许", r.getIngredients().get(1).amount());
+
+        assertEquals(2, r.getSteps().size());
+        assertEquals("里脊肉切片裹粉", r.getSteps().get(0).description());
+        assertNull(r.getSteps().get(0).duration());
+        assertEquals("下锅小火煮熟", r.getSteps().get(1).description());
+        assertEquals(5, r.getSteps().get(1).duration());
+
+        assertTrue(r.getTags().get("cuisine").contains("闽菜"));
+        assertTrue(r.getTags().get("taste").contains("咸鲜"));
+        assertTrue(r.getTags().get("main_ingredient").contains("猪肉"));
+        assertTrue(r.getTags().get("custom").contains("快手菜"));
+        assertTrue(r.getTags().get("special").contains("家传"));
+
+        assertEquals(1, r.getExternalRecipes().size());
+        assertEquals("下厨房参考", r.getExternalRecipes().get(0).title());
+        assertEquals(1, r.getRestaurantLinks().size());
+        assertEquals("老福鼎小吃·炝肉", r.getRestaurantLinks().get(0).title());
+    }
+
+    @Test void parsesBomAndMarkdownFencedJsonFromAiOutput() {
+        var result = parser.parse("ai.json", bytes("\uFEFF```json\n{\"recipes\":[{\"name\":\"红菇蒸蛋\"}]}\n```"));
+        assertEquals("json", result.format());
+        assertEquals("红菇蒸蛋", result.records().get(0).getName());
     }
 
     @Test void parsesSingleJsonObjectRecipesWrapperAndStringArray() {
@@ -36,51 +97,12 @@ class ImportParserTest {
         assertEquals("清蒸鱼", namesOnly.get(1).getName());
     }
 
-    @Test void parsesIngredientObjectsAndRestaurantLinks() {
-        var result = parser.parse("a.json", bytes("""
-            [{
-              "name": "水煮鱼",
-              "ingredients": [{"name": "草鱼", "amount": "500g"}],
-              "restaurant_links": [{"title": "老川办·水煮鱼", "url": "https://dianping.com/shop/123", "notes": "微辣"}]
-            }]
-            """));
-        var record = result.records().get(0);
-        assertEquals("草鱼 | 500g", record.getIngredients().get(0));
-        assertNotNull(record.getRestaurantLinks());
-        assertEquals("老川办·水煮鱼", record.getRestaurantLinks().get(0).title());
-        assertEquals("https://dianping.com/shop/123", record.getRestaurantLinks().get(0).url());
-    }
-
-    @Test void parsesQuotedCsvWithBomAndCrlf() {
-        String csv = "\uFEFF菜名,食材,备注,饭店链接\r\n\"番茄,鸡蛋\",番茄;鸡蛋,\"他,说好吃\",https://meituan.com/dish/1\r\n";
-        var result = parser.parse("a.csv", bytes(csv));
-        assertEquals("csv", result.format());
-        var record = result.records().get(0);
-        assertEquals("番茄,鸡蛋", record.getName());
-        assertEquals(2, record.getIngredients().size());
-        assertEquals("他,说好吃", record.getNotes());
-        assertEquals("https://meituan.com/dish/1", record.getRestaurantUrl());
-    }
-
-    @Test void parsesPastedTableWithoutHeaderAsPositional() {
-        String tsv = "红菇蒸蛋\t蛋\t蛋\t早餐\n炝肉汤\t地瓜粉里脊肉(花菜/小白菜)\t汤\t正餐\n";
-        var result = parser.parse("paste.txt", bytes(tsv));
-        assertEquals("tsv", result.format());
-        var first = result.records().get(0);
-        assertEquals("红菇蒸蛋", first.getName());
-        assertEquals("蛋", first.getIngredients().get(0));
-        assertEquals("蛋", first.getTags().get("dish_type").get(0));
-        assertEquals("早餐", first.getTags().get("meal_time").get(0));
-        assertEquals(2, result.records().size());
-    }
-
-    @Test void plainTextProducesValidRawJsonAndSkipsSingleColumnHeader() throws Exception {
-        var result = parser.parse("a.txt", bytes("菜名\n1. 红烧肉\n\n- 炒青菜\n"));
-        assertEquals(2, result.records().size());
-        assertEquals("红烧肉", result.records().get(0).getName());
-        // rawJson must be valid JSON so MySQL CAST(? AS JSON) never fails
-        assertNotNull(json.readTree(result.records().get(0).getRawJson()));
-        var blank = parser.parse("b.json", bytes("[{\"食材\":\"蛋\"}]")).records();
+    @Test void rejectsCsvTsvAndPlainTextWithClearJsonMessage() {
+        var csvErr = assertThrows(ApiException.class, () -> parser.parse("a.csv", bytes("菜名,食材\n红烧肉,五花肉\n")));
+        assertTrue(csvErr.getMessage().contains("JSON"));
+        var txtErr = assertThrows(ApiException.class, () -> parser.parse("a.txt", bytes("1. 红烧肉\n2. 炒青菜\n")));
+        assertTrue(txtErr.getMessage().contains("JSON"));
+        var blank = parser.parse("b.json", bytes("[{\"notes\":\"缺菜名\"}]")).records();
         assertNull(blank.get(0).getName());
     }
 

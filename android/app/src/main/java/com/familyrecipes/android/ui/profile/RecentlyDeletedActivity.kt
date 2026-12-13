@@ -158,8 +158,7 @@ class RecentlyDeletedActivity : AppCompatActivity() {
 
     private fun imageModel(url: String): Any? {
         if (!url.startsWith("/")) return MediaImages.model(url)
-        val base = PreferenceManager.baseUrl
-        val origin = if (base.contains("://")) base.substringBefore("/api") else base
+        val origin = PreferenceManager.baseUrl.trimEnd('/').removeSuffix("/api")
         return MediaImages.model(origin + url)
     }
 }

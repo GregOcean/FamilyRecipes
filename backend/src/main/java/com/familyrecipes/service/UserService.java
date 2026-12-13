@@ -42,15 +42,26 @@ public class UserService {
         // 检查邮箱是否已存在
         User existUser = userMapper.findByEmail(EmailVerificationService.normalize(email));
         if (existUser != null) {
-            throw new com.familyrecipes.common.ApiException(400, "邮箱已被注册");
+            throw new com.familyrecipes.common.ApiException(400, "邮箱已被注册 / Email is already registered");
+        }
+        String cleanUsername = username == null ? "" : username.trim();
+        if (cleanUsername.isEmpty()) {
+            throw new com.familyrecipes.common.ApiException(400, "用户名不能为空 / Username is required");
+        }
+        if (!userMapper.findByUsername(cleanUsername).isEmpty()) {
+            throw new com.familyrecipes.common.ApiException(400, "该昵称已被占用，请换一个 / Username is already taken");
         }
 
         // 创建用户
         User user = new User();
         user.setEmail(email);
         user.setPassword(passwordHash);
-        user.setUsername(username);
-        userMapper.insert(user);
+        user.setUsername(cleanUsername);
+        try {
+            userMapper.insert(user);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new com.familyrecipes.common.ApiException(400, "该昵称或邮箱已被占用，请更换后重试 / Username or email is already taken");
+        }
 
         // 创建默认提醒设置
         ReminderSetting setting = new ReminderSetting();

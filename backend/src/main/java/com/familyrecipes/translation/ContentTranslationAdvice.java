@@ -23,10 +23,10 @@ public class ContentTranslationAdvice implements ResponseBodyAdvice<Object> {
     private final ObjectMapper json;
     private final TranslationService translations;
     private static final Set<String> FIELDS=Set.of(
-        "name","display_name","description","title","notes","note","caption","amount",
+        "name","display_name","description","summary_text","ingredient_preview","title","notes","note","caption","amount",
         "category_override_name","source_recipe_name","processing_method","unit","category",
-        "ingredient_name","recipe_name","recipeName","kitchen_name","kitchenName","content","meal");
-    private static final Set<String> SKIP=Set.of("creator","sender","user","cooks","members","groups","kitchens","ownerName");
+        "ingredient_name","recipe_name","recipeName","kitchen_name","kitchenName","content");
+    private static final Set<String> SKIP=Set.of("creator","sender","user","cooks","members","groups","kitchens","ownerName","responder_name","added_by_name");
     public ContentTranslationAdvice(ObjectMapper json,TranslationService translations) {this.json=json;this.translations=translations;}
     public boolean supports(MethodParameter p,Class<? extends HttpMessageConverter<?>> c) {return true;}
     public Object beforeBodyWrite(Object body,MethodParameter p,MediaType t,Class<? extends HttpMessageConverter<?>> c,ServerHttpRequest req,ServerHttpResponse res) {

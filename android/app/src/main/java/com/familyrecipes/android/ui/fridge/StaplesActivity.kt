@@ -138,7 +138,7 @@ class StaplesActivity:AppCompatActivity(){
    actions.add(getString(R.string.staple_edit) to {selecting=false;selected.clear();draftKey="staple:${s.kitchenId}:${s.id}";model=s;editor()})
    actions.add(getString(R.string.staple_delete) to {
     AlertDialog.Builder(this).setMessage(R.string.staple_delete_confirm).setNegativeButton(android.R.string.cancel,null)
-     .setPositiveButton(android.R.string.ok){_,_->runTask{Ui.data(api.deleteStaple(s.id!!));listing()}}.show()
+     .setPositiveButton(android.R.string.ok){_,_->runTask{Ui.ok(api.deleteStaple(s.id!!));listing()}}.show()
    })
   }else{
    actions.add(getString(R.string.staple_copy) to {runTask{model=Ui.data(api.copyStaple(s.id!!,requireNotNull(kitchen)));detail()}})
@@ -172,7 +172,7 @@ class StaplesActivity:AppCompatActivity(){
    .setNegativeButton(android.R.string.cancel,null)
    .setPositiveButton(android.R.string.ok){_,_->runTask{
     var ok=0;var fail=0
-    ids.forEach{id->runCatching{Ui.data(api.deleteStaple(id))}.onSuccess{ok++}.onFailure{fail++}}
+    ids.forEach{id->runCatching{Ui.ok(api.deleteStaple(id))}.onSuccess{ok++}.onFailure{fail++}}
     Toast.makeText(this@StaplesActivity,getString(if(fail==0)R.string.batch_done_count else R.string.batch_failed_count,if(fail==0)ok else fail),Toast.LENGTH_SHORT).show()
     selecting=false;selected.clear();listing()
    }}.show()

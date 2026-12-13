@@ -44,27 +44,34 @@ class SettingsActivity: AppCompatActivity(){
         val root=Ui.box(this);setContentView(Ui.scroll(this,root))
         root.addView(Ui.row(this).apply{
             addView(Ui.back(this@SettingsActivity){finish()})
-            addView(Ui.text(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),22f,true),LinearLayout.LayoutParams(0,-2,1f))
+            addView(Ui.text(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_e366ccf155),20f,true),LinearLayout.LayoutParams(0,-2,1f))
         })
-        root.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.appearance_title),20f,true))
+
+        // 1. 显示与语言
+        root.addView(Ui.sectionHeader(this, getString(com.familyrecipes.android.R.string.settings_group_display)))
+        val displayCard = Ui.card(this)
+        displayCard.addView(Ui.text(this, getString(com.familyrecipes.android.R.string.appearance_title), 14f, true).apply { setTextColor(Ui.muted) })
         val appearancePrefs=getSharedPreferences("appearance",MODE_PRIVATE)
         val modes=listOf(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,AppCompatDelegate.MODE_NIGHT_NO,AppCompatDelegate.MODE_NIGHT_YES)
         val selectedMode=appearancePrefs.getInt("mode",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-        root.addView(Ui.select(this,resources.getStringArray(com.familyrecipes.android.R.array.appearance_modes).toList(),modes.indexOf(selectedMode).coerceAtLeast(0)){index ->
+        displayCard.addView(Ui.select(this,resources.getStringArray(com.familyrecipes.android.R.array.appearance_modes).toList(),modes.indexOf(selectedMode).coerceAtLeast(0)){index ->
             if(modes[index]!=appearancePrefs.getInt("mode",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)) {
                 appearancePrefs.edit().putInt("mode",modes[index]).apply()
                 AppCompatDelegate.setDefaultNightMode(modes[index])
             }
         })
-        root.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_688e2fa33f),20f,true))
+        displayCard.addView(Ui.text(this, UiStrings.s(com.familyrecipes.android.R.string.ui_688e2fa33f), 14f, true).apply { setTextColor(Ui.muted) })
         val languages=listOf("简体中文","English")
         val current=if(resources.configuration.locales[0].language=="en")1 else 0
-        root.addView(Ui.select(this,languages,current){index->if(index!=current)AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(if(index==1)"en" else "zh-CN"))})
-        root.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.translation_note),14f))
-        root.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_974d3e30d5),20f,true))
-        root.addView(Ui.button(this,UiStrings.s(com.familyrecipes.android.R.string.ui_3d1fffd959)){startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))})
-        root.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_0054ea0793),14f))
-        root.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_c9fb762fc5),20f,true))
+        displayCard.addView(Ui.select(this,languages,current){index->if(index!=current)AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(if(index==1)"en" else "zh-CN"))})
+        displayCard.addView(Ui.button(this, UiStrings.s(com.familyrecipes.android.R.string.ui_3d1fffd959)) {
+            startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+        }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        root.addView(displayCard)
+
+        // 2. 通知与库存提醒
+        root.addView(Ui.sectionHeader(this, getString(com.familyrecipes.android.R.string.settings_group_notify)))
+        val notifyCard = Ui.card(this)
         notificationButton=Ui.button(this,getString(com.familyrecipes.android.R.string.friend_notification_enable)){
             val prefs=getSharedPreferences("message-permission",0)
             if(android.os.Build.VERSION.SDK_INT>=33 &&
@@ -75,60 +82,26 @@ class SettingsActivity: AppCompatActivity(){
             } else startActivity(if(android.os.Build.VERSION.SDK_INT>=26)
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName)
                 else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))
-        }
-        root.addView(notificationButton)
+        }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (6 * resources.displayMetrics.density).toInt() } }
+        notifyCard.addView(notificationButton)
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
-        var achievementSwitch:Button?=null
-        fun achievementLabel():String=getString(if(PreferenceManager.achievementToasts)
-            com.familyrecipes.android.R.string.achievement_toast_on else com.familyrecipes.android.R.string.achievement_toast_off)
-        achievementSwitch=Ui.button(this,achievementLabel()){
-            PreferenceManager.achievementToasts=!PreferenceManager.achievementToasts
-            achievementSwitch?.text=achievementLabel()
+            var achievementSwitch:Button?=null
+            fun achievementLabel():String=getString(if(PreferenceManager.achievementToasts)
+                com.familyrecipes.android.R.string.achievement_toast_on else com.familyrecipes.android.R.string.achievement_toast_off)
+            achievementSwitch=Ui.button(this,achievementLabel()){
+                PreferenceManager.achievementToasts=!PreferenceManager.achievementToasts
+                achievementSwitch?.text=achievementLabel()
+            }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (6 * resources.displayMetrics.density).toInt() } }
+            notifyCard.addView(achievementSwitch)
         }
-        root.addView(achievementSwitch)
-        }
-        if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
-            root.addView(Ui.entry(
-                this,
-                getString(com.familyrecipes.android.R.string.tag_alerts),
-                getString(com.familyrecipes.android.R.string.tag_alerts_sub),
-                com.familyrecipes.android.R.drawable.ic_tag_note
-            ) {
-                startActivity(Intent(this, com.familyrecipes.android.ui.message.TagNotificationsActivity::class.java))
-            })
-            root.addView(Ui.entry(
-                this,
-                getString(com.familyrecipes.android.R.string.favorite_alerts),
-                getString(com.familyrecipes.android.R.string.favorite_alerts_sub),
-                com.familyrecipes.android.R.drawable.ic_favorite_border
-            ) {
-                startActivity(Intent(this, com.familyrecipes.android.ui.message.FavoriteNotificationsActivity::class.java))
-            })
-        }
-        root.addView(Ui.entry(
-            this,
-            getString(com.familyrecipes.android.R.string.update_check_title),
-            getString(com.familyrecipes.android.R.string.update_check_sub),
-            com.familyrecipes.android.R.drawable.ic_update
-        ) {
-            com.familyrecipes.android.ui.update.UpdateChecker.checkManually(this)
-        })
-        val aboutEntry = Ui.entry(
-            this,
-            getString(com.familyrecipes.android.R.string.about_title),
-            "${getString(com.familyrecipes.android.R.string.app_version)} ${com.familyrecipes.android.BuildConfig.VERSION_NAME} (${com.familyrecipes.android.BuildConfig.VERSION_CODE})",
-            com.familyrecipes.android.R.drawable.ic_info
-        ) {
-            startActivity(Intent(this, AboutActivity::class.java))
-        }
-        val form=Ui.card(this)
-        fun load(){form.removeAllViews();form.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b)));lifecycleScope.launch{try{
+        val form = Ui.box(this, 0).apply { setBackgroundColor(android.graphics.Color.TRANSPARENT) }
+        fun load(){form.removeAllViews();form.addView(Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_fb4ca1cf1b),13f).apply{setTextColor(Ui.muted)});lifecycleScope.launch{try{
             val setting=Ui.data(ApiClient.getService().getReminderSetting())
             form.removeAllViews()
             val enabled=CheckBox(this@SettingsActivity).apply{
                 text=UiStrings.s(com.familyrecipes.android.R.string.ui_12f0a5812e)
                 isChecked=state?.getBoolean("enabled")?:setting.enabled
-                minHeight=(48*resources.displayMetrics.density).toInt()
+                minHeight=(44*resources.displayMetrics.density).toInt()
                 buttonTintList=android.content.res.ColorStateList.valueOf(Ui.blue)
             }
             val days=Ui.field(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_229e171f87),state?.getString("days")?:setting.daysBeforeExpiry.toString()).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER}
@@ -139,8 +112,11 @@ class SettingsActivity: AppCompatActivity(){
             val time=Ui.button(this@SettingsActivity,timeLabel()){}
             time.setOnClickListener{android.app.TimePickerDialog(this@SettingsActivity,{_,h,m->reminderHour=h;reminderMinute=m;time.text=timeLabel()},reminderHour,reminderMinute,true).show()}
 
-            form.addView(enabled);form.addView(Ui.text(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_229e171f87)));form.addView(days);form.addView(time)
-            form.addView(Ui.text(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_9e20cc1715),14f))
+            form.addView(enabled)
+            val row = Ui.row(this@SettingsActivity)
+            row.addView(days.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() } })
+            row.addView(time.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) })
+            form.addView(row)
             val save=Ui.button(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_bfa9c9ba82),true){}
             save.setOnClickListener{
                 val count=days.text.toString().toIntOrNull();if(count==null||count !in 0..365){days.error=UiStrings.s(com.familyrecipes.android.R.string.ui_6983955277);return@setOnClickListener}
@@ -150,32 +126,72 @@ class SettingsActivity: AppCompatActivity(){
                     if(enabled.isChecked && android.os.Build.VERSION.SDK_INT>=33)permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     Toast.makeText(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_669e3a20e8),Toast.LENGTH_SHORT).show()
                 }catch(e:CancellationException){throw e}catch(e:Exception){Ui.toast(this@SettingsActivity,e)}finally{save.isEnabled=true}}
-            };form.addView(save)
+            }
+            form.addView(save)
         }catch(e:CancellationException){throw e}catch(e:Exception){form.removeAllViews();form.addView(Ui.button(this@SettingsActivity,UiStrings.s(com.familyrecipes.android.R.string.ui_729a79fdf0)){load()})}}}
         if(com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
-            root.addView(Ui.text(this,getString(com.familyrecipes.android.R.string.settings_reminders),20f,true))
-            root.addView(form)
+            notifyCard.addView(form)
             load()
         }
-        root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (14 * resources.displayMetrics.density).toInt()) })
-        root.addView(aboutEntry)
+        root.addView(notifyCard)
+
+        // 3. 提醒记录与数据
+        root.addView(Ui.sectionHeader(this, getString(com.familyrecipes.android.R.string.settings_group_system)))
+        val systemGroup = Ui.groupCard(this)
         if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
-            root.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, (24 * resources.displayMetrics.density).toInt()) })
-            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.change_password_title),
-                getString(com.familyrecipes.android.R.string.change_password_sub), com.familyrecipes.android.R.drawable.ic_lock) {
-                showChangePasswordDialog()
+            systemGroup.addView(Ui.groupRow(this, getString(com.familyrecipes.android.R.string.tag_alerts), "", com.familyrecipes.android.R.drawable.ic_tag_note) {
+                startActivity(Intent(this, com.familyrecipes.android.ui.message.TagNotificationsActivity::class.java))
             })
-            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.backup_export_title),
-                getString(com.familyrecipes.android.R.string.backup_export_sub), com.familyrecipes.android.R.drawable.ic_info) { exportBackup() })
-            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.switch_account), "", com.familyrecipes.android.R.drawable.ic_person_filled) {
-                startActivity(Intent(this, AccountSwitchActivity::class.java))
+            systemGroup.addView(Ui.groupRow(this, getString(com.familyrecipes.android.R.string.favorite_alerts), "", com.familyrecipes.android.R.drawable.ic_favorite_border) {
+                startActivity(Intent(this, com.familyrecipes.android.ui.message.FavoriteNotificationsActivity::class.java))
             })
-            root.addView(Ui.entry(this, getString(com.familyrecipes.android.R.string.logout), "", com.familyrecipes.android.R.drawable.ic_logout, Ui.muted, Ui.bg) {
-                com.familyrecipes.android.data.local.PreferenceManager.clearUserData()
-                startActivity(Intent(this, com.familyrecipes.android.ui.MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                finish()
+            systemGroup.addView(Ui.groupRow(this, getString(com.familyrecipes.android.R.string.backup_export_title), "HTML", com.familyrecipes.android.R.drawable.ic_export_file) {
+                exportBackup()
             })
+        }
+        systemGroup.addView(Ui.groupRow(this, getString(com.familyrecipes.android.R.string.menu_bug_report), "", com.familyrecipes.android.R.drawable.ic_message) {
+            startActivity(Intent(this, FeedbackActivity::class.java))
+        })
+        systemGroup.addView(Ui.groupRow(this, getString(com.familyrecipes.android.R.string.update_check_title), "", com.familyrecipes.android.R.drawable.ic_update) {
+            com.familyrecipes.android.ui.update.UpdateChecker.checkManually(this)
+        })
+        systemGroup.addView(Ui.groupRow(
+            this,
+            getString(com.familyrecipes.android.R.string.about_title),
+            "v${com.familyrecipes.android.BuildConfig.VERSION_NAME}",
+            com.familyrecipes.android.R.drawable.ic_info,
+            showDivider = false
+        ) {
+            startActivity(Intent(this, AboutActivity::class.java))
+        })
+        root.addView(systemGroup)
+
+        // 4. 账号与安全
+        if (com.familyrecipes.android.data.local.PreferenceManager.isLoggedIn()) {
+            root.addView(Ui.sectionHeader(this, getString(com.familyrecipes.android.R.string.settings_group_account)))
+            val accountGroup = Ui.groupCard(this).apply {
+                addView(Ui.groupRow(this@SettingsActivity, getString(com.familyrecipes.android.R.string.change_password_title), "", com.familyrecipes.android.R.drawable.ic_lock) {
+                    showChangePasswordDialog()
+                })
+                addView(Ui.groupRow(this@SettingsActivity, getString(com.familyrecipes.android.R.string.switch_account), "", com.familyrecipes.android.R.drawable.ic_person_filled) {
+                    startActivity(Intent(this@SettingsActivity, AccountSwitchActivity::class.java))
+                })
+                addView(Ui.groupRow(
+                    this@SettingsActivity,
+                    getString(com.familyrecipes.android.R.string.logout),
+                    "",
+                    com.familyrecipes.android.R.drawable.ic_logout,
+                    showDivider = false,
+                    iconTint = getColor(com.familyrecipes.android.R.color.error),
+                    iconBackground = getColor(com.familyrecipes.android.R.color.icon_danger_soft)
+                ) {
+                    com.familyrecipes.android.data.local.PreferenceManager.clearUserData()
+                    startActivity(Intent(this@SettingsActivity, com.familyrecipes.android.ui.MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                })
+            }
+            root.addView(accountGroup)
         }
     }
 
@@ -199,8 +215,7 @@ class SettingsActivity: AppCompatActivity(){
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Toast.makeText(this@SettingsActivity,
-                    e.message ?: getString(com.familyrecipes.android.R.string.backup_export_failed), Toast.LENGTH_LONG).show()
+                Toast.makeText(this@SettingsActivity, Ui.errorMessage(this@SettingsActivity, e), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -250,7 +265,7 @@ class SettingsActivity: AppCompatActivity(){
                     Toast.makeText(this@SettingsActivity,getString(com.familyrecipes.android.R.string.change_password_done),Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 }catch(e:CancellationException){throw e}catch(e:Exception){
-                    fresh.error=e.message?:getString(com.familyrecipes.android.R.string.reset_failed)
+                    fresh.error=Ui.errorMessage(this@SettingsActivity, e)
                 }finally{save.isEnabled=true}}
             }
         }

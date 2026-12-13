@@ -41,7 +41,7 @@ class CookingRecordsActivity : AppCompatActivity() {
 
     private val initialRecipeId get() = intent.getLongExtra("recipe_id", 0L).takeIf { it > 0 }
     private val initialRecipeName get() = intent.getStringExtra("recipe_name").orEmpty()
-    private val isChinese get() = resources.configuration.locales[0].language == "zh"
+    private val isChinese get() = !com.familyrecipes.android.ui.design.UiStrings.isEnglish()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -223,9 +223,8 @@ class CookingRecordsActivity : AppCompatActivity() {
         records.any { it.cookedAt.take(10) == date.toString() }
 
     private fun monthTitle(): String {
-        val locale = resources.configuration.locales[0]
         return if (isChinese) getString(R.string.cooking_records_month, month.year, month.monthValue)
-        else month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+        else month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
     }
 
     private fun renderFilters() {
@@ -350,7 +349,7 @@ class CookingRecordsActivity : AppCompatActivity() {
 
     private fun dateLabel(value: String): String {
         val date = runCatching { LocalDate.parse(value.take(10)) }.getOrNull() ?: return value.take(10)
-        val locale = resources.configuration.locales[0]
+        val locale = if (isChinese) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH
         val pattern = if (isChinese) "M月d日 EEEE" else "MMM d, EEEE"
         return date.format(DateTimeFormatter.ofPattern(pattern, locale))
     }

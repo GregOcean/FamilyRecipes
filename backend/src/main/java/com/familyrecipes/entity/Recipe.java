@@ -47,6 +47,9 @@ public class Recipe {
     private Boolean isLiked; // 当前用户是否喜欢
     private Boolean isDisliked; // 当前用户是否差评
     private Boolean canDelete; // 当前用户是否可删除（创建者或管理员）
+    private String summaryText; // 列表视图用的轻量简介摘要（不占用完整 description）
+    private String ingredientPreview; // 列表视图用的主要食材预览
+    private String recommendReason; // 首页智能推荐理由角标（如“🧊 冰箱有西蓝花”、“❤️ 妈妈爱吃”、“⏳ 好久没做啦”）
     
     /**
      * 可见性枚举

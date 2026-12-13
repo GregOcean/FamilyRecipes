@@ -1,10 +1,14 @@
 package com.familyrecipes.android.ui.importer
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -22,7 +26,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 
-/** 批量导入：选一个 JSON/CSV/TSV/TXT → 解析成菜谱 → 导入历史。 */
+/** 批量导入：仅导入标准 JSON 文件；提供一键复制 AI 转换提示词将任意表格/笔记转为 JSON。 */
 class ImportActivity : AppCompatActivity() {
     private lateinit var root: LinearLayout
     private lateinit var resultBox: LinearLayout
@@ -38,20 +42,48 @@ class ImportActivity : AppCompatActivity() {
     private fun draw() {
         root = Ui.box(this)
         setContentView(Ui.scroll(this, root))
-        root.addView(Ui.back(this) { finish() })
-        root.addView(Ui.text(this, UiStrings.s(R.string.import_title), 24f, true))
-        root.addView(Ui.text(this, UiStrings.s(R.string.import_subtitle), 14f))
-        root.addView(Ui.button(this, UiStrings.s(R.string.import_pick_file), true) {
-            // 部分国产 ROM / 微信下载的 .json/.csv/.tsv 会带非标 MIME，使用 */* 确保文件不置灰，由后端识别内容
+        val header = Ui.row(this)
+        header.addView(Ui.back(this) { finish() })
+        header.addView(Ui.text(this, UiStrings.s(R.string.import_title), 20f, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(header)
+
+        val mainCard = Ui.card(this)
+        mainCard.addView(Ui.text(this, UiStrings.s(R.string.import_subtitle), 13.5f).apply {
+            setTextColor(Ui.muted)
+            setPadding(0, 0, 0, (10 * resources.displayMetrics.density).toInt())
+        })
+        mainCard.addView(Ui.button(this, UiStrings.s(R.string.import_pick_file), true) {
             picker.launch(arrayOf("*/*"))
         })
-        root.addView(Ui.button(this, UiStrings.s(R.string.import_format_help)) { showFormatHelp() })
-        root.addView(Ui.entry(this, UiStrings.s(R.string.import_history_title), UiStrings.s(R.string.import_history_subtitle),
-            R.drawable.ic_book_outline) {
-            startActivity(Intent(this, ImportHistoryActivity::class.java))
-        })
-        resultBox = Ui.box(this)
+        val promptRow = Ui.row(this)
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        promptRow.addView(
+            Ui.tonalButton(this, UiStrings.s(R.string.import_copy_prompt)) { copyAiPrompt() }
+                .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = gap / 2 } }
+        )
+        promptRow.addView(
+            Ui.button(this, UiStrings.s(R.string.import_format_help)) { showFormatHelp() }
+                .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = gap / 2 } }
+        )
+        mainCard.addView(promptRow)
+        root.addView(mainCard)
+
+        val historyCard = Ui.groupCard(this).apply {
+            addView(Ui.groupRow(this@ImportActivity, UiStrings.s(R.string.import_history_title), "", R.drawable.ic_history, showDivider = false) {
+                startActivity(Intent(this@ImportActivity, ImportHistoryActivity::class.java))
+            })
+        }
+        root.addView(historyCard)
+
+        resultBox = Ui.box(this, 0)
         root.addView(resultBox)
+    }
+
+    private fun copyAiPrompt() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("recipe_import_ai_prompt", UiStrings.s(R.string.import_ai_prompt)))
+        Toast.makeText(this, UiStrings.s(R.string.import_prompt_copied), Toast.LENGTH_LONG).show()
     }
 
     private fun upload(uri: Uri) {
@@ -59,7 +91,7 @@ class ImportActivity : AppCompatActivity() {
         val file = File(cacheDir, "import-${System.currentTimeMillis()}-${name.replace(Regex("[^\\w.\\-一-龥]"), "_")}")
         try {
             contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-                ?: throw IllegalStateException("无法读取文件")
+                ?: throw IllegalStateException(UiStrings.s(R.string.file_read_failed))
         } catch (e: Exception) {
             file.delete()
             Ui.toast(this, e); return
@@ -69,7 +101,7 @@ class ImportActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val part = MultipartBody.Part.createFormData("file", name,
-                    file.asRequestBody("application/octet-stream".toMediaTypeOrNull()))
+                    file.asRequestBody("application/json".toMediaTypeOrNull()))
                 val response = ApiClient.getService().importRecipes(part)
                 val result = Ui.data(response)
                 render(result)
@@ -108,7 +140,13 @@ class ImportActivity : AppCompatActivity() {
                     .setPositiveButton(android.R.string.ok, null).show()
             })
         }
-        resultBox.addView(Ui.button(this, UiStrings.s(R.string.import_view_history), true) {
+        if (!result.batchId.isNullOrBlank()) {
+            resultBox.addView(Ui.button(this, UiStrings.s(R.string.import_view_this_batch), true) {
+                startActivity(Intent(this, ImportHistoryActivity::class.java)
+                    .putExtra(ImportHistoryActivity.EXTRA_BATCH_ID, result.batchId))
+            })
+        }
+        resultBox.addView(Ui.button(this, UiStrings.s(R.string.import_view_history)) {
             startActivity(Intent(this, ImportHistoryActivity::class.java))
         })
     }
@@ -123,10 +161,16 @@ class ImportActivity : AppCompatActivity() {
     }
 
     private fun showFormatHelp() {
+        val box = Ui.box(this, 8)
+        val promptText = Ui.text(this, UiStrings.s(R.string.import_ai_prompt), 13f).apply {
+            setTextIsSelectable(true)
+        }
+        box.addView(promptText)
         AlertDialog.Builder(this)
             .setTitle(UiStrings.s(R.string.import_format_help))
-            .setMessage(UiStrings.s(R.string.import_format_example))
-            .setPositiveButton(android.R.string.ok, null)
+            .setView(Ui.scroll(this, box))
+            .setPositiveButton(UiStrings.s(R.string.import_copy_prompt)) { _, _ -> copyAiPrompt() }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 }

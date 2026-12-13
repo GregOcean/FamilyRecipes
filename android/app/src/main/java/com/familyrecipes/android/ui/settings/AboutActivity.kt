@@ -32,5 +32,9 @@ class AboutActivity:AppCompatActivity() {
             }catch(e:CancellationException){throw e}catch(_:Exception){ /* Never display a guessed count. */ }
         }
         root.addView(Ui.button(this,getString(R.string.content_sources)) {startActivity(Intent(this,ContentSourcesActivity::class.java))})
+        root.addView(Ui.text(this,getString(R.string.about_ai_quota_footnote),12.5f).apply{
+            setTextColor(Ui.muted)
+            setPadding(0,(16*resources.displayMetrics.density).toInt(),0,(8*resources.displayMetrics.density).toInt())
+        })
     }
 }

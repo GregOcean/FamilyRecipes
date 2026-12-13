@@ -69,10 +69,10 @@ mybatis:
     map-underscore-to-camel-case: true
     local-cache-scope: STATEMENT
 
-# JWT配置
+# JWT配置（默认 60 天有效期，并在剩余不足一半时自动滑动续期）
 jwt:
   secret: ${JWT_SECRET}
-  expiration: 604800000  # 7天，单位毫秒
+  expiration: ${JWT_EXPIRATION:5184000000}
 
 # 文件存储路径
 file:
@@ -104,6 +104,11 @@ app:
   ai:
     # AES-GCM key for provider credentials stored through the admin console.
     config-secret: ${AI_CONFIG_SECRET:}
+    # Daily per-user free hard cap (comfortably covers >=1-3 receipt scans + >=2-5 AI recipe parses/day).
+    quota:
+      daily-calls: ${AI_QUOTA_DAILY_CALLS:8}
+      daily-vision-calls: ${AI_QUOTA_DAILY_VISION_CALLS:3}
+      daily-tokens: ${AI_QUOTA_DAILY_TOKENS:50000}
     routes:
       translation:
         url: ${TRANSLATION_LLM_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}

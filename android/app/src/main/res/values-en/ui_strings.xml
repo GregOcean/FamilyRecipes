@@ -15,7 +15,7 @@
   <string name="username" formatted="false">Username</string>
   <string name="nav_recipes" formatted="false">Recipes</string>
   <string name="nav_recommend" formatted="false">Recommendations</string>
-  <string name="nav_fridge" formatted="false">Ingredient</string>
+  <string name="nav_fridge" formatted="false">Pantry</string>
   <string name="nav_profile" formatted="false">Profile</string>
   <string name="recipe_name" formatted="false">Dish name</string>
   <string name="recipe_description" formatted="false">Description</string>
@@ -40,17 +40,17 @@
   <string name="ui_866b795eae" formatted="false">Unable to load</string>
   <string name="ui_1a576128dc" formatted="false">You have not joined any groups</string>
   <string name="ui_fa2393258d" formatted="false"> · Loading…</string>
-  <string name="ui_0c7e7ae95f" formatted="false">No ingredient recognized. Enter an ingredient name; the current parser supports Chinese names, e.g. 鸡蛋 or 牛奶.</string>
+  <string name="ui_0c7e7ae95f" formatted="false">No ingredient recognized. Enter an ingredient name, e.g.:\n• Eggs\n• Milk 1 carton\n• Strawberries 5 days</string>
   <string name="ui_26eb926612" formatted="false">Expires today; set to 1 day</string>
   <string name="ui_6346129bb0" formatted="false">Unable to recognize ingredient</string>
   <string name="ui_c5437f5fb7" formatted="false">Recognizing…</string>
   <string name="ui_9762b17785" formatted="false">No items in this category\nTap + to add one or choose another category</string>
   <string name="ui_beb90b7b63" formatted="false">No groups yet\nTap + to create a group</string>
   <string name="ui_f754888421" formatted="false">Add content</string>
-  <string name="ui_9c172df65e" formatted="false">Groups support up to 10 people</string>
+  <string name="ui_9c172df65e" formatted="false">Groups support up to 20 people</string>
   <string name="ui_eb0bd897b7" formatted="false">💡 Tips</string>
   <string name="ui_6874c6b801" formatted="false">• An ingredient name is required\n• Amount and expiry can be recognized\n• Keyboard voice input is supported\n• Add a photo to help find the item</string>
-  <string name="ui_6a809b48a8" formatted="false">Examples (Chinese recognition):\n• 鸡肉\n• 牛奶两周后过期\nYou can edit the recognized fields before saving.</string>
+  <string name="ui_6a809b48a8" formatted="false">Examples:\n• Chicken breast 500g\n• Milk expires in 2 weeks\n• Yogurt 2 packs, 5 days\nYou can review and edit fields before saving.</string>
   <string name="ui_d0289db553" formatted="false">📷 Add photo</string>
   <string name="ui_fd7ea1aa8e" formatted="false">Recognized details</string>
   <string name="ui_c40d28e26f" formatted="false">Short shelf life. Use soon!</string>
@@ -77,12 +77,12 @@
   <string name="ui_402b79ad66" formatted="false">Scan</string>
   <string name="ui_e366ccf155" formatted="false">Settings</string>
   <string name="ui_ad237159d7" formatted="false">Recipes</string>
-  <string name="ui_0eac8802de" formatted="false">Stock</string>
-  <string name="ui_769ef5ab61" formatted="false">Plans</string>
+  <string name="ui_0eac8802de" formatted="false">Pantry</string>
+  <string name="ui_769ef5ab61" formatted="false">Menus</string>
   <string name="ui_ff692f04ac" formatted="false">Messages</string>
   <string name="ui_26bb841878" formatted="false">Create</string>
   <string name="ui_43589f00eb" formatted="false">Ingredient</string>
-  <string name="ui_d85522beda" formatted="false">Requests</string>
+  <string name="ui_d85522beda" formatted="false">Order</string>
   <string name="ui_90e2746c75" formatted="false">Prep</string>
   <string name="ui_9e20cc1715" formatted="false">One combined reminder per day. Battery saving may delay delivery.</string>
   <string name="ui_47267ab387" formatted="false">Changes the interface language. Recipes and messages stay in their original language.</string>
@@ -132,7 +132,7 @@
   <string name="ui_74127479b9" formatted="false">Discover · Shuffle</string>
   <string name="ui_14254561ee" formatted="false">No results</string>
   <string name="ui_9c9495d8a1" formatted="false">Recommendation mode</string>
-  <string name="ui_a9a1271c8c" formatted="false">Each saved tutorial has one source. Remove the existing link or create another entry.</string>
+  <string name="ui_a9a1271c8c" formatted="false">Each entry has one link. Remove the existing link or add a new entry.</string>
   <string name="ui_93b21972a4" formatted="false">One per line: ingredient | amount, e.g. egg | 2</string>
   <string name="ui_64eafb8239" formatted="false">Tastes (e.g. sour, spicy, mild), separated by commas</string>
   <string name="ui_c2c9ef4b52" formatted="false">Describe each step or remove empty steps</string>
@@ -172,7 +172,7 @@
   <string name="ui_b107c6ae6b" formatted="false">Cooking record</string>
   <string name="ui_f964950720" formatted="false">Visibility</string>
   <string name="ui_034929bf43" formatted="false">Public</string>
-  <string name="ui_55a6506c29" formatted="false">Edit saved tutorial</string>
+  <string name="ui_55a6506c29" formatted="false">Edit recipe</string>
   <string name="ui_5348dcac29" formatted="false">Unable to parse</string>
   <string name="ui_0d5635dea1" formatted="false">Step photo</string>
   <string name="ui_625fb26b4b" formatted="false">Cancel</string>
@@ -218,9 +218,9 @@
   <string name="ui_72c1c093e4" formatted="false">Unable to open link</string>
   <string name="ui_3a906c714a" formatted="false">Removed from favorites</string>
   <string name="ui_0191cf83a3" formatted="false">Mark as can cook</string>
-  <string name="ui_bf709ae4c8" formatted="false">Mark removed</string>
+  <string name="ui_bf709ae4c8" formatted="false">Unmarked</string>
   <string name="ui_fbb7e7ea47" formatted="false">Recipe details</string>
-  <string name="ui_b26b310008" formatted="false">Add to request</string>
+  <string name="ui_b26b310008" formatted="false">Add to order</string>
   <string name="ui_7a73e91a1d" formatted="false">Add to prep</string>
   <string name="ui_42ca66bafb" formatted="false">External link</string>
   <string name="ui_0bffc62bb3" formatted="false">Network error</string>
@@ -316,11 +316,11 @@
   <string name="ui_8e8b4dd2f9" formatted="false">Unable to load settings</string>
   <string name="ui_4a86cd505e" formatted="false">My QR code</string>
   <string name="ui_11d0c6e5bc" formatted="false">Shared with me</string>
-  <string name="ui_3138b7d701" formatted="false">Requests and prep</string>
+  <string name="ui_3138b7d701" formatted="false">Orders and prep</string>
   <string name="ui_4fa105b9e2" formatted="false">Account and tools</string>
   <string name="ui_c3af9f8f1d" formatted="false">Recently deleted</string>
   <string name="ui_d369f43aac" formatted="false">Send code</string>
-  <string name="ui_a690f4d30e" formatted="false">My requests</string>
+  <string name="ui_a690f4d30e" formatted="false">My orders</string>
   <string name="ui_2869f51718" formatted="false">My prep</string>
   <string name="ui_7f649e7630" formatted="false">Shared recipes</string>
   <string name="ui_44efd179aa" formatted="false">Sign out</string>
@@ -356,9 +356,9 @@
   <string name="ui_54bba45c94" formatted="false">Shared</string>
   <string name="ui_0b67983743" formatted="false">No drafts yet. Edits are saved automatically.</string>
   <string name="ui_f9616f9a11" formatted="false">＋ New prep</string>
-  <string name="ui_880468380a" formatted="false">＋ New request</string>
+  <string name="ui_880468380a" formatted="false">＋ New order</string>
   <string name="ui_e92d29c51a" formatted="false">Meals to prepare</string>
-  <string name="ui_3368ec1127" formatted="false">Meal requests</string>
+  <string name="ui_3368ec1127" formatted="false">Meal orders</string>
   <string name="ui_82bb31b616" formatted="false">Continue whenever you like</string>
   <string name="ui_91b34afa6c" formatted="false">Untitled draft</string>
   <string name="ui_22b4334f91" formatted="false">Drafts</string>
@@ -445,7 +445,7 @@
   <string name="ui_9049e90515" formatted="false">Family Recipes</string>
   <string name="ui_3c46bf18ab" formatted="false">Good food, together</string>
   <string name="ui_55c94dbeb8" formatted="false">Paste the shared text or URL to parse it</string>
-  <string name="ui_9f8ff7515d" formatted="false">Paste a shared tutorial link</string>
+  <string name="ui_9f8ff7515d" formatted="false">Paste a shared recipe or tutorial link</string>
   <string name="ui_93e4998872" formatted="false">Search your stock</string>
   <string name="ui_a8b0c20416" formatted="false">All</string>
   <string name="ui_2cae0566ad" formatted="false">Expiring</string>
@@ -493,7 +493,7 @@
   <string name="ui_a3944a9bc4" formatted="false">Add recipe</string>
   <string name="ui_83611abd5f" formatted="false">Publish</string>
   <string name="ui_76eb8e6731" formatted="false">Dish name</string>
-  <string name="ui_88d24f25df" formatted="false">Add tutorial link</string>
+  <string name="ui_88d24f25df" formatted="false">Add external link</string>
   <string name="ui_ba6e91fa9e" formatted="false">Permissions</string>
   <string name="ui_e2edde5adb" formatted="false">Expand</string>
   <string name="recipe_public_needs_image" formatted="false">Public recipe needs an image</string>

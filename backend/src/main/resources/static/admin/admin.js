@@ -13,7 +13,7 @@ function logout(){token='';sessionStorage.removeItem('adminToken');$('login').hi
 async function enter(){await api('admin/monitor');$('login').hidden=true;$('app').hidden=false;$('logout').hidden=false;await show('monitor');}
 $('loginForm').onsubmit=run(async e=>{e.preventDefault();const data=await api('auth/login',{email:$('email').value.trim(),password:$('password').value});token=data.token;try{await enter();sessionStorage.setItem('adminToken',token);$('password').value='';}catch(e){logout();throw e;}});
 $('logout').onclick=logout;
-async function show(name){tab=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));for(const id of ['recipes','jobs','monitor','ai','backups'])$(id).hidden=id!==name;if(name==='recipes')await loadRecipes();if(name==='jobs')await loadJobs();if(name==='monitor')await monitor();if(name==='ai')await loadAi();if(name==='backups')await loadBackups();}
+async function show(name){tab=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));for(const id of ['recipes','jobs','monitor','ai','feedback','backups'])$(id).hidden=id!==name;if(name==='recipes')await loadRecipes();if(name==='jobs')await loadJobs();if(name==='monitor')await monitor();if(name==='ai')await loadAi();if(name==='feedback')await loadFeedback();if(name==='backups')await loadBackups();}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=run(()=>show(b.dataset.tab)));
 function count(){$('selection').textContent=`已选${selected.size}道`;$('create').disabled=selected.size===0;}
 async function loadRecipes(){const data=await api(`admin/recipes?q=${encodeURIComponent($('query').value.trim())}&page=${page}&missing=${$('missing').checked}`);rows=data.items;total=data.total;$('recipeRows').replaceChildren();rows.forEach(r=>{const tr=node('tr',null,$('recipeRows'));const check=node('input',null,node('td',null,tr));check.type='checkbox';check.checked=selected.has(r.id);check.setAttribute('aria-label','选择'+r.name);check.onchange=()=>{if(check.checked&&selected.size>=30){check.checked=false;message('每批最多30道');return;}check.checked?selected.add(r.id):selected.delete(r.id);count();};node('td',`#${r.id} ${r.name}`,tr);node('td',r.cover_image?'已有':'缺少',tr);node('td',String(r.link_count),tr);});$('page').textContent=`第${page+1}页 · 共${total}道`;$('prev').disabled=page===0;$('next').disabled=(page+1)*30>=total;count();}
@@ -60,20 +60,28 @@ let imageIndex=prior?.image===undefined?null:Number(prior.image);const grid=node
 button(card,'不添加图片',()=>{imageIndex=null;card.querySelectorAll('input[type=radio]').forEach(c=>c.checked=false);});const apply=button(card,'确认添加所选内容',async()=>{const links=linkChecks.filter(([,c])=>c.checked).map(([i])=>i);if(!links.length&&imageIndex===null){message('请先选择图片或教程链接');return;}apply.disabled=true;try{await api(`admin/jobs/${id}/apply`,{recipe_id:j.id,links,image:imageIndex});message(`#${j.id} 已添加；重复确认不会重复入库。`);}finally{apply.disabled=false;}});}}
 
 let aiRows=[],aiEditId=null;
-const aiRouteNames={receipt_text:'小票文字（主）',receipt_text_fallback:'小票文字（兜底）',vision:'图片识别'};
-function aiReset(){aiEditId=null;$('aiId').value='';$('aiForm').reset();$('aiRoute').value='receipt_text';$('aiTimeout').value='45';$('aiMaxTokens').value='4096';$('aiEnabled').checked=true;$('aiKey').placeholder='新增必填；编辑时留空表示不修改';$('aiFormTitle').textContent='新增供应商';$('aiTestResult').textContent='';$('aiFormCard').hidden=false;}
-function aiEdit(id){const row=aiRows.find(r=>r.id===id);if(!row)return;aiEditId=id;$('aiId').value=String(id);$('aiRoute').value=row.route;$('aiName').value=row.name;$('aiUrl').value=row.url;$('aiModel').value=row.model;$('aiKey').value='';$('aiKey').placeholder=`留空不修改（当前 ${row.key_hint||'未配置'}）`;$('aiTimeout').value=row.timeout_seconds;$('aiMaxTokens').value=row.max_tokens;$('aiReasoning').value=row.reasoning_effort||'';$('aiThinking').value=row.thinking_type||'';$('aiEnabled').checked=!!row.enabled;$('aiFormTitle').textContent='编辑 '+row.name;$('aiTestResult').textContent='';$('aiFormCard').hidden=false;$('aiFormCard').scrollIntoView({block:'nearest'});}
+const aiRouteNames={recipe_text:'菜谱文字整理',receipt_text:'小票文字（主）',receipt_text_fallback:'文字整理（兜底）',vision:'图片识别'};
+const aiFeatureNames={recipe_agent:'菜谱文字智能整理',receipt_text:'小票OCR文字入库',receipt_vision:'小票拍照识别',item_vision:'食材拍照识别',chat_translate:'群聊消息翻译'};
+function aiReset(){aiEditId=null;$('aiId').value='';$('aiForm').reset();$('aiRoute').value='recipe_text';$('aiInPrice').value='0';$('aiOutPrice').value='0';$('aiTimeout').value='45';$('aiMaxTokens').value='4096';$('aiEnabled').checked=true;$('aiKey').placeholder='新增必填；编辑时留空表示不修改';$('aiFormTitle').textContent='新增供应商';$('aiTestResult').textContent='';$('aiFormCard').hidden=false;}
+function aiEdit(id){const row=aiRows.find(r=>r.id===id);if(!row)return;aiEditId=id;$('aiId').value=String(id);$('aiRoute').value=row.route;$('aiName').value=row.name;$('aiUrl').value=row.url;$('aiModel').value=row.model;$('aiKey').value='';$('aiKey').placeholder=`留空不修改（当前 ${row.key_hint||'未配置'}）`;$('aiInPrice').value=row.input_price_per_million??0;$('aiOutPrice').value=row.output_price_per_million??0;$('aiTimeout').value=row.timeout_seconds;$('aiMaxTokens').value=row.max_tokens;$('aiReasoning').value=row.reasoning_effort||'';$('aiThinking').value=row.thinking_type||'';$('aiEnabled').checked=!!row.enabled;$('aiFormTitle').textContent='编辑 '+row.name;$('aiTestResult').textContent='';$('aiFormCard').hidden=false;$('aiFormCard').scrollIntoView({block:'nearest'});}
 async function loadAi(){
  const rows=await api('admin/ai/providers');aiRows=rows;$('aiError').hidden=true;const body=$('aiRows');body.replaceChildren();
- if(!rows.length){const tr=node('tr',null,body);const td=node('td','暂无数据库配置；当前使用 application.yml 的环境变量主/备链。',tr);td.colSpan=7;return;}
- rows.forEach((r,i)=>{const tr=node('tr',null,body);node('td',String(i+1),tr);node('td',r.name,tr);node('td',aiRouteNames[r.route]||r.route,tr);node('td',r.model,tr);node('td',(r.configured?(r.enabled?'启用':'停用'):'缺少密钥')+(r.cooling_down?' · 冷却中':''),tr);node('td',r.has_key?r.key_hint:'未配置',tr);const actions=node('td',null,tr);actions.className='task-actions';
+ if(!rows.length){const tr=node('tr',null,body);const td=node('td','暂无数据库配置；当前使用 application.yml 的环境变量主/备链。',tr);td.colSpan=8;}
+ else rows.forEach((r,i)=>{const tr=node('tr',null,body);node('td',String(i+1),tr);node('td',r.name,tr);node('td',aiRouteNames[r.route]||r.route,tr);node('td',r.model,tr);const inP=Number(r.input_price_per_million||0),outP=Number(r.output_price_per_million||0);node('td',(inP>0||outP>0)?`入 ${inP} / 出 ${outP}`:'按模型默认',tr);node('td',(r.configured?(r.enabled?'启用':'停用'):'缺少密钥')+(r.cooling_down?' · 冷却中':''),tr);node('td',r.has_key?r.key_hint:'未配置',tr);const actions=node('td',null,tr);actions.className='task-actions';
   button(actions,'测试',()=>testAi(r.id));
   button(actions,'编辑',()=>aiEdit(r.id));
   button(actions,r.enabled?'停用':'启用',async()=>{await api(`admin/ai/providers/${r.id}/toggle`,{enabled:!r.enabled});message('已更新 '+r.name);await loadAi();});
   if(i>0&&rows[i-1].route===r.route)button(actions,'上移',async()=>{await api(`admin/ai/providers/${r.id}/move`,{direction:'up'});await loadAi();});
   if(i<rows.length-1&&rows[i+1].route===r.route)button(actions,'下移',async()=>{await api(`admin/ai/providers/${r.id}/move`,{direction:'down'});await loadAi();});
  });
- $('aiHint').textContent='主路由按顺序尝试；主路由全部失败后，进入兜底路由。数据库配置优先于环境变量。';
+ $('aiHint').textContent='菜谱文字整理未单独配置时自动复用小票文字主/备链；单价填 0 时按模型公开参考价估算。';
+ try{
+  const usage=await api('admin/ai/usage?days=30');
+  const s=usage.summary||{};
+  $('aiUsageSummary').textContent=`共 ${number(s.total_calls||0)} 次调用 · ${number(s.active_users||0)} 位用户 · ${number(s.total_tokens||0)} Tokens · 约 ¥${Number(s.total_cost||0).toFixed(4)}`;
+  table($('aiUsageUsers'),['用户','邮箱','调用次数','输入 Tokens','输出 Tokens','总 Tokens','估算费用(¥)','最近调用'],(usage.by_user||[]).map(u=>[u.username||('#'+u.user_id),u.email||'—',number(u.calls),number(u.prompt_tokens),number(u.completion_tokens),number(u.total_tokens),'¥'+Number(u.total_cost||0).toFixed(4),u.last_used_at||'—']),'近 30 天暂无 AI 调用记录');
+  table($('aiUsageFeatures'),['功能项','调用次数','输入 Tokens','输出 Tokens','总 Tokens','估算费用(¥)'],(usage.by_feature||[]).map(f=>[aiFeatureNames[f.feature]||f.feature,number(f.calls),number(f.prompt_tokens),number(f.completion_tokens),number(f.total_tokens),'¥'+Number(f.total_cost||0).toFixed(4)]),'暂无按功能统计');
+ }catch(e){$('aiUsageSummary').textContent='用量加载失败：'+e.message;}
 }
 async function testAi(id){$('aiTestResult').textContent='测试中…';try{const r=await api(`admin/ai/providers/${id}/test`,{},60000);$('aiTestResult').textContent=r.ok?`连接正常 · ${r.model} · ${r.latency_ms} ms`:`连接失败 · ${r.error||'未知错误'}`;}catch(e){$('aiTestResult').textContent='测试失败：'+e.message;}}
 $('aiNew').onclick=run(async()=>aiReset());
@@ -95,8 +103,33 @@ async function loadBackups(){
  }
 }
 $('backupRefresh').onclick=()=>run(loadBackups)();
+const fbCatNames={bug:'🐛 Bug 故障',suggestion:'💡 功能建议',other:'💬 其他问题'};
+async function loadFeedback(){
+ const st=$('feedbackFilter').value;
+ const items=await api('admin/feedback'+(st?`?status=${encodeURIComponent(st)}`:''));
+ const box=$('feedbackList');box.replaceChildren();
+ if(!items.length){node('p','暂无用户反馈记录',box).className='card';return;}
+ for(const f of items){
+  const card=node('article',null,box);card.className='card';
+  const who=f.username?`${f.username} (#${f.user_id}${f.email?' · '+f.email:''})`:'未登录访客';
+  const badge=f.status==='resolved'?'已处理 ✓':'待处理';
+  node('h2',`#${f.id} ${fbCatNames[f.category]||f.category} · ${badge}`,card);
+  node('p',`提交人：${who}${f.contact?' · 联系方式：'+f.contact:''} · 版本：${f.app_version||'—'} · 设备：${f.device_info||'—'} · ${(f.created_at||'').replace('T',' ').slice(0,16)}`,card).className='muted';
+  node('p',f.content||'',card);
+  if(Array.isArray(f.images)&&f.images.length){
+   const row=node('div',null,card);row.className='row';
+   for(const u of f.images){const a=node('a','查看附图',row);a.href=u;a.target='_blank';a.rel='noopener noreferrer';}
+  }
+  const replyRow=node('div',null,card);replyRow.className='row';
+  const inp=node('input',null,replyRow);inp.value=f.admin_reply||'';inp.placeholder='填写处理说明或回复（用户可见，可留空直接标为已处理）';inp.style.flex='1';
+  button(replyRow,'保存并标为已处理',async()=>{await api(`admin/feedback/${f.id}/reply`,{status:'resolved',reply:inp.value.trim()});message(`#${f.id} 已更新`);await loadFeedback();});
+  if(f.status==='resolved')button(replyRow,'重开为待处理',async()=>{await api(`admin/feedback/${f.id}/reply`,{status:'open',reply:inp.value.trim()});await loadFeedback();});
+ }
+}
+$('feedbackRefresh').onclick=()=>run(loadFeedback)();
+$('feedbackFilter').onchange=()=>run(loadFeedback)();
 $('backupRun').onclick=run(async()=>{if(!confirm('现在在服务器上跑一次备份？数据库越大耗时越长。'))return;$('backupRun').disabled=true;$('backupLog').textContent='备份执行中…';try{const r=await api('admin/backups',{},600000);$('backupLog').textContent='已完成（退出码 '+r.exitCode+'）：'+(r.log||'').split('\n').slice(-4).join(' | ');await loadBackups();}finally{$('backupRun').disabled=false;}});
-$('aiForm').onsubmit=run(async e=>{e.preventDefault();const body={route:$('aiRoute').value,name:$('aiName').value.trim(),url:$('aiUrl').value.trim(),model:$('aiModel').value.trim(),key:$('aiKey').value,enabled:$('aiEnabled').checked,timeout_seconds:Number($('aiTimeout').value),max_tokens:Number($('aiMaxTokens').value),reasoning_effort:$('aiReasoning').value.trim(),thinking_type:$('aiThinking').value.trim()};if(aiEditId)body.id=aiEditId;$('aiSave').disabled=true;try{await api('admin/ai/providers',body);message(aiEditId?'已保存修改':'已新增供应商');aiReset();$('aiFormCard').hidden=true;await loadAi();}finally{$('aiSave').disabled=false;}});
+$('aiForm').onsubmit=run(async e=>{e.preventDefault();const body={route:$('aiRoute').value,name:$('aiName').value.trim(),url:$('aiUrl').value.trim(),model:$('aiModel').value.trim(),key:$('aiKey').value,enabled:$('aiEnabled').checked,timeout_seconds:Number($('aiTimeout').value),max_tokens:Number($('aiMaxTokens').value),reasoning_effort:$('aiReasoning').value.trim(),thinking_type:$('aiThinking').value.trim(),input_price_per_million:Number($('aiInPrice').value||0),output_price_per_million:Number($('aiOutPrice').value||0)};if(aiEditId)body.id=aiEditId;$('aiSave').disabled=true;try{await api('admin/ai/providers',body);message(aiEditId?'已保存修改':'已新增供应商');aiReset();$('aiFormCard').hidden=true;await loadAi();}finally{$('aiSave').disabled=false;}});
 
 const bytes=value=>value==null?'不可用':value>=1073741824?(value/1073741824).toFixed(1)+' GB':value>=1048576?(value/1048576).toFixed(1)+' MB':value>=1024?(value/1024).toFixed(1)+' KB':Math.round(value)+' B';
 const number=(value,digits=0)=>value==null?'不可用':Number(value).toLocaleString('zh-CN',{maximumFractionDigits:digits});

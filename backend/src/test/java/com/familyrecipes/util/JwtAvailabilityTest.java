@@ -22,4 +22,19 @@ class JwtAvailabilityTest {
         assertEquals(503,assertThrows(ApiException.class,()->jwt.validateToken(token)).getStatus());
         assertFalse(jwt.validateToken("invalid"));
     }
+
+    @Test void productionExpirationGuaranteesAtLeastSixtyDaysAndRenewsPastHalfway() {
+        var db = mock(JdbcTemplate.class);
+        var jwt = new JwtUtil();
+        ReflectionTestUtils.setField(jwt, "db", db);
+        ReflectionTestUtils.setField(jwt, "secret", "local-test-secret-at-least-thirty-two-bytes");
+        // 即使旧服务器外部配置了 7 天（604800000ms），也应自动保底为至少 60 天
+        ReflectionTestUtils.setField(jwt, "expiration", 604_800_000L);
+        when(db.queryForObject(anyString(), eq(Long.class), eq(1L))).thenReturn(0L);
+        assertTrue(jwt.effectiveExpirationMs() >= 60L * 24 * 60 * 60 * 1000L);
+        String fresh = jwt.generateToken(1L, "a@b.com");
+        var claims = jwt.parseValidToken(fresh);
+        assertNotNull(claims);
+        assertFalse(jwt.shouldRenew(claims));
+    }
 }

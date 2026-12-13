@@ -1,82 +1,75 @@
-# 批量导入菜谱（1.1.12）
+# 批量导入菜谱（仅限 JSON 格式）
 
-## 为什么是 JSON + 表格，而不是“一键导入所有 App”
+## 为什么只支持 JSON 导入 + 内置 AI 转换提示词
 
-导入的稳定边界是**文件格式**，不是某个 App 的导出按钮：
+菜谱包含大量**一对多嵌套结构**：
+- 多项**食材**（每项带食材名 `name`、用量 `amount`、是否主料 `is_main`）
+- 多步**做法**（每步带操作描述 `description`、单步倒计时分钟数 `duration`）
+- 多维**标签**（菜系 `cuisine`、口味 `taste`、品类 `dish_type`、餐次 `meal_time`、主材 `main_ingredient`、自定义 `#标签` `custom`、特殊标签 `special`）
+- 多条**外部做法参考链接**（`external_recipes`：`title` + `url` + `notes`）
+- 多条**非公开外部饭店 / 外卖链接**（`restaurant_links`：`title` + `url` + `notes`）
 
-- JSON 是机器契约，用户可以用任意 AI、脚本、表格工具生成；只强校验 `name`，其他字段缺失不影响导入。
-- CSV/TSV 是零门槛路径：腾讯文档、Excel、Numbers 都能直接导出；从表格复制出来的 Tab 文本也能直接存成 `.txt` 导入。
-- 纯文本：一行一个菜名，适合只有名字的旧清单。
-- TikTok、小红书、微信、下厨房**没有批量导出收藏的入口**，任何声称“一键全量导入”的方案都会失败。对这些来源，合理路径是：
-  1. 单条分享链接导入（复用现有外链解析）；
-  2. 用户把内容交给外部 AI，按下面的 JSON 格式生成文件；
-  3. 手动整理成表格再导入。
+扁平表格（CSV / TSV）无法可靠表达这些嵌套层级；而用户手头的任何表格（Excel / 腾讯文档）、备忘录笔记、聊天记录，只要在 App 导入页点击 **「一键复制 AI 转换提示词」** 交给任意外部 AI，即可一次生成无损的标准 `.json` 文件导入。
 
-App 不内置 AI，也不替用户调用模型；App 只负责“上传 → 解析 → 建菜谱 → 留导入历史”。
+---
 
 ## 接口
 
-- `POST /api/import/upload`（multipart `file`，可选 `kitchen_id`）：同步解析并导入，返回逐条结果。
-- `GET /api/import/history?status=&limit=`：导入历史，含菜谱封面/描述。
+- `POST /api/import/upload`（multipart `file`，仅接受合法 JSON，可选 `kitchen_id`）：逐条落库，单条失败不影响其他条，单次最多 500 条。
+- `GET /api/import/batches?limit=`：一级导入历史，按批次返回每次导入的基本信息（文件名、厨房、时间、成功/现存/待整理/跳过/失败统计、菜名预览）。
+- `GET /api/import/batches/{batchId}?status=`：二级导入历史，返回单次导入基本信息与该次实际菜单列表。
+- `DELETE /api/import/batches/{batchId}`：按批次整体删除某次导入（软删除该次导入创建的现存菜谱、撤销公开快照，并清除该批次导入记录；误删 24 小时内可在「最近删除」找回，修正文件后也可直接重新导入）。
+- `GET /api/import/history?batch_id=&status=&limit=`：导入明细记录查询。
 - `POST /api/import/history/{id}/reviewed`：标记某条已整理。
-- `GET /api/import/template`：字段说明 + JSON/CSV 示例。
+- `GET /api/import/template`：返回 `ai_prompt`、字段列表与完整 JSON 示例。
 
-默认落到用户私人厨房；重复导入按“厨房 + 菜名”指纹跳过；同名菜谱已存在也跳过。一次最多 500 条，单条失败不影响其他条。
+---
 
-## JSON 格式
+## 给 AI 的完整转换提示词（与 App 内置完全一致）
 
-```json
+```text
+请把我下面的菜谱、表格或馆子必点菜整理为合法的 JSON（保存为 .json 文件即可导入家肴 App）。
+顶层固定为 {"recipes": [ ... ]}，每道菜严格使用以下字段（只有 name 必填；原文未提及的字段直接省略，不要编造）：
+
 {
   "recipes": [
     {
-      "name": "红菇蒸蛋",
-      "ingredients": ["蛋"],
-      "tags": {"dish_type": ["蛋"], "meal_time": ["早餐"]},
-      "notes": "从小吃到大的早饭"
-    },
-    {
-      "name": "炝肉汤",
-      "ingredients": "地瓜粉、里脊肉、花菜",
-      "steps": ["里脊肉裹地瓜粉", "下锅煮汤，加花菜和小白菜"],
-      "tags": {"dish_type": "汤", "meal_time": "正餐"},
+      "name": "菜名（必填，1-100字）",
+      "notes": "简介、心得或备注（可选）",
+      "cooking_time": 20,
+      "difficulty": 2,
       "servings": 3,
-      "url": "https://example.com/recipe/1"
+      "visibility": "group",
+      "ingredients": [
+        {"name": "食材名称", "amount": "用量（如200g/2个/少许）", "is_main": true}
+      ],
+      "steps": [
+        {"description": "步骤具体操作说明（不要带1. 2.编号）", "duration": 5}
+      ],
+      "tags": {
+        "cuisine": ["菜系，如：家常菜/川菜/粤菜/闽菜/湘菜/日式/意式"],
+        "taste": ["口味，如：咸鲜/酸甜/麻辣/微辣/清淡/蒜香"],
+        "dish_type": ["品类，如：热菜/凉菜/汤/主食/面点/甜品"],
+        "meal_time": ["餐次，如：早餐/午餐/晚餐/夜宵"],
+        "main_ingredient": ["主食材，如：猪肉/牛肉/鸡肉/鱼/鸡蛋/豆腐"],
+        "custom": ["自定义标签，如：快手菜/下饭菜"],
+        "special": ["特殊需求，如：减脂/儿童餐"]
+      },
+      "external_recipes": [
+        {"title": "外部做法教程标题", "url": "https://...", "notes": "做法备注（可选）"}
+      ],
+      "restaurant_links": [
+        {"title": "饭店名·菜品名", "url": "https://...", "notes": "分店或外卖点单备注（可选，App内仅好友与群成员可见）"}
+      ]
     }
   ]
 }
-```
 
-字段：
+字段要求：
+1. cooking_time 为总耗时整数（分钟）；steps 里的 duration 为该步骤需要倒计时的分钟数（不需要计时则省略 duration）。
+2. difficulty 为 1~5 的整数（1简单、2较易、3适中、4较难、5困难）。
+3. visibility 默认填 "group"（厨房/群组可见），若仅个人私密保存可填 "private"。
+4. 只输出纯 JSON 内容，不要输出任何额外解释。
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `name` / `菜名` | 是 | 最多 100 字，为空或超长该条失败 |
-| `ingredients` / `食材` | 否 | 字符串数组；也接受“蛋、葱”“蛋;葱”这种一行 |
-| `steps` / `做法` | 否 | 字符串数组，每个元素一步 |
-| `tags` / `标签` | 否 | 对象：`meal_time`（早餐/午餐/晚餐/夜宵/点心）、`dish_type`（汤/炒菜/面点…）、`main_ingredient`、`special`；值可为字符串或数组 |
-| `时间` / `属性` | 否 | 顶层简写，等价于 `tags.meal_time` / `tags.dish_type` |
-| `notes` / `备注` | 否 | 写入菜谱描述 |
-| `servings` / `份数` | 否 | 1–50 |
-| `url` / `链接` | 否 | 外部做法原链接 |
-| `restaurant_url` / `饭店链接` | 否 | 外部饭店或外卖网页链接（仅自己、好友、同群成员可见，不随公开菜谱公开） |
-| `restaurant_links` | 否 | 多条饭店/外卖链接数组 `[{"title":"店名·菜名","url":"https://...","notes":"备注"}]` |
-| `images` / `图片` | 否 | 本轮只记录，不下载；建议导入后在 App 里补图 |
-
-也接受单个对象 `{"name": "..."}`、数组 `[{...}]`、`{"items":[...]}`、`{"data":[...]}`。
-
-## 表格格式
-
-CSV/TSV 第一行可以是表头（`菜名,食材,属性,时间,做法,备注`），也可以没有表头。无表头时按位置识别：菜名、食材、属性、时间、备注。从腾讯文档直接复制出来的 Tab 文本无需改列名。
-
-## 给外部 AI 的提示词（可直接复制）
-
-```text
-请把我下面的菜谱整理成 JSON，格式为 {"recipes":[{"name":"菜名","ingredients":["食材"],"steps":["步骤"],"tags":{"dish_type":"属性","meal_time":"时间"},"notes":"备注"}]}。
-要求：
-1. name 必填，最多 100 字；其他字段没有就省略，不要编造。
-2. 时间只填 早餐/午餐/晚餐/夜宵/点心 之一；属性填 汤/炒菜/面点/糕点/蛋/蔬菜 等简短分类。
-3. 食材一项一个字符串，去掉序号和多余描述。
-4. 只输出 JSON，不要解释。
-
-<粘贴你的表格、笔记或收藏内容>
+待整理内容如下：
 ```
