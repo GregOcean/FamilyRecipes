@@ -501,4 +501,6 @@ Open to see the brand, notes and photos
     <string name="similar_editing_mine_toast">Switched to editing existing recipe “%1$s”</string>
     <string name="similar_copied_toast">Copied “%1$s” as a starting draft — tweak and save as yours</string>
     <string name="similar_adapt_banner">📋 Copy-editing from “%1$s” (saves as your own recipe in current kitchen)</string>
+    <string name="chat_send_photo">Photos</string>
+    <string name="chat_take_photo">Camera</string>
 </resources>

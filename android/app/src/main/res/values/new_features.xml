@@ -504,4 +504,6 @@
     <string name="similar_editing_mine_toast">已切换为修改已有菜谱「%1$s」</string>
     <string name="similar_copied_toast">已复制「%1$s」的做法为底稿，可自由修改后保存</string>
     <string name="similar_adapt_banner">📋 正在基于「%1$s」Copy 改编（保存后将作为你的新菜谱存入当前厨房）</string>
+    <string name="chat_send_photo">相册图片</string>
+    <string name="chat_take_photo">拍照发送</string>
 </resources>

@@ -92,6 +92,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
      */
     private void handleSubscribe(WebSocketSession session, Map<String, Object> data) {
         Object destinationObj = data.get("destination");
+        if (destinationObj == null && data.get("groupId") != null) {
+            destinationObj = "/topic/group/" + data.get("groupId");
+        }
         if (destinationObj != null) {
             String destination = destinationObj.toString();
             // 提取群组ID: /topic/group/1 -> 1

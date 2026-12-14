@@ -241,7 +241,18 @@ public class RecipeWorkflowService {
         || seed.length() > 64
         || minutes != null && minutes < 1 && minutes != -60
         || missing != null && missing < -1) throw new ApiException(400, "筛选参数不合法");
-    if (kitchen != null) kitchens.requireMember(kitchen, user);
+    if (kitchen != null) {
+      if ("mine".equals(scope) && missing == null && stockValues.isEmpty() && !"fridge".equals(safeScene) && likedUsers.isEmpty()) {
+        // 个人维度统计/收藏列表不强依赖厨房：若本地残留了已退群的旧 kitchenId，优雅降级为 null 避免整页报错
+        try {
+          kitchens.requireMember(kitchen, user);
+        } catch (Exception ignored) {
+          kitchen = null;
+        }
+      } else {
+        kitchens.requireMember(kitchen, user);
+      }
+    }
     if (kitchen == null && user != null && ("fridge".equals(safeScene) || !likedUsers.isEmpty())) {
       var myKitchens = kitchens.list(user);
       if (!myKitchens.isEmpty()) kitchen = myKitchens.get(0).getId();
@@ -279,23 +290,29 @@ public class RecipeWorkflowService {
       args.addAll(likedUsers);
     }
 
-    String familyCreator =
-        "EXISTS(SELECT 1 FROM group_member fg1 JOIN group_member fg2 ON fg2.group_id=fg1.group_id"
-            + " JOIN group_chat fgc ON fgc.id=fg1.group_id"
-            + " WHERE COALESCE(fgc.personal,0)=0 AND fg1.user_id=? AND fg2.user_id=r.creator_id)";
+    // 预查同家庭群（非私人群）的其他成员 ID，用简单的 IN 列表替代多层 OR 嵌套的 3 表关联子查询，兼顾 MySQL 8.0 兼容性与毫秒级性能
+    List<Long> familyPeerIds =
+        user == null
+            ? List.of()
+            : db.queryForList(
+                "SELECT DISTINCT gm2.user_id FROM group_member gm1"
+                    + " JOIN group_member gm2 ON gm2.group_id = gm1.group_id"
+                    + " JOIN group_chat fgc ON fgc.id = gm1.group_id"
+                    + " WHERE COALESCE(fgc.personal, 0) = 0 AND gm1.user_id = ? AND gm2.user_id <> ?",
+                Long.class,
+                user,
+                user);
+
+    String familyCreatorClause =
+        familyPeerIds.isEmpty()
+            ? "1=0"
+            : "r.creator_id IN (" + String.join(",", Collections.nCopies(familyPeerIds.size(), "?")) + ")";
     String sharedPredicate =
         "((r.visibility='group' OR "
-            + familyCreator
+            + familyCreatorClause
             + " OR "
             + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
             + ") AND r.creator_id<>?)";
-
-    String mine =
-        "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
-            + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
-            + " f.user_id=?) OR "
-            + sharedPredicate
-            + ")";
 
     if (!selectedSources.isEmpty()) {
       var predicates = new ArrayList<String>();
@@ -315,31 +332,50 @@ public class RecipeWorkflowService {
           }
           case "shared" -> {
             predicates.add(sharedPredicate);
-            Collections.addAll(args, user, user, user, user, user);
+            args.addAll(familyPeerIds);
+            Collections.addAll(args, user, user, user, user);
           }
           default -> throw new ApiException(400, "来源筛选不合法");
         }
       }
       where += " AND (" + String.join(" OR ", predicates) + ")";
-    }
-
-    if (selectedSources.isEmpty() && scope.equals("mine")) {
-      where += " AND " + mine;
-      Collections.addAll(args, user, user, user, user, user, user, user, user);
-    }
-    if (selectedSources.isEmpty() && origin.equals("created")) {
-      where += " AND r.creator_id=?";
-      args.add(user);
-    } else if (selectedSources.isEmpty() && origin.equals("favorites")) {
-      where += " AND EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)";
-      args.add(user);
-    } else if (selectedSources.isEmpty() && origin.equals("shared")) {
-      where += " AND " + sharedPredicate;
-      Collections.addAll(args, user, user, user, user, user);
-    }
-    if (selectedSources.isEmpty() && known) {
-      where += " AND EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)";
-      args.add(user);
+    } else {
+      // 兼容旧版客户端 scope=mine 与 origin/known 组合：有明确单项过滤（created / favorites / shared / known）时直走单项索引，不再叠加冗余大 OR
+      boolean appliedSpecificOrigin = false;
+      if (origin.equals("created")) {
+        where += " AND r.creator_id=?";
+        args.add(user);
+        appliedSpecificOrigin = true;
+      } else if (origin.equals("favorites")) {
+        where += " AND EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)";
+        args.add(user);
+        appliedSpecificOrigin = true;
+      } else if (origin.equals("shared")) {
+        where += " AND " + sharedPredicate;
+        args.addAll(familyPeerIds);
+        Collections.addAll(args, user, user, user, user);
+        appliedSpecificOrigin = true;
+      }
+      if (known) {
+        where += " AND EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)";
+        args.add(user);
+        appliedSpecificOrigin = true;
+      }
+      if (!appliedSpecificOrigin && scope.equals("mine")) {
+        if (user == null) {
+          return new PageResult<>(List.of(), 0L, page, 20);
+        }
+        String mine =
+            "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
+                + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
+                + " c.user_id=?) OR "
+                + sharedPredicate
+                + ")";
+        where += " AND " + mine;
+        Collections.addAll(args, user, user, user);
+        args.addAll(familyPeerIds);
+        Collections.addAll(args, user, user, user, user);
+      }
     }
 
     if (tagOnly && !keyword.isBlank()) {
@@ -499,7 +535,7 @@ public class RecipeWorkflowService {
       args.add(user);
       args.add(seed);
     } else if (scope.equals("discovery")) {
-      order = buildSmartDiscoveryOrder(user, seed, freshStock, memoWords, likedUsers, safeLikeMode, args);
+      order = buildSmartDiscoveryOrder(user, seed, freshStock, memoWords, likedUsers, safeLikeMode, familyPeerIds, args);
     }
 
     args.add((page - 1) * 20);
@@ -523,6 +559,7 @@ public class RecipeWorkflowService {
       List<String> memoWords,
       Set<Long> likedUsers,
       String safeLikeMode,
+      List<Long> familyPeerIds,
       List<Object> args) {
     if (user == null) {
       args.add(seed);
@@ -540,13 +577,22 @@ public class RecipeWorkflowService {
     }
 
     // 1. 自家厨房与同群家人手建私房菜 + 本人/家人爱吃优先置顶，避免被数千道公共库菜谱淹没
-    score.append(" + 5.5*(r.creator_id=? OR r.visibility='group' OR EXISTS(SELECT 1 FROM group_member fg1 JOIN group_member fg2 ON fg2.group_id=fg1.group_id JOIN group_chat fgc ON fgc.id=fg1.group_id WHERE COALESCE(fgc.personal,0)=0 AND fg1.user_id=? AND fg2.user_id=r.creator_id))");
-    args.add(user);
-    args.add(user);
+    if (familyPeerIds != null && !familyPeerIds.isEmpty()) {
+      String ph = String.join(",", Collections.nCopies(familyPeerIds.size(), "?"));
+      score.append(" + 5.5*(r.creator_id=? OR r.visibility='group' OR r.creator_id IN (").append(ph).append("))");
+      args.add(user);
+      args.addAll(familyPeerIds);
+    } else {
+      score.append(" + 5.5*(r.creator_id=? OR r.visibility='group')");
+      args.add(user);
+    }
     score.append(" + 6.5*EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)");
     args.add(user);
-    score.append(" + 3.8*EXISTS(SELECT 1 FROM user_recipe_like fl JOIN group_member lg1 ON lg1.user_id=fl.user_id JOIN group_member lg2 ON lg2.group_id=lg1.group_id JOIN group_chat lgc ON lgc.id=lg1.group_id WHERE fl.recipe_id=r.id AND lg2.user_id=? AND COALESCE(lgc.personal,0)=0)");
-    args.add(user);
+    if (familyPeerIds != null && !familyPeerIds.isEmpty()) {
+      String ph = String.join(",", Collections.nCopies(familyPeerIds.size(), "?"));
+      score.append(" + 3.8*EXISTS(SELECT 1 FROM user_recipe_like fl WHERE fl.recipe_id=r.id AND fl.user_id IN (").append(ph).append("))");
+      args.addAll(familyPeerIds);
+    }
     score.append(" + 2.8*EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");
     args.add(user);
     score.append(" + 2.2*EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)");

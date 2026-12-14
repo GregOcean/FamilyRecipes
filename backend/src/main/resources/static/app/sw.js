@@ -1,4 +1,4 @@
-const CACHE_NAME = 'familyrecipes-pwa-v1.3.1';
+const CACHE_NAME = 'familyrecipes-pwa-v1.3.2';
 const STATIC_ASSETS = [
   '/app/',
   '/app/index.html',

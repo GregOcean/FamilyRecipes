@@ -47,6 +47,8 @@ class GroupChatActivity : AppCompatActivity() {
     private var draftRevision = 0
     private var choosingMembers = false
     private var syncJob: Job? = null
+    private var syncPending = false
+    private var pendingCameraFile: java.io.File? = null
     private val translatingIds=mutableSetOf<Long>()
     private var readJob:Job?=null
     private val window=MutableStateFlow(100)
@@ -72,21 +74,41 @@ class GroupChatActivity : AppCompatActivity() {
             }
         }
     }
-    private val stickerPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri != null) lifecycleScope.launch {
+    private fun uploadAndSendChatImage(uri: android.net.Uri, cleanupFile: java.io.File? = null) {
+        lifecycleScope.launch {
+            var compressed: java.io.File? = null
             try {
-                val file = java.io.File.createTempFile("sticker", ".png", cacheDir)
-                try {
-                    withContext(Dispatchers.IO) {
-                        contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
-                    }
-                    val body = okhttp3.MultipartBody.Part.createFormData("file", file.name, file.asRequestBody("image/*".toMediaType()))
-                    val url = Ui.data(ApiClient.getAccountService(account).uploadImage(body, "sticker"))
-                    ChatRepository.enqueue(account, groupId, url, "sticker")
-                    requestSync()
-                } finally { file.delete() }
-            } catch(e: CancellationException) { throw e }
-              catch(e: Exception) { Ui.toast(this@GroupChatActivity, e) }
+                compressed = com.familyrecipes.android.util.InventoryImages.copyCompressed(
+                    this@GroupChatActivity, uri, maxEdge = 1280, quality = 82
+                )
+                val body = okhttp3.MultipartBody.Part.createFormData(
+                    "file", compressed.name, compressed.asRequestBody("image/jpeg".toMediaType())
+                )
+                val url = Ui.data(ApiClient.getAccountService(account).uploadImage(body, "sticker"))
+                ChatRepository.enqueue(account, groupId, url, "sticker")
+                requestSync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Ui.toast(this@GroupChatActivity, e)
+            } finally {
+                compressed?.delete()
+                cleanupFile?.delete()
+            }
+        }
+    }
+
+    private val stickerPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) uploadAndSendChatImage(uri)
+    }
+
+    private val cameraCapture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = pendingCameraFile
+        pendingCameraFile = null
+        if (ok && f != null && f.exists()) {
+            uploadAndSendChatImage(android.net.Uri.fromFile(f), cleanupFile = f)
+        } else {
+            f?.delete()
         }
     }
     override fun onCreate(state: Bundle?) {
@@ -212,10 +234,10 @@ class GroupChatActivity : AppCompatActivity() {
                 launch {
                     ws.messageFlow.collect { incoming ->
                         if (incoming.groupId == groupId) {
-                            if (incoming.id != null) {
-                                runCatching { ChatRepository.saveServerMessage(account, groupId, incoming) }
-                            }
-                            requestSync()
+                            val needsCatchUp = if (incoming.id != null) {
+                                runCatching { ChatRepository.saveServerMessage(account, groupId, incoming) }.getOrDefault(true)
+                            } else true
+                            if (needsCatchUp) requestSync()
                         }
                     }
                 }
@@ -232,18 +254,30 @@ class GroupChatActivity : AppCompatActivity() {
         super.onStop()
     }
     private fun requestSync() {
-        if(blockedStatus!=null || syncJob?.isActive == true) return
+        if (blockedStatus != null) return
+        if (syncJob?.isActive == true) {
+            syncPending = true
+            return
+        }
         syncJob = lifecycleScope.launch {
             try {
-                ChatRepository.sync(account, groupId)
+                do {
+                    syncPending = false
+                    ChatRepository.sync(account, groupId)
+                } while (syncPending && blockedStatus == null)
                 binding.tvSync.visibility = View.GONE
-                if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))ws.connect(groupId,userId)
-            } catch(e: CancellationException) { throw e }
-              catch(e: Exception) {
-                blockedStatus=(e as? ChatSyncException)?.status?.takeIf{it in listOf(401,403,404)}
-                binding.tvSync.text = s(when(blockedStatus){401->R.string.social_login_expired;403,404->R.string.social_group_unavailable;else->R.string.chat_offline})
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) ws.connect(groupId, userId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                blockedStatus = (e as? ChatSyncException)?.status?.takeIf { it in listOf(401, 403, 404) }
+                binding.tvSync.text = s(when (blockedStatus) {
+                    401 -> R.string.social_login_expired
+                    403, 404 -> R.string.social_group_unavailable
+                    else -> R.string.chat_offline
+                })
                 binding.tvSync.visibility = View.VISIBLE
-                if(blockedStatus!=null)binding.btnSend.isEnabled=false
+                if (blockedStatus != null) binding.btnSend.isEnabled = false
                 android.util.Log.w("GroupChat", "Sync failed: ${e.javaClass.simpleName}")
             }
         }
@@ -370,7 +404,7 @@ class GroupChatActivity : AppCompatActivity() {
             "🍚","🍜","🥟","🍲",
             "🥬","🥕","🥩","🍤"
         )
-        emoji.chunked(4).forEach { line ->
+        emoji.chunked(5).forEach { line ->
             val row = Ui.row(this)
             line.forEach { face -> row.addView(Ui.button(this,face) {
                 val input=binding.etMessage
@@ -378,26 +412,72 @@ class GroupChatActivity : AppCompatActivity() {
                 val end=input.selectionEnd.coerceAtLeast(0)
                 input.text.replace(minOf(start,end),maxOf(start,end),face)
                 input.setSelection(minOf(start,end)+face.length)
-            }.apply { textSize=28f; contentDescription=face; minHeight=dp(48);insetTop=0;insetBottom=0
+            }.apply { textSize=26f; contentDescription=face; minHeight=dp(44);insetTop=0;insetBottom=0
                 backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
-            }, LinearLayout.LayoutParams(0,dp(48),1f)) }
+            }, LinearLayout.LayoutParams(0,dp(44),1f)) }
             root.addView(row)
         }
-        root.addView(Ui.button(this,s(R.string.chat_upload_sticker)) { hideEmoji(); stickerPicker.launch("image/*") })
         binding.emojiPanel.visibility=View.VISIBLE
         binding.btnSticker.isSelected=true
     }
+
+    private fun launchChatCamera() {
+        try {
+            val f = java.io.File.createTempFile("chat-cam-", ".jpg", cacheDir)
+            pendingCameraFile = f
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+            cameraCapture.launch(uri)
+        } catch (e: Exception) {
+            pendingCameraFile?.delete()
+            pendingCameraFile = null
+            Ui.toast(this, e)
+        }
+    }
+
     private fun showShare() {
-        val (dialog, root)=sheet(s(R.string.chat_share))
+        hideEmoji()
+        val (dialog, root)=sheet()
+        root.setPadding(dp(12), dp(12), dp(12), dp(14))
         val actions=listOf(
-            Triple(s(R.string.menu_title),R.drawable.ic_ui_order,{dialog.dismiss();chooseMeal("order")}),
-            Triple(s(R.string.chat_share_recipe),R.drawable.ic_recipe_open_book,{dialog.dismiss();recipePicker.launch(Intent(this,RecipePickerActivity::class.java))}),
-            Triple(s(R.string.chat_multi_ingredients),R.drawable.ic_ui_produce,{dialog.dismiss();showMultiShare(true)}),
-            Triple(s(R.string.chat_multi_preferences),R.drawable.ic_favorite_border,{dialog.dismiss();showMultiShare(false)})
+            Triple(s(R.string.chat_send_photo), R.drawable.ic_photo_album, { dialog.dismiss(); stickerPicker.launch("image/*") }),
+            Triple(s(R.string.chat_take_photo), R.drawable.ic_scan_square, { dialog.dismiss(); launchChatCamera() }),
+            Triple(s(R.string.chat_share_recipe), R.drawable.ic_recipe_open_book, { dialog.dismiss(); recipePicker.launch(Intent(this, RecipePickerActivity::class.java)) }),
+            Triple(s(R.string.menu_title), R.drawable.ic_ui_order, { dialog.dismiss(); chooseMeal("order") }),
+            Triple(s(R.string.chat_multi_ingredients), R.drawable.ic_ui_produce, { dialog.dismiss(); showMultiShare(true) }),
+            Triple(s(R.string.chat_multi_preferences), R.drawable.ic_favorite_border, { dialog.dismiss(); showMultiShare(false) })
         )
-        actions.chunked(2).forEach{pair->val row=Ui.row(this);pair.forEach{(title,icon,action)->
-            val tint=when(icon){R.drawable.ic_ui_order->Ui.warm;R.drawable.ic_ui_produce->Ui.green;R.drawable.ic_favorite_border->Ui.purple;else->Ui.pale}
-            row.addView(Ui.tile(this,title,icon,tint,action),LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(4),dp(4),dp(4))})};root.addView(row)}
+        actions.chunked(3).forEach { trio ->
+            val row = Ui.row(this)
+            trio.forEach { (title, icon, action) ->
+                val mini = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(6), dp(10), dp(6), dp(10))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(Ui.surface)
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Ui.outline)
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { action() }
+                }
+                mini.addView(ImageView(this).apply {
+                    setImageResource(icon)
+                    imageTintList = android.content.res.ColorStateList.valueOf(Ui.iconColor(icon))
+                }, LinearLayout.LayoutParams(dp(24), dp(24)))
+                mini.addView(Ui.text(this, title, 12f, true).apply {
+                    gravity = android.view.Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(5), 0, 0)
+                })
+                row.addView(mini, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }
+            root.addView(row)
+        }
     }
     private data class MultiPick(val label: String, val detail: String, val message: String, val kind: String = "")
 
@@ -514,7 +594,8 @@ class GroupChatActivity : AppCompatActivity() {
             try {
                 val kitchens=Ui.data(ApiClient.getAccountService(account).getKitchens())
                 val meals=kitchens.flatMap { kitchen -> Ui.data(ApiClient.getAccountService(account).meals(kitchen.id!!)) }
-                    .filter { it.ownerId==userId }.distinctBy { it.id }
+                    .distinctBy { it.id }
+                    .sortedWith(compareByDescending<MealArrangement> { it.dishes.isNotEmpty() }.thenByDescending { it.id ?: 0L })
                 if(!dialog.isShowing) return@launch
                 body.removeAllViews()
                 if(meals.isEmpty()) {
@@ -525,16 +606,34 @@ class GroupChatActivity : AppCompatActivity() {
                     return@launch
                 }
                 meals.forEach { meal ->
-                    val subtitle=listOfNotNull(kitchens.find{it.id==meal.kitchenId}?.name,meal.mealDate,meal.meal?.let{UiStrings.domain(it)})
+                    val meta=listOfNotNull(kitchens.find{it.id==meal.kitchenId}?.name,meal.mealDate,meal.meal?.let{UiStrings.domain(it)})
                         .filter{it.isNotBlank()}.joinToString(" · ")
-                    body.addView(Ui.entry(this@GroupChatActivity,meal.title,subtitle,R.drawable.ic_ui_order) {
-                        confirmShare(meal.title) {
-                            val prefix=if(kind=="order") "点菜" else "备菜"
-                            val content="$prefix：${meal.title}\n${meal.dishes.joinToString("、"){it.name}}\nfamilyrecipes://meal/${meal.id}"
-                            ChatRepository.enqueue(account,groupId,content,"meal_share",meal.id)
-                            dialog.dismiss()
+                    val dishesPreview=meal.dishes.joinToString("、"){it.name}
+                    val subtitle=listOf(meta, dishesPreview).filter{it.isNotBlank()}.joinToString(" · ")
+                    val itemRow=Ui.row(this@GroupChatActivity).apply {
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background=android.graphics.drawable.GradientDrawable().apply {
+                            setColor(Ui.surface)
+                            cornerRadius=dp(12).toFloat()
+                            setStroke(dp(1), Ui.outline)
                         }
-                    })
+                        isClickable=true
+                        isFocusable=true
+                        setOnClickListener {
+                            confirmShare(meal.title) {
+                                val prefix=if(kind=="order") "点菜" else "备菜"
+                                val content="$prefix：${meal.title}\n${meal.dishes.joinToString("、"){it.name}}\nfamilyrecipes://meal/${meal.id}"
+                                ChatRepository.enqueue(account,groupId,content,"meal_share",meal.id)
+                                dialog.dismiss()
+                            }
+                        }
+                    }
+                    val col=Ui.box(this@GroupChatActivity, 0).apply { setBackgroundColor(android.graphics.Color.TRANSPARENT) }
+                    col.addView(Ui.text(this@GroupChatActivity, meal.title, 14.5f, true).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; setPadding(0,0,0,0) })
+                    if(subtitle.isNotBlank()) col.addView(Ui.text(this@GroupChatActivity, subtitle, 12f).apply { setTextColor(Ui.muted); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; setPadding(0,dp(2),0,0) })
+                    itemRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                    itemRow.addView(Ui.text(this@GroupChatActivity, "›", 16f, true).apply { setTextColor(Ui.muted); setPadding(dp(8),0,0,0) })
+                    body.addView(itemRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin=dp(6) })
                 }
             } catch(e:CancellationException) { throw e }
               catch(_:Exception) { body.removeAllViews();body.addView(Ui.button(this@GroupChatActivity,s(R.string.chat_failed_load)){load()}) }

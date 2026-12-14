@@ -502,7 +502,7 @@ class MainActivity : AppCompatActivity() {
                             try { com.familyrecipes.android.data.local.FavoriteNotifications.sync() } catch(e:CancellationException){throw e} catch(_:Exception){}
                             try { FriendInvitations.sync() } catch(e:CancellationException){throw e} catch(_:Exception){}
                         }
-                        delay(5_000)
+                        delay(if (selected == "messages") 3_000 else 5_000)
                     }
                 }
             }

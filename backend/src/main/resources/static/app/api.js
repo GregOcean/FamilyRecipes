@@ -309,8 +309,8 @@ export async function compressImage(file, maxEdge = 1800, quality = 0.85) {
   });
 }
 
-export async function uploadPhotoFile(file, category = 'other') {
-  const jpg = await compressImage(file, 1800, 0.85);
+export async function uploadPhotoFile(file, category = 'other', maxEdge = 1800, quality = 0.85) {
+  const jpg = await compressImage(file, maxEdge, quality);
   const fd = new FormData();
   fd.append('file', jpg, jpg.name);
   return api(`/api/upload/image?category=${encodeURIComponent(category)}`, { method: 'POST', formData: fd });

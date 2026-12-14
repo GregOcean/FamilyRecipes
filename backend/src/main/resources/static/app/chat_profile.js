@@ -1,7 +1,7 @@
 import {
   state, t, api, el, toast, mediaUrl, isLoggedIn, setLanguage,
   saveSession, clearSession, getSavedAccounts, removeSavedAccount, switchToSavedAccount,
-  openSheet, openOverlay, pickImageFile, uploadPhotoFile
+  openSheet, openOverlay, showFullPhoto, pickImageFile, uploadPhotoFile
 } from './api.js';
 import { openRecipeDetail } from './recipes.js';
 import { openStapleDetail } from './stock.js';
@@ -103,9 +103,11 @@ export async function renderMessagesTab(container) {
         const isLastRecalled = last && (last.recalled || last.recalled_at || (last.content === '' && last.message_type === 'text'));
         const preview = isLastRecalled
           ? (Number(last.sender_id) === state.userId ? t('你撤回了一条消息', 'You recalled a message') : t(`${last.sender?.username || ''}撤回了一条消息`, 'Message recalled'))
-          : last
-            ? plainChatText(last.content || '').replace(LINK_RE, '').replace(/\s+/g, ' ').trim() || t('[分享卡片]', '[Card]')
-            : t(`${g.member_count || 1} 位家庭成员`, `${g.member_count || 1} members`);
+          : last?.message_type === 'sticker'
+            ? t('[图片]', '[Photo]')
+            : last
+              ? plainChatText(last.content || '').replace(LINK_RE, '').replace(/\s+/g, ' ').trim() || t('[分享卡片]', '[Card]')
+              : t(`${g.member_count || 1} 位家庭成员`, `${g.member_count || 1} members`);
 
         container.appendChild(el('div', {
           className: 'paper-card',
@@ -239,15 +241,65 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
 
     const msgList = el('div', { className: 'chat-messages' });
     const textInp = el('input', { className: 'field-input', placeholder: t('给家人发消息…', 'Message family…') });
-    const sendBtn = el('button', { className: 'btn primary sm', style: { minHeight: '40px' } }, t('发送', 'Send'));
+    const plusBtn = el('button', {
+      className: 'icon-pill-btn',
+      style: { width: '38px', height: '38px', fontSize: '20px', fontWeight: '700', color: 'var(--primary)' },
+      title: t('发送图片 / 菜谱 / 菜单', 'Send photo / recipe / meal')
+    }, '＋');
+    const sendBtn = el('button', { className: 'btn primary sm', style: { minHeight: '38px' } }, t('发送', 'Send'));
 
     const wrap = el('div', { className: 'chat-wrap' },
       msgList,
-      el('div', { className: 'chat-composer' }, textInp, sendBtn)
+      el('div', { className: 'chat-composer' }, plusBtn, textInp, sendBtn)
     );
     body.appendChild(wrap);
 
     let messages = [];
+    let closed = false;
+
+    const upsertMessage = incoming => {
+      if (!incoming || !incoming.id) return;
+      const idx = messages.findIndex(x => Number(x.id) === Number(incoming.id));
+      if (idx >= 0) messages[idx] = incoming;
+      else {
+        messages.push(incoming);
+        messages.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+      }
+      renderMessages();
+    };
+
+    const sendChatPhoto = async (camera) => {
+      const f = await pickImageFile({ camera });
+      if (!f) return;
+      try {
+        toast(t('正在压缩并发送图片…', 'Compressing & sending photo…'));
+        // 与 Android 端保持 100% 协议互通：压缩至 1280px quality 0.82，分类为 sticker
+        const url = await uploadPhotoFile(f, 'sticker', 1280, 0.82);
+        const sent = await api('/api/messages/send', {
+          method: 'POST',
+          body: { group_id: groupId, content: url, message_type: 'sticker', client_message_id: crypto.randomUUID() }
+        });
+        if (sent) upsertMessage(sent); else await syncMessages();
+      } catch (e) { toast(e); }
+    };
+
+    plusBtn.onclick = () => {
+      openSheet((panel, closePlus) => {
+        const tile = (ico, lbl, fn) => el('button', {
+          className: 'drawer-tile',
+          onClick: () => { closePlus(); fn(); }
+        }, el('span', { style: { fontSize: '20px' } }, ico), el('span', {}, lbl));
+
+        panel.append(
+          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' } },
+            tile('🖼️', t('相册图片', 'Photos'), () => sendChatPhoto(false)),
+            tile('📷', t('拍照发送', 'Camera'), () => sendChatPhoto(true)),
+            tile('📖', t('发菜谱', 'Recipe'), () => openChatShareRecipeSheet(groupId, m => upsertMessage(m))),
+            tile('📋', t('发菜单', 'Meal'), () => openChatShareMealSheet(groupId, m => upsertMessage(m)))
+          )
+        );
+      });
+    };
 
     const renderMessages = () => {
       msgList.replaceChildren();
@@ -270,21 +322,28 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
 
         const linkMatch = (m.content || '').match(LINK_RE);
         let bubble;
-        if (linkMatch) {
+        if (m.message_type === 'sticker') {
+          const imgSrc = mediaUrl(m.content);
+          bubble = el('img', {
+            src: imgSrc,
+            className: 'msg-photo',
+            loading: 'lazy',
+            alt: t('图片', 'Photo'),
+            onClick: () => showFullPhoto(imgSrc)
+          });
+        } else if (linkMatch) {
           const [, kind, targetId] = linkMatch;
-          const lines = plainChatText(m.content).replace(LINK_RE, '').split('\n').map(s => s.trim()).filter(Boolean);
+          const lines = plainChatText(m.content).replace(LINK_RE, '').split('\n').map(s => s.trim()).filter(Boolean)
+            .filter(l => !/^https?:\/\/.*\/api\/upload\//i.test(l));
           const tagMap = {
-            meal: t('📋 家庭菜单贴纸', '📋 Meal Sticker'),
-            recipe: t('🍲 菜谱分享', '🍲 Recipe'),
-            staple: t('★ 厨房常备好物', '★ Kitchen Staple'),
-            memo: t('📌 冰箱公告板', '📌 Fridge Board'),
+            meal: t('📋 菜单', '📋 Meal'),
+            recipe: t('🍲 菜谱', '🍲 Recipe'),
+            staple: t('★ 常备', '★ Staple'),
+            memo: t('📌 公告板', '📌 Board'),
           };
-          const openMap = {
-            meal: t('查看菜单贴纸 ›', 'Open meal ›'),
-            recipe: t('查看菜谱详情 ›', 'Open recipe ›'),
-            staple: t('查看常备档案 ›', 'Open staple ›'),
-            memo: t('去冰箱门看看 ›', 'View fridge door ›'),
-          };
+          const cleanTitle = (lines[0] || tagMap[kind] || '')
+            .replace(/^(菜谱|点菜|备菜|安排菜单|公告板|Recipe|Order|Prep|Menu|Board)[：:]\s*/i, '');
+          const summary = lines.slice(1).join(' · ');
           bubble = el('div', {
             className: 'msg-card',
             onClick: () => {
@@ -299,16 +358,17 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
               }
             }
           },
-            el('span', { className: 'msg-card-tag' }, tagMap[kind] || kind),
-            el('div', { style: { fontWeight: '750', fontSize: '15.5px', marginBottom: '4px' } }, lines[0] || tagMap[kind]),
-            lines.slice(1).length ? el('div', { className: 'muted', style: { fontSize: '13px' } }, lines.slice(1).join(' · ')) : null,
-            el('div', { className: 'msg-card-foot' }, el('span', {}, openMap[kind]), el('span', {}, ''))
+            el('div', { className: 'msg-card-head' },
+              el('span', { className: 'msg-card-tag' }, tagMap[kind] || kind),
+              el('span', { style: { color: 'var(--primary-dark)', fontWeight: '800', fontSize: '14px' } }, '›')
+            ),
+            el('div', { style: { fontWeight: '750', fontSize: '14px', lineHeight: '1.3', display: '-webkit-box', WebkitLineClamp: '2', WebkitBoxOrient: 'vertical', overflow: 'hidden' } }, cleanTitle),
+            summary ? el('div', { className: 'muted', style: { fontSize: '11.5px', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, summary) : null
           );
         } else {
           bubble = el('div', { className: 'msg-bubble' }, plainChatText(m.content));
         }
 
-        // 2分钟内自己发的消息支持一键撤回
         let recallBtn = null;
         if (mine && m.id && m.created_at) {
           const createdMs = new Date(m.created_at).getTime();
@@ -322,9 +382,7 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
                     method: 'POST',
                     body: { group_id: groupId, message_id: m.id, groupId, messageId: m.id }
                   });
-                  const idx = messages.findIndex(x => x.id === m.id);
-                  if (idx >= 0) messages[idx] = updated || { ...m, recalled: true, content: '' };
-                  renderMessages();
+                  upsertMessage(updated || { ...m, recalled: true, content: '' });
                 } catch (e) { toast(e); }
               }
             }, t('撤回', 'Recall'));
@@ -343,7 +401,6 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
     const syncMessages = async () => {
       try {
         const list = (await api(`/api/messages/list?groupId=${groupId}&pageNum=1&pageSize=60`)) || [];
-        // 后端倒序或正序兼容：统一按 id 升序排列
         messages = [...list].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
         renderMessages();
         const lastId = messages[messages.length - 1]?.id;
@@ -358,28 +415,56 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
       if (!txt) return;
       textInp.value = '';
       try {
-        await api('/api/messages/send', {
+        const sent = await api('/api/messages/send', {
           method: 'POST',
           body: { group_id: groupId, content: txt, message_type: 'text', client_message_id: crypto.randomUUID() }
         });
-        await syncMessages();
+        if (sent) upsertMessage(sent); else await syncMessages();
       } catch (e) { toast(e); }
     };
     sendBtn.onclick = doSend;
     textInp.addEventListener('keydown', e => { if (e.key === 'Enter') doSend(); });
 
-    // 建立同源 WebSocket 实时通道 + 轮询双保险
-    try {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${location.host}/ws/chat`);
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ command: 'SUBSCRIBE', groupId }));
-      };
-      ws.onmessage = () => { syncMessages(); };
-    } catch {}
-    pollTimer = setInterval(syncMessages, 5000);
+    // 建立与后端协议完全一致的 WebSocket 实时订阅（/topic/group/<id>）+ 断线自动重连 + 直接应用推送帧（<50ms 秒达）
+    let wsReconnectTimer = null;
+    const connectWs = () => {
+      if (closed) return;
+      try {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${proto}//${location.host}/ws/chat`);
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            command: 'SUBSCRIBE',
+            destination: `/topic/group/${groupId}`,
+            id: `sub-${groupId}`
+          }));
+        };
+        ws.onmessage = ev => {
+          try {
+            const pkt = JSON.parse(ev.data);
+            if (pkt?.command === 'MESSAGE' && pkt.body) {
+              upsertMessage(pkt.body);
+              if (pkt.body.id) {
+                api('/api/messages/read', { method: 'POST', body: { groupId, messageId: pkt.body.id, group_id: groupId, message_id: pkt.body.id } }).catch(() => {});
+              }
+              return;
+            }
+          } catch {}
+        };
+        ws.onclose = () => {
+          if (!closed) {
+            clearTimeout(wsReconnectTimer);
+            wsReconnectTimer = setTimeout(connectWs, 2000);
+          }
+        };
+      } catch {}
+    };
+    connectWs();
+    pollTimer = setInterval(syncMessages, 12000);
 
     function cleanup() {
+      closed = true;
+      clearTimeout(wsReconnectTimer);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (ws) { try { ws.close(); } catch {} ws = null; }
       if (onBackRefresh) onBackRefresh();
@@ -391,6 +476,65 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
     await syncMessages();
   });
   return closeOverlay;
+}
+
+function openChatShareRecipeSheet(groupId, onSent) {
+  openSheet((panel, close) => {
+    const qInp = el('input', { className: 'field-input', placeholder: t('搜索要分享到群里的菜谱…', 'Search recipe to share…') });
+    const listBox = el('div', { style: { marginTop: '8px', maxHeight: '260px', overflowY: 'auto' } });
+    const run = async () => {
+      try {
+        const res = await api(`/api/recipes/browse?scope=discovery&keyword=${encodeURIComponent(qInp.value.trim())}&page=1${state.kitchenId ? '&kitchenId=' + state.kitchenId : ''}`);
+        const rows = res?.list || res?.items || [];
+        listBox.replaceChildren(...rows.map(r => el('div', {
+          className: 'paper-card', style: { margin: '0 0 6px', padding: '9px 12px', cursor: 'pointer' },
+          onClick: async () => {
+            try {
+              const msg = await api(`/api/recipes/${r.id}/share-chat`, {
+                method: 'POST',
+                body: { group_id: groupId, client_message_id: crypto.randomUUID() }
+              });
+              close();
+              if (onSent && msg) onSent(msg);
+            } catch (e) { toast(e); }
+          }
+        }, el('strong', {}, r.name), r.ingredient_preview ? el('div', { className: 'muted', style: { fontSize: '12px' } }, r.ingredient_preview) : null)));
+      } catch {}
+    };
+    qInp.addEventListener('input', run);
+    panel.append(el('strong', { style: { display: 'block', marginBottom: '8px' } }, t('发送菜谱到群聊', 'Share Recipe')), qInp, listBox);
+    run();
+  });
+}
+
+function openChatShareMealSheet(groupId, onSent) {
+  openSheet(async (panel, close) => {
+    panel.appendChild(el('strong', { style: { display: 'block', marginBottom: '8px' } }, t('发送菜单贴纸到群聊', 'Share Meal Sticker')));
+    try {
+      const meals = state.kitchenId ? ((await api(`/api/meals?kitchenId=${state.kitchenId}`)) || []) : [];
+      const active = meals.filter(m => (m.dishes || []).length > 0);
+      if (!active.length) {
+        panel.appendChild(el('div', { className: 'empty-box' }, t('当前厨房还没有点菜贴纸', 'No meal stickers yet')));
+        return;
+      }
+      panel.append(...active.map(m => el('div', {
+        className: 'paper-card', style: { margin: '0 0 6px', padding: '9px 12px', cursor: 'pointer' },
+        onClick: async () => {
+          try {
+            const msg = await api(`/api/meals/${m.id}/share`, {
+              method: 'POST',
+              body: { group_id: groupId, client_message_id: crypto.randomUUID() }
+            });
+            close();
+            if (onSent && msg) onSent(msg);
+          } catch (e) { toast(e); }
+        }
+      },
+        el('strong', {}, `${m.meal_date || ''} ${m.meal || m.title || ''}`),
+        el('div', { className: 'muted', style: { fontSize: '12px' } }, (m.dishes || []).map(d => d.name).join('、'))
+      )));
+    } catch (e) { toast(e); }
+  });
 }
 
 /* ==================== 我的页（登录/注册/多账号秒切/个人中心/AI用量/问题反馈） ==================== */
@@ -502,7 +646,7 @@ export async function renderProfileTab(container, { onSessionChanged } = {}) {
       }, false, true)
     ),
     el('div', { className: 'muted', style: { textAlign: 'center', fontSize: '12px', padding: '8px 16px 24px' } },
-      '家肴 FamilyRecipes Web/iOS PWA · v1.3.1')
+      '家肴 FamilyRecipes Web/iOS PWA · v1.3.2')
   );
 
   // 异步拉取数量统计

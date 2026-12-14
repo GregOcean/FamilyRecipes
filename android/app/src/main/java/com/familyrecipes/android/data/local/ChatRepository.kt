@@ -19,6 +19,7 @@ data class PendingMessage(val clientId:String,val groupId:Long,val content:Strin
 class ChatSyncException(val status:Int,message:String):Exception(message)
 object ChatRepository {
     private val locks=ConcurrentHashMap<String,Mutex>()
+    private val lastRecallCheckAt=ConcurrentHashMap<String,Long>()
     private val sequence=AtomicLong(System.currentTimeMillis()*1000)
     private val json=Gson()
     private val db get()=LocalStore.instance
@@ -35,14 +36,20 @@ object ChatRepository {
             dao.put(LocalRecord(account,"outbox",pending.clientId,json.toJson(pending)))
             if(type=="text" && dao.get(account,"draft","chat:$groupId")?.trim()==content.trim()) dao.delete(account,"draft","chat:$groupId")
         }
-        scheduleSync()
+        // 当前群聊页在前台时由 Activity 立即直连 HTTP/2 发出，WorkManager 延迟 3 秒兜底，避免双协程争抢 SQLite 与同一把群锁
+        val inForeground = com.familyrecipes.android.ui.social.GroupChatActivity.visibleGroup == groupId
+        scheduleSync(if (inForeground) 3L else 0L)
     }
-    fun scheduleSync() {
+    fun scheduleSync(delaySeconds: Long = 0L) {
         val context=com.familyrecipes.android.FamilyRecipesApp.instance
+        val builder = androidx.work.OneTimeWorkRequestBuilder<com.familyrecipes.android.worker.ChatSyncWorker>()
+            .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+        if (delaySeconds > 0L) {
+            builder.setInitialDelay(delaySeconds, java.util.concurrent.TimeUnit.SECONDS)
+        }
         androidx.work.WorkManager.getInstance(context).enqueueUniqueWork("ChatOutbox",
-            androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE,
-            androidx.work.OneTimeWorkRequestBuilder<com.familyrecipes.android.worker.ChatSyncWorker>()
-                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build()).build())
+            if (delaySeconds > 0L) androidx.work.ExistingWorkPolicy.REPLACE else androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE,
+            builder.build())
     }
     suspend fun removePending(account:String,clientId:String) {
         checkAccount(account)
@@ -88,13 +95,25 @@ object ChatRepository {
             GroupCache.markRead(account,groupId,id)
         }
     }
-    suspend fun saveServerMessage(account:String,groupId:Long,message:Message) {
-        val id=message.id?:return
-        lock(account,groupId).withLock {
+    /**
+     * 将 WebSocket 或 REST 返回的单条完整消息直接写入本地缓存，立即驱动 UI 渲染（毫秒级）；
+     * 若消息 ID 恰好紧接本地游标（无断号缺口），同步推进 cursor 并返回 false（无需再发起额外 HTTP sync）。
+     */
+    suspend fun saveServerMessage(account:String,groupId:Long,message:Message):Boolean {
+        val id=message.id?:return true
+        return lock(account,groupId).withLock {
             checkAccount(account)
+            val cursor=dao.get(account,"cursor",groupId.toString())?.toLongOrNull()
             val existing=dao.get(account,"chat:$groupId",id.toString())?.let{runCatching{json.fromJson(it,Message::class.java)}.getOrNull()}
             val merged=if(existing?.translation!=null && message.translation==null && !message.isRecalled) message.copy(translation=existing.translation) else message
-            dao.put(LocalRecord(account,"chat:$groupId",id.toString(),json.toJson(merged)))
+            val contiguous = cursor != null && id == cursor + 1L
+            db.withTransaction {
+                dao.put(LocalRecord(account,"chat:$groupId",id.toString(),json.toJson(merged)))
+                if (contiguous) {
+                    dao.put(LocalRecord(account,"cursor",groupId.toString(),id.toString()))
+                }
+            }
+            cursor == null || id > cursor + 1L
         }
     }
 
@@ -155,34 +174,38 @@ object ChatRepository {
             }
             incoming.addAll(recent)
         } else {
-            // 顺带刷新最近窗口（最多 30 条）以同步离线期间他人或自己发生的“撤回”状态变更（撤回不递增 id，afterId 增量游标拿不到）
-            runCatching {
-                val recentWindow=ApiClient.getAccountService(account).messageHistory(groupId, (cursor!! + 1L))
-                if(recentWindow.isSuccessful && recentWindow.body()?.code==200) {
-                    val refreshed=recentWindow.body()?.data.orEmpty()
-                    val recalledRows=refreshed.filter{it.id!=null && (it.isRecalled || it.content.isEmpty())}
-                    if(recalledRows.isNotEmpty()) {
-                        db.withTransaction {
-                            recalledRows.forEach{dao.put(LocalRecord(account,"chat:$groupId",it.id.toString(),json.toJson(it)))}
-                        }
-                    }
-                }
-            }
             // Bound each pass so another group or the UI can make progress during a large catch-up.
-            repeat(5) {
+            for (_step in 0 until 5) {
                 checkAccount(account)
                 val response=ApiClient.getAccountService(account).syncMessages(groupId,cursor!!)
                 if(!response.isSuccessful || response.body()?.code!=200)throw ChatSyncException(response.code(),ApiErrors.message(response,com.familyrecipes.android.ui.design.UiStrings.s(com.familyrecipes.android.R.string.ui_866b795eae)))
                 checkAccount(account)
                 val page=response.body()?.data.orEmpty()
-                if(page.isEmpty())return@withLock incoming
+                if(page.isEmpty()) break
                 val next=page.maxOf{it.id?:0};check(next>cursor!!)
                 db.withTransaction {
                     page.forEach{dao.put(LocalRecord(account,"chat:$groupId",it.id.toString(),json.toJson(it)))}
                     dao.put(LocalRecord(account,"cursor",groupId.toString(),next.toString()))
                 }
                 incoming.addAll(page);cursor=next
-                if(page.size<200)return@withLock incoming
+                if(page.size<200) break
+            }
+            // 新消息优先落库展示后，节流（每群至少间隔 20s）轻量同步离线期间的“已撤回”状态，不拖慢发消息和增量拉取
+            val recallKey = "$account:$groupId"
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - (lastRecallCheckAt[recallKey] ?: 0L) >= 20_000L) {
+                lastRecallCheckAt[recallKey] = nowMs
+                runCatching {
+                    val recentWindow=ApiClient.getAccountService(account).messageHistory(groupId, (cursor!! + 1L))
+                    if(recentWindow.isSuccessful && recentWindow.body()?.code==200) {
+                        val recalledRows=recentWindow.body()?.data.orEmpty().filter{it.id!=null && (it.isRecalled || it.content.isEmpty())}
+                        if(recalledRows.isNotEmpty()) {
+                            db.withTransaction {
+                                recalledRows.forEach{dao.put(LocalRecord(account,"chat:$groupId",it.id.toString(),json.toJson(it)))}
+                            }
+                        }
+                    }
+                }
             }
         }
         incoming

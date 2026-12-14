@@ -82,9 +82,26 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         val foreground=if(sent)Ui.onBlue else Ui.ink
         val link=ChatContent.link(message.content)
         if(message.messageType=="sticker"){
-            val image=ImageView(c).apply{contentDescription=c.getString(R.string.chat_sticker);adjustViewBounds=true}
-            bubble.addView(image,LinearLayout.LayoutParams(dp(128),dp(128)))
-            Glide.with(image).load(MediaImages.model(message.content)).signature(ObjectKey(currentUserId)).fitCenter().into(image)
+            bubble.setPadding(dp(2),dp(2),dp(2),dp(2))
+            bubble.background=GradientDrawable().apply{
+                setColor(Ui.surface)
+                cornerRadius=dp(14).toFloat()
+                setStroke(dp(1),c.getColor(R.color.outline))
+            }
+            val image=ImageView(c).apply{
+                contentDescription=c.getString(R.string.chat_sticker)
+                adjustViewBounds=true
+                maxWidth=dp(188)
+                maxHeight=dp(220)
+                minimumWidth=dp(72)
+                minimumHeight=dp(72)
+                scaleType=ImageView.ScaleType.FIT_CENTER
+                background=GradientDrawable().apply{cornerRadius=dp(12).toFloat();setColor(Ui.surfaceAlt)}
+                clipToOutline=true
+                setOnClickListener{showFullChatImage(c, message.content, currentUserId)}
+            }
+            bubble.addView(image,LinearLayout.LayoutParams(-2,-2))
+            Glide.with(image).load(MediaImages.model(message.content)).signature(ObjectKey(currentUserId)).into(image)
         }else if(link!=null){
             val trimmedContent=message.content.trimStart()
             val prep=trimmedContent.startsWith("备菜") || trimmedContent.startsWith("Prep",ignoreCase=true)
@@ -102,67 +119,67 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             }
             val accent=if(link.kind=="recipe")Ui.blue else if(link.kind=="memo")Ui.primaryDark else c.getColor(if(prep)R.color.message_group_icon else R.color.message_reminder_icon)
             val tint=if(link.kind=="recipe" || link.kind=="memo")Ui.pale else c.getColor(if(prep)R.color.message_group_bg else R.color.message_reminder_bg)
-            bubble.background=GradientDrawable().apply{setColor(Ui.surface);cornerRadius=dp(20).toFloat();setStroke(dp(1),c.getColor(R.color.outline))}
-            val header=Ui.row(c).apply{
-                setPadding(dp(8),dp(4),dp(8),dp(4))
-                background=GradientDrawable().apply{setColor(tint);cornerRadius=dp(8).toFloat()}
+            bubble.setPadding(dp(10),dp(8),dp(10),dp(8))
+            bubble.background=GradientDrawable().apply{setColor(Ui.surface);cornerRadius=dp(14).toFloat();setStroke(dp(1),c.getColor(R.color.outline))}
+
+            // 紧凑顶部标签行：[小图标 + 类型] ─────────────── ›
+            val topBar=Ui.row(c)
+            val tagPill=Ui.row(c).apply{
+                setPadding(dp(6),dp(2),dp(7),dp(2))
+                background=GradientDrawable().apply{setColor(tint);cornerRadius=dp(6).toFloat()}
             }
-            header.addView(ImageView(c).apply{setImageResource(icon);imageTintList=ColorStateList.valueOf(accent);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(dp(18),dp(18)).apply{marginEnd=dp(5)})
-            header.addView(Ui.text(c,c.getString(kind),12f,true).apply{setTextColor(accent);setPadding(0,0,0,0)},LinearLayout.LayoutParams(-2,-2))
-            bubble.addView(header,LinearLayout.LayoutParams(-2,-2))
+            tagPill.addView(ImageView(c).apply{setImageResource(icon);imageTintList=ColorStateList.valueOf(accent);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(dp(13),dp(13)).apply{marginEnd=dp(4)})
+            tagPill.addView(Ui.text(c,c.getString(kind),10.5f,true).apply{setTextColor(accent);setPadding(0,0,0,0)})
+            topBar.addView(tagPill,LinearLayout.LayoutParams(-2,-2))
+            topBar.addView(View(c),LinearLayout.LayoutParams(0,1,1f))
+            topBar.addView(Ui.text(c,"›",15f,true).apply{setTextColor(accent);setPadding(dp(4),0,0,0)})
+            bubble.addView(topBar,LinearLayout.LayoutParams(-1,-2))
+
             val lines=message.content.replace(ChatContent.linkPattern,"").trim().lines().filter{it.isNotBlank()}
-            val title=lines.firstOrNull().orEmpty()
+            val nonUrlLines=lines.filterNot{line->
+                (line.startsWith("https://")||line.startsWith("http://")) &&
+                    (line.contains("/api/upload/") || line.matches(Regex("(?i).*\\.(png|jpg|jpeg|webp|gif)(\\?.*)?$")))
+            }
+            val title=nonUrlLines.firstOrNull().orEmpty()
                 .replace(Regex("^(菜谱|点菜|备菜|安排菜单|公告板|Recipe|Order|Prep|Menu|Board)[：:]\\s*",RegexOption.IGNORE_CASE),"")
                 .ifBlank{c.getString(kind)}
-            bubble.addView(Ui.text(c,title,17f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,dp(8),0,dp(6))},LinearLayout.LayoutParams(-1,-2))
-            if(link.kind=="memo" && lines.size>1){
-                bubble.addView(Ui.text(c,lines.drop(1).joinToString(" · "),14.5f).apply{
-                    setTextColor(Ui.ink)
-                    maxLines=4
+
+            val bodyRow=Ui.row(c).apply{setPadding(0,dp(5),0,0);gravity=Gravity.CENTER_VERTICAL}
+            val textCol=Ui.box(c,0).apply{setBackgroundColor(Color.TRANSPARENT)}
+            textCol.addView(Ui.text(c,title,14.5f,true).apply{
+                maxLines=2
+                ellipsize=android.text.TextUtils.TruncateAt.END
+                setPadding(0,0,0,0)
+            })
+            val summary=nonUrlLines.drop(1).joinToString(" · ").trim()
+            if(summary.isNotEmpty()){
+                textCol.addView(Ui.text(c,summary,12f).apply{
+                    setTextColor(Ui.muted)
+                    maxLines=2
                     ellipsize=android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(10),dp(7),dp(10),dp(7))
-                    background=GradientDrawable().apply{setColor(Ui.surfaceAlt);cornerRadius=dp(10).toFloat()}
-                },LinearLayout.LayoutParams(-1,-2))
+                    setPadding(0,dp(2),0,0)
+                })
             }
+            bodyRow.addView(textCol,LinearLayout.LayoutParams(0,-2,1f))
+
             if(link.kind=="staple"){
                 val url=lines.firstOrNull{line->
                     (line.startsWith("https://")||line.startsWith("http://")) &&
                         (line.contains("/api/upload/") || line.matches(Regex("(?i).*\\.(png|jpg|jpeg|webp|gif)(\\?.*)?$")))
                 }
                 if(!url.isNullOrBlank()){
-                    val image=ImageView(c).apply{
+                    val thumb=ImageView(c).apply{
                         contentDescription=title
-                        scaleType=ImageView.ScaleType.FIT_CENTER
-                        adjustViewBounds=true
-                        maxHeight=dp(160)
+                        scaleType=ImageView.ScaleType.CENTER_CROP
+                        background=GradientDrawable().apply{cornerRadius=dp(8).toFloat();setColor(Ui.pale)}
+                        clipToOutline=true
                     }
-                    bubble.addView(image,LinearLayout.LayoutParams(-1,-2))
-                    Glide.with(image).load(MediaImages.model(url)).signature(ObjectKey(currentUserId)).into(image)
+                    bodyRow.addView(thumb,LinearLayout.LayoutParams(dp(42),dp(42)).apply{marginStart=dp(8)})
+                    Glide.with(thumb).load(MediaImages.model(url)).signature(ObjectKey(currentUserId)).centerCrop().into(thumb)
                 }
             }
-            if(link.kind=="meal" && lines.size>1){
-                if(lines.size>2)bubble.addView(Ui.text(c,lines[1],12f).apply{setTextColor(Ui.muted);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,0,0,dp(6))},LinearLayout.LayoutParams(-1,-2))
-                val dishes=lines.last().split('、').filter{it.isNotBlank()}
-                dishes.take(3).forEachIndexed{index,dish->
-                    val dishRow=Ui.row(c).apply{gravity=Gravity.TOP}
-                    dishRow.addView(Ui.text(c,"${index+1}.",13f).apply{setTextColor(accent);setPadding(0,dp(3),dp(5),0)},LinearLayout.LayoutParams(-2,-2))
-                    dishRow.addView(Ui.text(c,dish,15f).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,dp(2),0,dp(2))},LinearLayout.LayoutParams(0,-2,1f))
-                    bubble.addView(dishRow,LinearLayout.LayoutParams(-1,-2))
-                }
-                if(dishes.size>3)bubble.addView(Ui.text(c,c.getString(R.string.social_dish_total,dishes.size),12f).apply{setTextColor(Ui.muted);setPadding(0,dp(4),0,0)},LinearLayout.LayoutParams(-1,-2))
-            }
-            val divider=View(c).apply{setBackgroundColor(Ui.outline);alpha=0.5f}
-            bubble.addView(divider,LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(8);bottomMargin=dp(6)})
-            val footer=Ui.row(c)
-            val openLabel = when(link.kind){
-                "staple" -> R.string.staple_open
-                "memo" -> R.string.social_open_memo
-                "meal" -> R.string.social_open_meal
-                else -> R.string.social_open_recipe
-            }
-            footer.addView(Ui.text(c,c.getString(openLabel),13f,true).apply{setTextColor(accent);setPadding(0,0,dp(4),0)},LinearLayout.LayoutParams(0,-2,1f))
-            footer.addView(Ui.text(c,"›",20f).apply{setTextColor(accent);setPadding(0,0,0,0)})
-            bubble.addView(footer,LinearLayout.LayoutParams(-1,-2))
+            bubble.addView(bodyRow,LinearLayout.LayoutParams(-1,-2))
+
             bubble.isFocusable=true
             bubble.setOnClickListener{
                 if(message.id==null)pendingAction(message)
@@ -192,7 +209,8 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
             }
             bubble.addView(block,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         }
-        column.addView(bubble,LinearLayout.LayoutParams(if(link!=null)-1 else -2,-2))
+        val cardMaxW = minOf(dp(236), (c.resources.displayMetrics.widthPixels * 0.68f).toInt())
+        column.addView(bubble,LinearLayout.LayoutParams(if(link!=null) cardMaxW else -2,-2))
         // 自己的消息在 2 分钟内可以撤回（与微信一致，不区分群类型）
         if(sent && message.id!=null && message.messageType!="system"){
             val age=ChatTime.instant(message.createdAt)?.let{java.time.Duration.between(it,java.time.Instant.now()).seconds}
@@ -241,5 +259,41 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         val hasCjk=text.any{it.code in 0x4E00..0x9FFF}
         val hasLatin=text.any{it in 'a'..'z' || it in 'A'..'Z'}
         return if(ApiClient.contentLanguage()=="en")hasCjk else hasLatin && !hasCjk
+    }
+
+    private fun showFullChatImage(c: Context, url: String, userId: Long) {
+        val d = c.resources.displayMetrics.density
+        fun px(n: Int) = (n * d).toInt()
+        val dialog = android.app.Dialog(c, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val root = FrameLayout(c).apply {
+            setBackgroundColor(0xEE000000.toInt())
+            setOnClickListener { dialog.dismiss() }
+        }
+        val iv = ImageView(c).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setOnClickListener { dialog.dismiss() }
+        }
+        Glide.with(c).load(MediaImages.model(url)).signature(ObjectKey(userId)).into(iv)
+        root.addView(iv, FrameLayout.LayoutParams(-1, -1).apply {
+            setMargins(px(12), px(24), px(12), px(24))
+        })
+        val close = TextView(c).apply {
+            text = "✕"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0x66000000)
+                cornerRadius = px(18).toFloat()
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+        root.addView(close, FrameLayout.LayoutParams(px(36), px(36)).apply {
+            gravity = Gravity.TOP or Gravity.END
+            setMargins(px(16), px(20), px(16), px(16))
+        })
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.setContentView(root, ViewGroup.LayoutParams(-1, -1))
+        dialog.show()
     }
 }

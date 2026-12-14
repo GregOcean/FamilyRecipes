@@ -20,7 +20,7 @@ public interface RecipeMapper {
         + "   SELECT 1 FROM group_member gm WHERE gm.user_id = #{viewerId} AND ("
         + "     gm.group_id = r.owner_group_id"
         + "     OR gm.group_id = (SELECT rk.group_id FROM kitchen rk WHERE rk.id = r.kitchen_id)"
-        + "     OR JSON_CONTAINS(COALESCE(NULLIF(r.shared_group_ids, ''), '[]'), CAST(gm.group_id AS JSON))"
+        + "     OR JSON_CONTAINS(COALESCE(r.shared_group_ids, '[]'), CAST(gm.group_id AS JSON))"
         + "   )"
         + " ))"
         + ")"

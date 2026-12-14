@@ -695,12 +695,28 @@ class ProfileFragment : Fragment() {
     }
 
     private fun loadRecipeCounts() {
-        stats.forEach{(key,view)->viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val page=Ui.data(ApiClient.getService().browseRecipes(PreferenceManager.currentKitchenId,scope="mine",origin=if(key=="known")"all" else key,known=key=="known"))
-                view.text=page.total.toString()
-            }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){view.text=UiStrings.s(com.familyrecipes.android.R.string.ui_132c5cdcce);view.setOnClickListener{loadRecipeCounts()}}
-        }}
+        stats.forEach { (key, view) ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    val page = Ui.data(
+                        ApiClient.getService().browseRecipes(
+                            kitchenId = null,
+                            scope = "mine",
+                            origin = if (key == "known") "all" else key,
+                            known = key == "known"
+                        )
+                    )
+                    view.setOnClickListener(null)
+                    view.isClickable = false
+                    view.text = page.total.toString()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    view.text = UiStrings.s(com.familyrecipes.android.R.string.ui_132c5cdcce)
+                    view.setOnClickListener { loadRecipeCounts() }
+                }
+            }
+        }
     }
 
     private fun generateRandomString(length: Int): String {
