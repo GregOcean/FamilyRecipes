@@ -6,6 +6,11 @@ import {
 import { openRecipeDetail } from './recipes.js';
 import { openStapleDetail } from './stock.js';
 import { openMealDetailById } from './meals.js';
+import {
+  openRecipeCollectionPage, openCookingRecordsPage, openAchievementsPage, openBrowseHistoryPage,
+  openFriendsPage, openGroupsManagePage, openKitchensManagePage, openMyQrCardSheet, openQrScannerPage,
+  openBatchImportPage, openTrashPage, openGuidePage, openSettingsPage
+} from './drawer_pages.js';
 
 const LINK_RE = /familyrecipes:\/\/(meal|recipe|staple|memo)\/([1-9][0-9]*)/;
 const MENTION_RE = /@\[([^\]]{1,80})\]\(familyrecipes:\/\/user\/([1-9][0-9]*)\)/g;
@@ -49,10 +54,11 @@ export async function renderMessagesTab(container) {
 
       container.replaceChildren();
 
-      // 顶部快捷操作条：新建家庭群 / 搜索添加好友
+      // 顶部快捷操作条：新建家庭群 / 搜索添加好友 / 扫码加好友
       container.appendChild(el('div', { className: 'h-strip', style: { paddingTop: '6px' } },
         el('button', { className: 'capsule solid', onClick: () => openCreateGroupSheet(load) }, t('＋ 创建家庭群/共享厨房', '＋ New Family Group')),
-        el('button', { className: 'capsule', onClick: () => openAddFriendSheet(load) }, t('👤 搜邮箱/昵称加好友', '👤 Add Friend'))
+        el('button', { className: 'capsule', onClick: () => openQrScannerPage(load) }, t('📷 扫码加好友', '📷 Scan Friend QR')),
+        el('button', { className: 'capsule', onClick: () => openAddFriendSheet(load) }, t('👤 搜邮箱/昵称加好友', '👤 Search Friend'))
       ));
 
       // 好友邀请提醒横幅
@@ -94,9 +100,12 @@ export async function renderMessagesTab(container) {
       visibleGroups.forEach(g => {
         const unread = Number(g.unread_count || 0);
         const last = g.last_message;
-        const preview = last
-          ? plainChatText(last.content || '').replace(LINK_RE, '').replace(/\s+/g, ' ').trim() || t('[分享卡片]', '[Card]')
-          : t(`${g.member_count || 1} 位家庭成员`, `${g.member_count || 1} members`);
+        const isLastRecalled = last && (last.recalled || last.recalled_at || (last.content === '' && last.message_type === 'text'));
+        const preview = isLastRecalled
+          ? (Number(last.sender_id) === state.userId ? t('你撤回了一条消息', 'You recalled a message') : t(`${last.sender?.username || ''}撤回了一条消息`, 'Message recalled'))
+          : last
+            ? plainChatText(last.content || '').replace(LINK_RE, '').replace(/\s+/g, ' ').trim() || t('[分享卡片]', '[Card]')
+            : t(`${g.member_count || 1} 位家庭成员`, `${g.member_count || 1} members`);
 
         container.appendChild(el('div', {
           className: 'paper-card',
@@ -242,12 +251,23 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
 
     const renderMessages = () => {
       msgList.replaceChildren();
+      const nowMs = Date.now();
       messages.forEach(m => {
         if (m.message_type === 'system') {
           msgList.appendChild(el('div', { className: 'muted', style: { alignSelf: 'center', fontSize: '12px', padding: '2px 10px' } }, plainChatText(m.content)));
           return;
         }
         const mine = Number(m.sender_id) === state.userId;
+        const senderName = m.sender?.username || m.sender_name || t('成员', 'Member');
+        const isRecalled = Boolean(m.recalled || m.recalled_at || ((m.content || '') === '' && m.message_type === 'text'));
+        if (isRecalled) {
+          msgList.appendChild(el('div', {
+            className: 'muted',
+            style: { alignSelf: 'center', fontSize: '12.5px', padding: '4px 12px', textAlign: 'center' }
+          }, mine ? t('你撤回了一条消息', 'You recalled a message') : t(`${senderName} 撤回了一条消息`, `${senderName} recalled a message`)));
+          return;
+        }
+
         const linkMatch = (m.content || '').match(LINK_RE);
         let bubble;
         if (linkMatch) {
@@ -288,9 +308,33 @@ export function openGroupChat(groupId, groupName, onBackRefresh) {
           bubble = el('div', { className: 'msg-bubble' }, plainChatText(m.content));
         }
 
+        // 2分钟内自己发的消息支持一键撤回
+        let recallBtn = null;
+        if (mine && m.id && m.created_at) {
+          const createdMs = new Date(m.created_at).getTime();
+          if (Number.isFinite(createdMs) && nowMs - createdMs >= 0 && nowMs - createdMs <= 120000) {
+            recallBtn = el('button', {
+              className: 'btn sm',
+              style: { minHeight: '22px', padding: '1px 8px', fontSize: '11px', marginTop: '3px', color: 'var(--muted)' },
+              onClick: async () => {
+                try {
+                  const updated = await api('/api/messages/recall', {
+                    method: 'POST',
+                    body: { group_id: groupId, message_id: m.id, groupId, messageId: m.id }
+                  });
+                  const idx = messages.findIndex(x => x.id === m.id);
+                  if (idx >= 0) messages[idx] = updated || { ...m, recalled: true, content: '' };
+                  renderMessages();
+                } catch (e) { toast(e); }
+              }
+            }, t('撤回', 'Recall'));
+          }
+        }
+
         msgList.appendChild(el('div', { className: 'msg-row ' + (mine ? 'mine' : 'theirs') },
-          !mine ? el('div', { className: 'msg-sender' }, m.sender?.username || m.sender_name || '') : null,
-          bubble
+          !mine ? el('div', { className: 'msg-sender' }, senderName) : null,
+          bubble,
+          recallBtn
         ));
       });
       msgList.scrollTop = msgList.scrollHeight;
@@ -376,10 +420,10 @@ export async function renderProfileTab(container, { onSessionChanged } = {}) {
   );
 
   container.append(
-    // 1. 名片卡
+    // 1. 名片卡（含头像更换、昵称编辑、右侧我的二维码名片、可点击的三项菜谱统计）
     el('div', { className: 'paper-card', style: { marginTop: '6px' } },
       el('div', { className: 'row-between' },
-        el('div', { className: 'row-center', style: { gap: '12px' } },
+        el('div', { className: 'row-center', style: { gap: '12px', flex: '1', minWidth: '0' } },
           el('button', {
             className: 'avatar-btn', style: { width: '56px', height: '56px', borderRadius: '28px', fontSize: '20px' },
             onClick: async () => {
@@ -394,48 +438,63 @@ export async function renderProfileTab(container, { onSessionChanged } = {}) {
               } catch (e) { toast(e); }
             }
           }, avatarImg ? el('img', { src: avatarImg }) : (state.userName || '家').slice(0, 1)),
-          el('div', {},
+          el('div', {
+            style: { flex: '1', minWidth: '0', cursor: 'pointer' },
+            onClick: () => {
+              const next = prompt(t('修改昵称：', 'Edit nickname:'), state.userName);
+              if (!next || !next.trim() || next.trim() === state.userName) return;
+              api('/api/auth/profile', { method: 'PUT', body: { username: next.trim() } }).then(u => {
+                saveSession(state.token, u);
+                toast(t('资料已更新', 'Profile updated'));
+                window.dispatchEvent(new CustomEvent('fr:rerender'));
+              }).catch(toast);
+            }
+          },
             el('strong', { style: { fontSize: '19px', display: 'block' } }, state.userName || t('家肴用户', 'User')),
-            el('span', { className: 'muted', style: { fontSize: '12.5px' } }, state.userEmail)
+            el('span', { className: 'muted', style: { fontSize: '12.5px' } }, state.userEmail || t('点击修改昵称', 'Tap to edit'))
           )
         ),
         el('button', {
-          className: 'btn sm',
-          onClick: () => {
-            const next = prompt(t('修改昵称：', 'Edit nickname:'), state.userName);
-            if (!next || !next.trim() || next.trim() === state.userName) return;
-            api('/api/auth/profile', { method: 'PUT', body: { username: next.trim() } }).then(u => {
-              saveSession(state.token, u);
-              toast(t('资料已更新', 'Profile updated'));
-              window.dispatchEvent(new CustomEvent('fr:rerender'));
-            }).catch(toast);
-          }
-        }, t('改昵称', 'Edit'))
+          className: 'icon-pill-btn',
+          title: t('我的二维码名片', 'My QR Card'),
+          onClick: openMyQrCardSheet
+        }, '▦')
       ),
       el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', textAlign: 'center', marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--outline-soft)' } },
-        el('div', {}, statCreated, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我创建的', 'Created'))),
-        el('div', {}, statFav, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我的收藏', 'Favorites'))),
-        el('div', {}, statLikes, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我爱吃的', 'Liked')))
+        el('div', { style: { cursor: 'pointer' }, onClick: () => openRecipeCollectionPage('created') }, statCreated, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我创建的', 'Created'))),
+        el('div', { style: { cursor: 'pointer' }, onClick: () => openRecipeCollectionPage('favorites') }, statFav, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我的收藏', 'Favorites'))),
+        el('div', { style: { cursor: 'pointer' }, onClick: () => openRecipeCollectionPage('likes') }, statLikes, el('div', { className: 'muted', style: { fontSize: '12px' } }, t('我爱吃的', 'Liked')))
       )
     ),
 
-    // 2. 家庭与偏好
-    el('div', { className: 'section-title' }, t('家庭与饮食', 'Family & Cooking')),
-    el('div', { className: 'paper-card', style: { padding: '4px 14px' } },
-      menuRow('🥗 ' + t('口味偏好与忌口', 'Taste Preferences & Dislikes'), '', () => openPreferencesPage()),
-      menuRow('🏠 ' + t('当前厨房', 'Current Kitchen'), state.kitchenName, () => window.dispatchEvent(new CustomEvent('fr:open-kitchen-picker')), false)
+    // 2. 分组一：我的烹饪（与 Android 抽屉栏及「我的」页 1:1 完全对齐）
+    el('div', { className: 'section-title' }, t('我的烹饪', 'My Cooking')),
+    el('div', { className: 'paper-card', style: { padding: '2px 14px' } },
+      menuRow('📖 ' + t('我的菜谱', 'My Recipes'), '', () => openRecipeCollectionPage('created')),
+      menuRow('⏱ ' + t('做菜记录', 'Cooking Records'), '', () => openCookingRecordsPage()),
+      menuRow('🥗 ' + t('口味偏好与忌口', 'Taste Preferences'), '', () => openPreferencesPage()),
+      menuRow('🏆 ' + t('烹饪成就', 'Achievements'), '', () => openAchievementsPage()),
+      menuRow('🕘 ' + t('最近浏览', 'Browse History'), '', () => openBrowseHistoryPage(), false)
     ),
 
-    // 3. 工具与系统
+    // 3. 分组二：家庭与空间（与 Android 抽屉栏完全一致）
+    el('div', { className: 'section-title' }, t('家庭与空间', 'Family & Space')),
+    el('div', { className: 'paper-card', style: { padding: '2px 14px' } },
+      menuRow('👥 ' + t('我的好友', 'My Friends'), '', () => openFriendsPage()),
+      menuRow('💬 ' + t('家庭群组', 'Family Groups'), '', () => openGroupsManagePage()),
+      menuRow('🏠 ' + t('厨房管理', 'Kitchens'), state.kitchenName, () => openKitchensManagePage(), false)
+    ),
+
+    // 4. 分组三：工具与系统（与 Android 抽屉栏完全一致）
     el('div', { className: 'section-title' }, t('工具与系统', 'Tools & System')),
-    el('div', { className: 'paper-card', style: { padding: '4px 14px' } },
-      el('div', { className: 'row-between', style: { padding: '10px 0', borderBottom: '1px solid var(--outline-soft)' } },
-        el('span', { style: { fontWeight: '650' } }, '🌐 ' + t('界面语言', 'Language')),
-        langSwitch
-      ),
-      menuRow('✨ ' + t('AI 用量与免费额度', 'AI Usage & Free Quota'), '', () => openAiUsagePage()),
-      menuRow('🐛 ' + t('问题反馈 / Bug 上报', 'Feedback & Bug Report'), '', () => openFeedbackPage()),
-      menuRow('🔄 ' + t('切换账号（多账号秒切）', 'Switch Account'), '', () => openAccountSwitchPage(onSessionChanged)),
+    el('div', { className: 'paper-card', style: { padding: '2px 14px' } },
+      menuRow('📥 ' + t('批量导入菜谱', 'Batch Import'), 'JSON', () => openBatchImportPage()),
+      menuRow('✨ ' + t('AI 用量统计', 'AI Usage'), '', () => openAiUsagePage()),
+      menuRow('🗑 ' + t('最近删除（回收站）', 'Recently Deleted'), '', () => openTrashPage()),
+      menuRow('📘 ' + t('使用指南', 'User Guide'), '', () => openGuidePage()),
+      menuRow('🐛 ' + t('问题反馈', 'Feedback & Bug Report'), '', () => openFeedbackPage()),
+      menuRow('⚙️ ' + t('系统设置（含锁屏推送/备份）', 'Settings (Push & Backup)'), '', () => openSettingsPage(onSessionChanged)),
+      menuRow('🔄 ' + t('切换账号', 'Switch Account'), '', () => openAccountSwitchPage(onSessionChanged)),
       menuRow('🚪 ' + t('退出当前账号', 'Sign Out'), '', () => {
         if (!confirm(t('确定退出当前账号吗？（本机仍会记住邮箱方便下次输入）', 'Sign out of current account?'))) return;
         clearSession(false);
@@ -443,7 +502,7 @@ export async function renderProfileTab(container, { onSessionChanged } = {}) {
       }, false, true)
     ),
     el('div', { className: 'muted', style: { textAlign: 'center', fontSize: '12px', padding: '8px 16px 24px' } },
-      '家肴 FamilyRecipes Web/iOS PWA · v1.3.0')
+      '家肴 FamilyRecipes Web/iOS PWA · v1.3.1')
   );
 
   // 异步拉取数量统计
@@ -648,7 +707,7 @@ function openAccountSwitchPage(onSessionChanged) {
   });
 }
 
-function openPreferencesPage() {
+export function openPreferencesPage() {
   openOverlay(t('口味偏好与忌口', 'Taste Preferences'), async (body) => {
     const reload = async () => {
       try {
@@ -682,7 +741,7 @@ function openPreferencesPage() {
   });
 }
 
-function openAiUsagePage() {
+export function openAiUsagePage() {
   openOverlay(t('AI 用量统计', 'AI Usage'), async (body) => {
     try {
       const d = await api('/api/ai/usage/my');

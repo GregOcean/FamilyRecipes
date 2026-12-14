@@ -209,7 +209,16 @@ class GroupChatActivity : AppCompatActivity() {
                     }
                 }
                 launch { while(true) { requestSync(); delay(10000) } }
-                launch { ws.messageFlow.collect { if(it.groupId == groupId) requestSync() } }
+                launch {
+                    ws.messageFlow.collect { incoming ->
+                        if (incoming.groupId == groupId) {
+                            if (incoming.id != null) {
+                                runCatching { ChatRepository.saveServerMessage(account, groupId, incoming) }
+                            }
+                            requestSync()
+                        }
+                    }
+                }
             }
         }
     }
@@ -569,13 +578,14 @@ class GroupChatActivity : AppCompatActivity() {
         }
     }
 
-    /** 撤回自己 2 分钟内的消息；服务端做时间与身份校验。 */
+    /** 撤回自己 2 分钟内的消息；服务端做时间与身份校验，并同步写入本地 Room 缓存以防列表回弹。 */
     private fun recallMessage(message: Message) {
         val id = message.id ?: return
         lifecycleScope.launch {
             try {
                 val updated = Ui.data(ApiClient.getAccountService(account).recallMessage(
                     mapOf("group_id" to groupId, "message_id" to id)))
+                ChatRepository.saveServerMessage(account, groupId, updated)
                 val index = messages.indexOfFirst { it.id == id }
                 if (index >= 0) messages[index] = updated else messages.add(updated)
                 adapter.notifyDataSetChanged()

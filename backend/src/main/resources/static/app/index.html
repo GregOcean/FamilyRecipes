@@ -29,7 +29,12 @@
     <nav id="appNav" class="app-nav" aria-label="主导航"></nav>
   </div>
 
-  <!-- 抽屉 / 底部面板 / 全屏详情层 -->
+  <!-- 左侧滑出抽屉导航栏（与 Android 抽屉栏 1:1 对齐） -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden>
+    <aside id="leftDrawer" class="left-drawer" aria-label="侧边导航"></aside>
+  </div>
+
+  <!-- 底部面板 / 全屏详情层 -->
   <div id="overlayRoot" class="overlay-root" hidden></div>
   <div id="sheetRoot" class="sheet-root" hidden></div>
   <div id="toastHost" class="toast-host" aria-live="polite"></div>

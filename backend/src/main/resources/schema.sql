@@ -498,6 +498,25 @@ CREATE TABLE IF NOT EXISTS user_feedback (
  INDEX idx_feedback_user_time(user_id, created_at),
  INDEX idx_feedback_status_time(status, created_at)
 );
+CREATE TABLE IF NOT EXISTS web_push_vapid_key (
+ id INT PRIMARY KEY,
+ public_key VARCHAR(120) NOT NULL,
+ private_pkcs8 TEXT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS web_push_subscription (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ user_id BIGINT NOT NULL,
+ endpoint VARCHAR(700) NOT NULL,
+ endpoint_hash CHAR(64) NOT NULL,
+ p256dh VARCHAR(160) NOT NULL,
+ auth VARCHAR(80) NOT NULL,
+ user_agent VARCHAR(200) NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE KEY uk_push_endpoint(endpoint_hash),
+ INDEX idx_push_user(user_id)
+);
 CREATE TABLE meal_share (
  meal_id BIGINT NOT NULL, group_id BIGINT NOT NULL,
  PRIMARY KEY(meal_id,group_id)

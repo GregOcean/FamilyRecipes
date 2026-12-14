@@ -180,8 +180,18 @@ class MessageFragment : Fragment() {
         groups
             .sortedByDescending { it.id == PreferenceManager.currentGroupId }
             .forEach { g ->
+                val lastPreview = g.lastMessage?.let { lm ->
+                    when {
+                        lm.isRecalled || (lm.content.isEmpty() && lm.messageType == "text") ->
+                            if (lm.senderId == PreferenceManager.userId) getString(R.string.chat_you_recalled)
+                            else getString(R.string.chat_other_recalled, lm.sender?.username ?: "")
+                        lm.messageType == "sticker" -> UiStrings.s(com.familyrecipes.android.R.string.chat_sticker)
+                        lm.messageType == "system" -> com.familyrecipes.android.ui.social.ChatSystemText.display(requireContext(), lm.content)
+                        else -> com.familyrecipes.android.data.model.ChatContent.plain(lm.content).substringBefore("familyrecipes://").trim()
+                    }
+                } ?: resources.getQuantityString(R.plurals.social_group_members_preview, g.memberCount ?: 1, g.memberCount ?: 1)
                 val card=Ui.entry(requireContext(),g.name,
-                    (if((g.unreadCount?:0)>0) UiStrings.f(com.familyrecipes.android.R.string.unread_count, g.unreadCount) else "")+(g.lastMessage?.let { if(it.messageType=="sticker") UiStrings.s(com.familyrecipes.android.R.string.chat_sticker) else if(it.messageType=="system") com.familyrecipes.android.ui.social.ChatSystemText.display(requireContext(),it.content) else com.familyrecipes.android.data.model.ChatContent.plain(it.content).substringBefore("familyrecipes://") } ?: resources.getQuantityString(R.plurals.social_group_members_preview,g.memberCount?:1,g.memberCount?:1)),
+                    (if((g.unreadCount?:0)>0) UiStrings.f(com.familyrecipes.android.R.string.unread_count, g.unreadCount) else "") + lastPreview,
                     if(g.personal) com.familyrecipes.android.R.drawable.ic_person_filled else com.familyrecipes.android.R.drawable.ic_groups) {
                     startActivity(Intent(requireContext(),GroupChatActivity::class.java).putExtra("group_id",g.id).putExtra("group_name",g.name).putExtra("member_count",g.memberCount?:1))
                 }

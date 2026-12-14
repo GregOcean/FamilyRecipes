@@ -3,6 +3,7 @@ import {
   openSheet, openOverlay, showFullPhoto, pickImageFile, uploadPhotoFile
 } from './api.js';
 import { openStickerComposer } from './meals.js';
+import { recordBrowseHistory } from './drawer_pages.js';
 
 const feedState = {
   sources: '',
@@ -492,6 +493,7 @@ export async function openRecipeDetail(recipeId, onChanged) {
     const reloadDetail = async () => {
       try {
         const r = await api(`/api/recipes/${recipeId}`, { silent401: true });
+        recordBrowseHistory(r);
         renderDetail(r);
       } catch (e) {
         body.replaceChildren(el('div', { className: 'empty-box' }, e.message));

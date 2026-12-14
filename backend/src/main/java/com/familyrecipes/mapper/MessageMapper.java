@@ -66,6 +66,7 @@ public interface MessageMapper {
         @Result(property = "clientMessageId", column = "client_message_id"),
         @Result(property = "messageType", column = "message_type"),
         @Result(property = "createdAt", column = "created_at"),
+        @Result(property = "recalledAt", column = "recalled_at"),
         @Result(property = "sender.id", column = "sender.id"),
         @Result(property = "sender.username", column = "sender.username"),
         @Result(property = "sender.avatar", column = "sender.avatar")
@@ -93,6 +94,7 @@ public interface MessageMapper {
         @Result(property = "clientMessageId", column = "client_message_id"),
         @Result(property = "messageType", column = "message_type"),
         @Result(property = "createdAt", column = "created_at"),
+        @Result(property = "recalledAt", column = "recalled_at"),
         @Result(property = "sender.id", column = "sender.id"),
         @Result(property = "sender.username", column = "sender.username"),
         @Result(property = "sender.avatar", column = "sender.avatar")

@@ -88,6 +88,16 @@ object ChatRepository {
             GroupCache.markRead(account,groupId,id)
         }
     }
+    suspend fun saveServerMessage(account:String,groupId:Long,message:Message) {
+        val id=message.id?:return
+        lock(account,groupId).withLock {
+            checkAccount(account)
+            val existing=dao.get(account,"chat:$groupId",id.toString())?.let{runCatching{json.fromJson(it,Message::class.java)}.getOrNull()}
+            val merged=if(existing?.translation!=null && message.translation==null && !message.isRecalled) message.copy(translation=existing.translation) else message
+            dao.put(LocalRecord(account,"chat:$groupId",id.toString(),json.toJson(merged)))
+        }
+    }
+
     suspend fun loadOlder(account:String,groupId:Long,before:Long):Int = lock(account,groupId).withLock {
         checkAccount(account)
         val response=ApiClient.getAccountService(account).messageHistory(groupId,before)
@@ -145,6 +155,19 @@ object ChatRepository {
             }
             incoming.addAll(recent)
         } else {
+            // 顺带刷新最近窗口（最多 30 条）以同步离线期间他人或自己发生的“撤回”状态变更（撤回不递增 id，afterId 增量游标拿不到）
+            runCatching {
+                val recentWindow=ApiClient.getAccountService(account).messageHistory(groupId, (cursor!! + 1L))
+                if(recentWindow.isSuccessful && recentWindow.body()?.code==200) {
+                    val refreshed=recentWindow.body()?.data.orEmpty()
+                    val recalledRows=refreshed.filter{it.id!=null && (it.isRecalled || it.content.isEmpty())}
+                    if(recalledRows.isNotEmpty()) {
+                        db.withTransaction {
+                            recalledRows.forEach{dao.put(LocalRecord(account,"chat:$groupId",it.id.toString(),json.toJson(it)))}
+                        }
+                    }
+                }
+            }
             // Bound each pass so another group or the UI can make progress during a large catch-up.
             repeat(5) {
                 checkAccount(account)

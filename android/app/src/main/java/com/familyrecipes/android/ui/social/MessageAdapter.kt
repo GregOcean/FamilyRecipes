@@ -55,7 +55,7 @@ class MessageAdapter(private val messages:List<Message>,private val currentUserI
         val member=members.find{it.userId==message.senderId}
         val name=member?.nickname?.takeIf{it.isNotBlank()}?:message.sender?.username?:member?.user?.username?:
             (if(sent)PreferenceManager.userName else null)?:c.getString(R.string.chat_member_fallback,message.senderId?:0)
-        if(message.isRecalled){
+        if(message.isRecalled || (message.content.isEmpty() && message.messageType=="text")){
             val who=if(sent)c.getString(R.string.chat_you_recalled) else c.getString(R.string.chat_other_recalled,name)
             root.addView(Ui.text(c,who,13f).apply{gravity=Gravity.CENTER;setTextColor(Ui.muted);setPadding(dp(24),dp(6),dp(24),dp(6))})
             return
