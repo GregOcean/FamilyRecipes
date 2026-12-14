@@ -741,6 +741,17 @@ data class FeedbackItem(
     @SerializedName("created_at") val createdAt: String? = null
 )
 
+data class SimilarRecipeCandidate(
+    val id: Long = 0,
+    val name: String = "",
+    @SerializedName("cover_image") val coverImage: String? = null,
+    val relation: String = "public", // mine | family | public
+    @SerializedName("creator_name") val creatorName: String? = null,
+    @SerializedName("cooking_time") val cookingTime: Int? = null,
+    @SerializedName("step_count") val stepCount: Int = 0,
+    @SerializedName("ingredient_preview") val ingredientPreview: String? = null
+)
+
 data class BatchRecipeActionRequest(
     @SerializedName("recipe_ids") val recipeIds: List<Long>,
     val action: String,

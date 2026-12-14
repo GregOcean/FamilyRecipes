@@ -487,4 +487,18 @@ Open to see the brand, notes and photos
     <string name="staple_photo_explain">Snap the front label or bottle so family members can spot it right away</string>
     <string name="staple_inline_brand">Brand: %1$s</string>
     <string name="staple_inline_notes">Note: %1$s</string>
+    <string name="similar_card_title">💡 Similar recipes found (use directly or copy &amp; edit)</string>
+    <string name="similar_dismiss_new">Keep creating ✕</string>
+    <string name="similar_badge_mine">Created by me</string>
+    <string name="similar_badge_family">Family: %1$s</string>
+    <string name="similar_badge_family_anon">Family shared</string>
+    <string name="similar_badge_public">Public catalog</string>
+    <string name="similar_steps_unit">%1$d steps</string>
+    <string name="similar_btn_adopt">Use</string>
+    <string name="similar_btn_edit_mine">Edit mine</string>
+    <string name="similar_btn_copy_edit">Copy &amp; Edit</string>
+    <string name="similar_replace_draft_confirm">Replace your current draft fields with “%1$s”?</string>
+    <string name="similar_editing_mine_toast">Switched to editing existing recipe “%1$s”</string>
+    <string name="similar_copied_toast">Copied “%1$s” as a starting draft — tweak and save as yours</string>
+    <string name="similar_adapt_banner">📋 Copy-editing from “%1$s” (saves as your own recipe in current kitchen)</string>
 </resources>

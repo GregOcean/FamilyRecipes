@@ -73,6 +73,16 @@ public class RecipeWorkflowController {
         service.searchHints((Long) r.getAttribute("userId"), kitchenId, english));
   }
 
+  /** 录入菜谱时的实时去重与复用辅助：按输入菜名查找本人已建、同群家人已建及公开库中的相似菜谱。 */
+  @GetMapping("/similar")
+  public Result<List<Map<String, Object>>> similar(
+      @RequestParam(defaultValue = "") String name,
+      @RequestParam(required = false) Long excludeId,
+      HttpServletRequest r) {
+    return Result.success(
+        service.findSimilarForEditor((Long) r.getAttribute("userId"), name, excludeId));
+  }
+
   @PostMapping("/{id}/adapt")
   public Result<Recipe> adapt(
       @PathVariable Long id, @RequestBody Map<String, Long> b, HttpServletRequest r) {

@@ -490,4 +490,18 @@
     <string name="staple_photo_explain">拍一张正面包装或瓶身，家人买菜时一眼就能对上</string>
     <string name="staple_inline_brand">品牌：%1$s</string>
     <string name="staple_inline_notes">备注：%1$s</string>
+    <string name="similar_card_title">💡 发现已有相似菜谱（可直接采纳或 Copy 改编）</string>
+    <string name="similar_dismiss_new">继续新建 ✕</string>
+    <string name="similar_badge_mine">我已创建</string>
+    <string name="similar_badge_family">家人：%1$s</string>
+    <string name="similar_badge_family_anon">家人分享</string>
+    <string name="similar_badge_public">公开菜谱</string>
+    <string name="similar_steps_unit">%1$d步</string>
+    <string name="similar_btn_adopt">采纳</string>
+    <string name="similar_btn_edit_mine">去修改</string>
+    <string name="similar_btn_copy_edit">Copy编辑</string>
+    <string name="similar_replace_draft_confirm">当前已填写部分草稿，要用「%1$s」的内容载入并替换当前草稿吗？</string>
+    <string name="similar_editing_mine_toast">已切换为修改已有菜谱「%1$s」</string>
+    <string name="similar_copied_toast">已复制「%1$s」的做法为底稿，可自由修改后保存</string>
+    <string name="similar_adapt_banner">📋 正在基于「%1$s」Copy 改编（保存后将作为你的新菜谱存入当前厨房）</string>
 </resources>

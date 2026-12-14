@@ -47,6 +47,11 @@ class EditRecipeActivity : AppCompatActivity() {
     private data class StepDraft(var text:String="",var image:String?=null,var duration:Int?=null)
     private var pendingStep:Int?=null
     private var aiBannerBtn: com.google.android.material.button.MaterialButton? = null
+    private lateinit var similarBox: android.widget.LinearLayout
+    private lateinit var adaptBannerView: TextView
+    private var similarLookupJob: kotlinx.coroutines.Job? = null
+    private var dismissedSimilarQuery: String = ""
+    private var preservedCustomTitleOnAdapt: String? = null
     private fun setupStructuredEditor() {
         val parent=binding.etRecipeContent.parent.parent.parent as android.widget.LinearLayout
         val aiBtn = Ui.tonalButton(this, getString(R.string.ai_recipe_entry_btn)) {
@@ -58,6 +63,37 @@ class EditRecipeActivity : AppCompatActivity() {
         }
         aiBannerBtn = aiBtn
         parent.addView(aiBtn, 0)
+
+        val d = resources.displayMetrics.density
+        adaptBannerView = Ui.text(this, "", 12.5f, true).apply {
+            visibility = View.GONE
+            setTextColor(Ui.primaryDark)
+            setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.pale)
+                cornerRadius = 12f * d
+                setStroke((1 * d).toInt(), Ui.outlineSoft)
+            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = (8 * d).toInt()
+            }
+        }
+        similarBox = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.surface)
+                cornerRadius = 16f * d
+                setStroke((1 * d).toInt(), Ui.blue)
+            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = (8 * d).toInt()
+            }
+        }
+        val titleIdx = parent.indexOfChild(binding.tilRecipeTitle)
+        parent.addView(adaptBannerView, titleIdx + 1)
+        parent.addView(similarBox, titleIdx + 2)
         val box=com.familyrecipes.android.ui.design.Ui.box(this,0)
         box.addView(com.familyrecipes.android.ui.design.Ui.text(this,UiStrings.s(com.familyrecipes.android.R.string.ui_c45c4747bb),18f,true))
         ingredientField=com.familyrecipes.android.ui.design.Ui.field(this,UiStrings.s(com.familyrecipes.android.R.string.ui_93b21972a4),multi=true);box.addView(ingredientField)
@@ -207,6 +243,9 @@ class EditRecipeActivity : AppCompatActivity() {
         listOf(binding.etRecipeTitle,binding.etRecipeContent,binding.etTags).forEach { field ->
             field.doAfterTextChanged { saveDraft() }
         }
+        binding.etRecipeTitle.doAfterTextChanged { editable ->
+            scheduleSimilarRecipeLookup(editable?.toString().orEmpty())
+        }
         (binding.etRecipeContent.parent.parent as com.google.android.material.textfield.TextInputLayout).hint = UiStrings.s(com.familyrecipes.android.R.string.ui_87531402ee)
         binding.etRecipeContent.hint=null
         binding.btnPublish.text=if(recipeId==null)UiStrings.s(com.familyrecipes.android.R.string.ui_65a5713f64) else UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c)
@@ -225,6 +264,10 @@ class EditRecipeActivity : AppCompatActivity() {
                 binding.etRecipeTitle.isEnabled=false;binding.etRecipeContent.isEnabled=false;binding.etTags.isEnabled=false
                 loadExistingRecipe(recipeId ?: adaptSourceId!!)
             } else { draftReady=true;setEditingEnabled(true) }
+            refreshAdaptBanner()
+            if (draftReady && recipeId == null && adaptSourceId == null) {
+                scheduleSimilarRecipeLookup(binding.etRecipeTitle.text?.toString().orEmpty())
+            }
             if (savedInstanceState == null && intent.getBooleanExtra("open_ai_parse", false)) {
                 intent.removeExtra("open_ai_parse")
                 showAiParseDialog()
@@ -1311,13 +1354,16 @@ class EditRecipeActivity : AppCompatActivity() {
                     existingRecipe = response.body()?.data
                     displayExistingRecipe(existingRecipe!!)
                     if(adaptSourceId!=null) {
-                        binding.etRecipeTitle.setText(existingRecipe!!.name)
+                        val customTitle = preservedCustomTitleOnAdapt?.takeIf { it.isNotBlank() }
+                        preservedCustomTitleOnAdapt = null
+                        binding.etRecipeTitle.setText(customTitle ?: existingRecipe!!.name)
                         selectedVisibility="group"
                         selectedGroupIds.clear()
                         targetKitchenId = PreferenceManager.currentKitchenId
                         targetOwnerGroupId = PreferenceManager.currentGroupId
                         updatePermissionDisplay()
                     }
+                    refreshAdaptBanner()
                     draftReady=true
                     setEditingEnabled(true)
                     binding.btnPublish.isEnabled=true
@@ -1413,6 +1459,289 @@ class EditRecipeActivity : AppCompatActivity() {
         selectedImages.clear();selectedImages.addAll(photos.map { Uri.parse(it.url) })
         photoMeta.clear();photos.forEach { photoMeta[it.url]=it }
         imageAdapter.notifyDataSetChanged()
+    }
+
+    private fun refreshAdaptBanner() {
+        if (!::adaptBannerView.isInitialized) return
+        if (adaptSourceId != null && recipeId == null && existingRecipe != null) {
+            adaptBannerView.text = getString(R.string.similar_adapt_banner, existingRecipe!!.name)
+            adaptBannerView.visibility = View.VISIBLE
+            similarBox.visibility = View.GONE
+        } else {
+            adaptBannerView.visibility = View.GONE
+        }
+    }
+
+    private fun hasBodyContentEntered(): Boolean =
+        !binding.etRecipeContent.text.isNullOrBlank() ||
+            ingredientField.text.isNotBlank() ||
+            stepDrafts.any { it.text.isNotBlank() || !it.image.isNullOrBlank() } ||
+            selectedImages.isNotEmpty() ||
+            externalLinks.isNotEmpty() ||
+            restaurantLinks.isNotEmpty()
+
+    /**
+     * 输入菜名时的实时去重与复用辅助（仅在新建空白菜谱时触发）：
+     * 展示「我已创建」「家人已建」「公开菜谱」中的同名/近义菜，支持一键「采纳」「去修改」或「Copy编辑」。
+     */
+    private fun scheduleSimilarRecipeLookup(rawTitle: String) {
+        if (!::similarBox.isInitialized) return
+        similarLookupJob?.cancel()
+        if (!draftReady || recipeId != null || adaptSourceId != null || !PreferenceManager.isLoggedIn()) {
+            similarBox.visibility = View.GONE
+            return
+        }
+        val query = rawTitle.trim()
+        if (query.length < 2 || query == dismissedSimilarQuery) {
+            similarBox.visibility = View.GONE
+            return
+        }
+        similarLookupJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(360)
+            try {
+                val items = Ui.data(ApiClient.getService().similarRecipes(query))
+                if (binding.etRecipeTitle.text?.toString()?.trim() != query ||
+                    recipeId != null ||
+                    adaptSourceId != null ||
+                    query == dismissedSimilarQuery
+                ) {
+                    return@launch
+                }
+                if (items.isEmpty()) {
+                    similarBox.visibility = View.GONE
+                    return@launch
+                }
+                renderSimilarCandidates(query, items)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                similarBox.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun renderSimilarCandidates(query: String, items: List<SimilarRecipeCandidate>) {
+        val d = resources.displayMetrics.density
+        fun px(dpVal: Int) = (dpVal * d).toInt()
+        similarBox.removeAllViews()
+
+        val head = Ui.row(this)
+        head.addView(
+            Ui.text(this, getString(R.string.similar_card_title), 12.5f, true).apply {
+                setTextColor(Ui.primaryDark)
+                setPadding(0, 0, px(6), 0)
+            },
+            android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        head.addView(
+            TextView(this).apply {
+                text = getString(R.string.similar_dismiss_new)
+                textSize = 11.5f
+                setTextColor(Ui.muted)
+                setPadding(px(6), px(2), px(2), px(2))
+                setOnClickListener {
+                    dismissedSimilarQuery = query
+                    similarBox.visibility = View.GONE
+                }
+            }
+        )
+        similarBox.addView(head, android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6) })
+
+        items.forEachIndexed { idx, item ->
+            if (idx > 0) {
+                similarBox.addView(
+                    View(this).apply { setBackgroundColor(Ui.outlineSoft) },
+                    android.widget.LinearLayout.LayoutParams(-1, 1).apply {
+                        topMargin = px(6)
+                        bottomMargin = px(6)
+                    }
+                )
+            }
+            val row = Ui.row(this).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            if (!item.coverImage.isNullOrBlank()) {
+                val thumb = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(Ui.pale)
+                        cornerRadius = px(8).toFloat()
+                    }
+                    clipToOutline = true
+                }
+                row.addView(thumb, android.widget.LinearLayout.LayoutParams(px(40), px(40)).apply { marginEnd = px(8) })
+                com.bumptech.glide.Glide.with(this)
+                    .load(com.familyrecipes.android.util.MediaImages.model(item.coverImage))
+                    .placeholder(R.drawable.placeholder_recipe)
+                    .centerCrop()
+                    .into(thumb)
+            }
+
+            val middle = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+            }
+            val titleRow = Ui.row(this)
+            val (badgeText, badgeTextColor, badgeBgColor) = when (item.relation) {
+                "mine" -> Triple(
+                    getString(R.string.similar_badge_mine),
+                    Ui.primaryDark,
+                    Ui.pale
+                )
+                "family" -> Triple(
+                    if (!item.creatorName.isNullOrBlank()) getString(R.string.similar_badge_family, item.creatorName)
+                    else getString(R.string.similar_badge_family_anon),
+                    getColor(R.color.icon_kitchen),
+                    getColor(R.color.icon_kitchen_soft)
+                )
+                else -> Triple(
+                    getString(R.string.similar_badge_public),
+                    Ui.ink,
+                    Ui.surfaceAlt
+                )
+            }
+            titleRow.addView(
+                TextView(this).apply {
+                    text = badgeText
+                    textSize = 10.5f
+                    paint.isFakeBoldText = true
+                    setTextColor(badgeTextColor)
+                    setPadding(px(6), px(1), px(6), px(1))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(badgeBgColor)
+                        cornerRadius = px(6).toFloat()
+                    }
+                },
+                android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(5) }
+            )
+            titleRow.addView(
+                TextView(this).apply {
+                    text = item.name
+                    textSize = 14f
+                    paint.isFakeBoldText = true
+                    setTextColor(Ui.ink)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                },
+                android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            middle.addView(titleRow)
+
+            val metaParts = buildList {
+                item.ingredientPreview?.takeIf { it.isNotBlank() }?.let { add(it) }
+                if (item.stepCount > 0) add(getString(R.string.similar_steps_unit, item.stepCount))
+                item.cookingTime?.takeIf { it > 0 }?.let {
+                    add(UiStrings.f(R.string.minutes_value, it))
+                }
+            }
+            if (metaParts.isNotEmpty()) {
+                middle.addView(
+                    TextView(this).apply {
+                        text = metaParts.joinToString(" · ")
+                        textSize = 11.5f
+                        setTextColor(Ui.muted)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(0, px(2), 0, 0)
+                    }
+                )
+            }
+            row.addView(middle, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = px(6) })
+
+            val actions = Ui.row(this)
+            // 动作 1：采纳（直接查看并使用现成菜谱，不重复录入）
+            actions.addView(
+                Ui.pillButton(this, getString(R.string.similar_btn_adopt)) {
+                    adoptSimilarRecipe(item)
+                }.apply {
+                    textSize = 11.5f
+                    minHeight = px(30)
+                    minimumHeight = px(30)
+                    setPadding(px(9), px(2), px(9), px(2))
+                },
+                android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(4) }
+            )
+            // 动作 2：本人已建 ->「去修改」；家人/公开库 ->「Copy编辑」
+            val secondLabel = getString(
+                if (item.relation == "mine") R.string.similar_btn_edit_mine
+                else R.string.similar_btn_copy_edit
+            )
+            actions.addView(
+                Ui.pillButton(this, secondLabel) {
+                    if (item.relation == "mine") {
+                        confirmIfDraftDirty(item.name) { switchToEditMyExistingRecipe(item) }
+                    } else {
+                        confirmIfDraftDirty(item.name) { switchToCopyEditRecipe(item) }
+                    }
+                }.apply {
+                    textSize = 11.5f
+                    minHeight = px(30)
+                    minimumHeight = px(30)
+                    setPadding(px(9), px(2), px(9), px(2))
+                    setTextColor(Ui.primaryDark)
+                }
+            )
+            row.addView(actions)
+            similarBox.addView(row)
+        }
+        similarBox.visibility = View.VISIBLE
+    }
+
+    private fun confirmIfDraftDirty(targetName: String, proceed: () -> Unit) {
+        if (!hasBodyContentEntered()) {
+            proceed()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.similar_replace_draft_confirm, targetName))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> proceed() }
+            .show()
+    }
+
+    private fun adoptSimilarRecipe(item: SimilarRecipeCandidate) {
+        val emptyBody = !hasBodyContentEntered()
+        if (emptyBody) {
+            saved = true
+            lifecycleScope.launch { runCatching { DraftWrites.clear(account, draftKey) } }
+        }
+        startActivity(Intent(this, RecipeDetailActivity::class.java).putExtra("recipe_id", item.id))
+        if (emptyBody) finish()
+    }
+
+    private fun switchToEditMyExistingRecipe(item: SimilarRecipeCandidate) {
+        similarLookupJob?.cancel()
+        similarBox.visibility = View.GONE
+        lifecycleScope.launch { runCatching { DraftWrites.clear(account, draftKey) } }
+        recipeId = item.id
+        adaptSourceId = null
+        draftKey = "recipe:${item.id}:${kitchenId ?: "none"}"
+        binding.toolbar.title = UiStrings.s(com.familyrecipes.android.R.string.ui_55a6506c29)
+        binding.btnPublish.text = UiStrings.s(com.familyrecipes.android.R.string.ui_be5fbbe34c)
+        setEditingEnabled(false)
+        loadExistingRecipe(item.id)
+        android.widget.Toast.makeText(
+            this,
+            getString(R.string.similar_editing_mine_toast, item.name),
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun switchToCopyEditRecipe(item: SimilarRecipeCandidate) {
+        similarLookupJob?.cancel()
+        similarBox.visibility = View.GONE
+        val typedTitle = binding.etRecipeTitle.text?.toString()?.trim().orEmpty()
+        // 若用户已输入更具体的自家菜名（如“外婆红烧肉”而源菜谱为“红烧肉”），保留用户输入的菜名
+        preservedCustomTitleOnAdapt =
+            if (typedTitle.length > item.name.length && typedTitle.contains(item.name)) typedTitle else null
+        recipeId = null
+        adaptSourceId = item.id
+        setEditingEnabled(false)
+        loadExistingRecipe(item.id)
+        android.widget.Toast.makeText(
+            this,
+            getString(R.string.similar_copied_toast, item.name),
+            android.widget.Toast.LENGTH_LONG
+        ).show()
     }
 }
 

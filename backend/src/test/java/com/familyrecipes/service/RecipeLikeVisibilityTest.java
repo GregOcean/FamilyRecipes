@@ -102,4 +102,28 @@ class RecipeLikeVisibilityTest {
             eq(Long.class),
             any(Object[].class));
   }
+
+  @Test
+  void findSimilarForEditorStripsModifiersAndMatchesSynonyms() {
+    JdbcTemplate db = mock(JdbcTemplate.class);
+    RecipeWorkflowService workflow = new RecipeWorkflowService();
+    ReflectionTestUtils.setField(workflow, "db", db);
+
+    // 输入小于2字直接返回空，不查库
+    org.junit.jupiter.api.Assertions.assertTrue(workflow.findSimilarForEditor(10L, "肉", null).isEmpty());
+    verifyNoInteractions(db);
+
+    when(db.query(startsWith("SELECT r.id, r.name"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+        .thenReturn(List.of());
+    workflow.findSimilarForEditor(10L, "家常西红柿炒鸡蛋", null);
+    org.mockito.ArgumentCaptor<Object[]> varargCaptor = org.mockito.ArgumentCaptor.forClass(Object[].class);
+    verify(db)
+        .query(
+            startsWith("SELECT r.id, r.name"),
+            any(org.springframework.jdbc.core.RowMapper.class),
+            varargCaptor.capture());
+    List<Object> captured = java.util.Arrays.asList(varargCaptor.getValue());
+    org.junit.jupiter.api.Assertions.assertTrue(captured.contains("%西红柿炒鸡蛋%"));
+    org.junit.jupiter.api.Assertions.assertTrue(captured.contains("%番茄炒蛋%"));
+  }
 }

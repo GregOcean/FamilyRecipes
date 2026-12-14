@@ -459,6 +459,12 @@ interface ApiService {
     @GET("/api/recipes/family-members")
     suspend fun recipeFamilyMembers(@Query("kitchenId") kitchenId: Long? = null): Response<ApiResponse<List<GroupLikeMember>>>
 
+    @GET("/api/recipes/similar")
+    suspend fun similarRecipes(
+        @Query("name") name: String,
+        @Query("excludeId") excludeId: Long? = null
+    ): Response<ApiResponse<List<SimilarRecipeCandidate>>>
+
     @POST("/api/recipes/batch-action")
     suspend fun batchRecipeAction(@Body body: BatchRecipeActionRequest): Response<ApiResponse<Map<String, Int>>>
 

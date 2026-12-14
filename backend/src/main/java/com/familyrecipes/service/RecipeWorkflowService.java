@@ -639,6 +639,124 @@ public class RecipeWorkflowService {
     return out;
   }
 
+  /**
+   * 新建菜谱时的菜名去重与复用候选查询：
+   * 返回本人已创建（mine）、同群家人创建（family）、以及公开菜谱库（public）中的同名/近义菜谱，最多 5 条。
+   */
+  public List<Map<String, Object>> findSimilarForEditor(Long user, String rawName, Long excludeId) {
+    if (user == null || rawName == null) return List.of();
+    String cleaned = rawName.trim().replaceAll("[\\s·•・()（）【】\\[\\]]+", "");
+    if (cleaned.length() < 2 || cleaned.length() > 80) return List.of();
+
+    String core =
+        cleaned.replaceFirst("^(家常|私房|秘制|快手|简易|正宗|懒人|妈妈的|外婆的|奶奶的|爸爸的)+", "");
+    if (core.length() < 2) core = cleaned;
+    String alt =
+        core.replace("西红柿", "番茄")
+            .replace("马铃薯", "土豆")
+            .replace("炒鸡蛋", "炒蛋");
+    String alt2 =
+        core.replace("番茄", "西红柿")
+            .replace("土豆", "马铃薯")
+            .replace("炒蛋", "炒鸡蛋");
+
+    Set<String> terms = new LinkedHashSet<>();
+    terms.add(cleaned);
+    terms.add(core);
+    if (alt.length() >= 2) terms.add(alt);
+    if (alt2.length() >= 2) terms.add(alt2);
+
+    List<Object> args = new ArrayList<>();
+    StringBuilder sql =
+        new StringBuilder(
+            "SELECT r.id, r.name, r.cover_image, r.creator_id, r.visibility, r.cooking_time,"
+                + " u.username AS creator_name,"
+                + " (SELECT COUNT(*) FROM cooking_step cs WHERE cs.recipe_id = r.id) AS step_count,"
+                + " EXISTS(SELECT 1 FROM group_member gm1 JOIN group_member gm2 ON gm2.group_id = gm1.group_id"
+                + "   JOIN group_chat gc ON gc.id = gm1.group_id"
+                + "   WHERE COALESCE(gc.personal, 0) = 0 AND gm1.user_id = ? AND gm2.user_id = r.creator_id) AS same_family"
+                + " FROM recipe r LEFT JOIN user u ON u.id = r.creator_id"
+                + " WHERE ");
+    args.add(user);
+
+    sql.append(RecipeMapper.VISIBLE.replace("#{viewerId}", "?"));
+    for (int i = 0; i < RecipeMapper.VISIBLE.split("#\\{viewerId\\}", -1).length - 1; i++) {
+      args.add(user);
+    }
+    if (excludeId != null && excludeId > 0) {
+      sql.append(" AND r.id <> ?");
+      args.add(excludeId);
+    }
+
+    List<String> namePreds = new ArrayList<>();
+    for (String term : terms) {
+      namePreds.add("r.name LIKE ?");
+      args.add("%" + term + "%");
+      namePreds.add("(CHAR_LENGTH(r.name) >= 2 AND ? LIKE CONCAT('%', r.name, '%'))");
+      args.add(term);
+    }
+    sql.append(" AND (").append(String.join(" OR ", namePreds)).append(")");
+
+    // 排序优先级：1. 本人已建 > 家人已建 > 公开库；2. 完全同名/核心词同名优先；3. 步骤更完整的优先
+    sql.append(" ORDER BY CASE WHEN r.creator_id = ? THEN 0 WHEN r.visibility = 'group' THEN 1 ELSE 2 END ASC,");
+    args.add(user);
+    sql.append(" CASE WHEN r.name = ? OR r.name = ? THEN 0 ELSE 1 END ASC,");
+    args.add(cleaned);
+    args.add(core);
+    sql.append(" step_count DESC, r.id DESC LIMIT 6");
+
+    List<Map<String, Object>> candidates =
+        db.query(
+            sql.toString(),
+            (rs, n) -> {
+              Map<String, Object> m = new LinkedHashMap<>();
+              long id = rs.getLong("id");
+              Long creatorId = (Long) rs.getObject("creator_id");
+              String vis = rs.getString("visibility");
+              boolean sameFamily = rs.getBoolean("same_family");
+              String relation =
+                  Objects.equals(creatorId, user)
+                      ? "mine"
+                      : ("group".equals(vis) || sameFamily ? "family" : "public");
+              m.put("id", id);
+              m.put("name", rs.getString("name"));
+              m.put("cover_image", rs.getString("cover_image"));
+              m.put("relation", relation);
+              m.put("creator_name", rs.getString("creator_name"));
+              m.put("cooking_time", rs.getObject("cooking_time"));
+              m.put("step_count", rs.getInt("step_count"));
+              return m;
+            },
+            args.toArray());
+
+    if (candidates.isEmpty()) return List.of();
+
+    // 批量补齐前 4 项食材预览，方便用户一眼判断做法是不是自己想要的那版
+    List<Long> ids = candidates.stream().map(m -> (Long) m.get("id")).toList();
+    String ph = String.join(",", Collections.nCopies(ids.size(), "?"));
+    Map<Long, List<String>> ingByRecipe = new HashMap<>();
+    db.query(
+        "SELECT ri.recipe_id, i.name FROM recipe_ingredient ri JOIN ingredient i ON i.id = ri.ingredient_id"
+            + " WHERE ri.recipe_id IN ("
+            + ph
+            + ") ORDER BY ri.is_main DESC, ri.id ASC",
+        rs -> {
+          long rid = rs.getLong("recipe_id");
+          String nm = rs.getString("name");
+          if (nm != null && !nm.isBlank()) {
+            List<String> list = ingByRecipe.computeIfAbsent(rid, k -> new ArrayList<>());
+            if (list.size() < 4 && !list.contains(nm)) list.add(nm);
+          }
+        },
+        ids.toArray());
+
+    for (Map<String, Object> item : candidates) {
+      List<String> ings = ingByRecipe.getOrDefault((Long) item.get("id"), List.of());
+      item.put("ingredient_preview", ings.isEmpty() ? null : String.join(" · ", ings));
+    }
+    return candidates.size() > 5 ? candidates.subList(0, 5) : candidates;
+  }
+
   private List<StockItemLite> loadFreshKitchenStock(Long kitchen) {
     if (kitchen == null) return List.of();
     return db.query(
