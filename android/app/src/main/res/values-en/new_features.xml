@@ -468,4 +468,23 @@ Open to see the brand, notes and photos
     <string name="family_like_pill_n_common">❤️ Common to %1$d</string>
     <string name="family_like_empty_common">No common favorites shared by all selected members yet — try switching to “Any likes (Union)”!</string>
     <string name="family_like_switch_to_any_btn">Switch to Any likes (Union)</string>
+    <string name="staple_detail_banner">★ Kitchen Staple Profile · Keep exact brands &amp; photos for easy restocking</string>
+    <string name="staple_editor_intro">Save your go-to seasoning brands, pantry goods, and package photos so anyone shopping buys the exact right item.</string>
+    <string name="staple_field_name">Item Name</string>
+    <string name="staple_field_name_req">Item Name *</string>
+    <string name="staple_name_placeholder">e.g. Light soy sauce, Jasmine rice, Unsalted butter</string>
+    <string name="staple_brand_desc">Preferred brand, product line, or package size</string>
+    <string name="staple_brand_placeholder">e.g. Kikkoman Naturally Brewed 500ml</string>
+    <string name="staple_brand_empty">No brand or size specified</string>
+    <string name="staple_notes_desc">Where to buy, cooking use, or restocking tips</string>
+    <string name="staple_notes_placeholder">e.g. Usually from Costco; use for stir-fries, not dark soy</string>
+    <string name="staple_notes_empty">No usage or buying notes</string>
+    <string name="staple_field_ingredient">Linked Standard Ingredient</string>
+    <string name="staple_field_ingredient_opt">Linked Standard Ingredient (optional)</string>
+    <string name="staple_link_explain">Auto-fills category &amp; shelf life when restocking to fridge, and links with recipes</string>
+    <string name="staple_field_photos">Package &amp; Item Photos (tap to view full image)</string>
+    <string name="staple_field_photos_req">Package &amp; Item Photos * (up to 6)</string>
+    <string name="staple_photo_explain">Snap the front label or bottle so family members can spot it right away</string>
+    <string name="staple_inline_brand">Brand: %1$s</string>
+    <string name="staple_inline_notes">Note: %1$s</string>
 </resources>

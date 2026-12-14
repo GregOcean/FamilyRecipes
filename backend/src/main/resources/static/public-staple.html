@@ -44,13 +44,15 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
 </div>
 <script>
 const copy={
- zh:{sub:'家里的厨房常用品',eyebrow:'厨房常用品',fallbackName:'这件常用品',about:'关于这件常备品',
-  hint:'这是家里常备的食材或调料。点开图片可以长按保存，需要补货时再问家里人。',
+ zh:{sub:'家里的厨房常用品',eyebrow:'厨房常用品档案',fallbackName:'这件常用品',about:'用途与购买备注',
+  labelBrand:'品牌与规格：',labelKitchen:'所属厨房：',emptyBrand:'未填写',
+  hint:'这是家里常备认准的食材或调料。点开图片可以长按保存，买菜时照着品牌与包装认准同款。',
   footer:'来自 Family Recipes · 不用注册也能查看',loading:'正在打开这件常用品…',
   errorTitle:'这件常用品打不开',incomplete:'这个分享链接不完整，请让家里人重新发一次。',
   notFound:'常用品不存在',retry:'重新加载',translating:'正在翻译…',unavailable:'暂时无法提供翻译，先显示原文。'},
- en:{sub:'Pantry staples from our kitchen',eyebrow:'KITCHEN STAPLE',fallbackName:'This staple',about:'About this staple',
-  hint:'A staple kept in our kitchen. Long-press a photo to save it, and ask the family when it needs restocking.',
+ en:{sub:'Pantry staples from our kitchen',eyebrow:'KITCHEN STAPLE PROFILE',fallbackName:'This staple',about:'Usage & Buying Notes',
+  labelBrand:'Brand & Size: ',labelKitchen:'Kitchen: ',emptyBrand:'Not specified',
+  hint:'A staple kept in our kitchen. Long-press a photo to save it and match the exact brand & package when shopping.',
   footer:'From Family Recipes · No account needed',loading:'Opening this staple…',
   errorTitle:'This staple can’t open',incomplete:'This share link is incomplete. Ask the family to send it again.',
   notFound:'This staple was not found',retry:'Reload',translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.'}
@@ -96,8 +98,9 @@ function render(data){
   const hero=el('section','hero');
   hero.appendChild(el('div','eyebrow',t('eyebrow')));
   hero.appendChild(el('h1',null,data.name||t('fallbackName')));
-  const meta=[data.brand,data.kitchenName||data.kitchen_name].filter(Boolean).join(' · ');
-  if(meta)hero.appendChild(el('div','brandline',meta));
+  hero.appendChild(el('div','brandline',t('labelBrand')+(data.brand||t('emptyBrand'))));
+  const kName=data.kitchenName||data.kitchen_name;
+  if(kName)hero.appendChild(el('div','brandline',t('labelKitchen')+kName));
   const images=(data.images||[]).filter(Boolean);
   if(images.length){
     hero.appendChild(image(images[0]));

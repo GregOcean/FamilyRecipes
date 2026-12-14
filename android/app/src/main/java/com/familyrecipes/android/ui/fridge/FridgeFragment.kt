@@ -516,16 +516,21 @@ class FridgeFragment : Fragment(), SearchableFragment {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            val sub = listOfNotNull(
-                s.brand.takeIf { it.isNotBlank() },
-                s.notes.takeIf { it.isNotBlank() }
-            ).joinToString(" · ")
-            if (sub.isNotBlank()) {
+            if (s.brand.isNotBlank()) {
                 info.addView(TextView(ctx).apply {
-                    text = sub
+                    text = getString(R.string.staple_inline_brand, s.brand)
                     textSize = 12f
+                    setTextColor(Ui.primaryDark)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+            }
+            if (s.notes.isNotBlank()) {
+                info.addView(TextView(ctx).apply {
+                    text = getString(R.string.staple_inline_notes, s.notes)
+                    textSize = 11.5f
                     setTextColor(Ui.muted)
-                    maxLines = 2
+                    maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 })
             }

@@ -471,4 +471,23 @@
     <string name="family_like_pill_n_common">❤️ %1$d人共同爱吃</string>
     <string name="family_like_empty_common">所选家人暂时没有共同标过「爱吃」的菜谱，可试试切换为「任一爱吃（并集）」～</string>
     <string name="family_like_switch_to_any_btn">切换为任一爱吃（并集）</string>
+    <string name="staple_detail_banner">★ 厨房常备档案 · 记录常买同款，方便家人照图回购或一键补入库存</string>
+    <string name="staple_editor_intro">记录家里认准的品牌调料、粮油或常买好物，下次谁去买菜都不会买错同款。</string>
+    <string name="staple_field_name">常用品名称</string>
+    <string name="staple_field_name_req">常用品名称 *</string>
+    <string name="staple_name_placeholder">例如：头道生抽、五常大米、无盐黄油</string>
+    <string name="staple_brand_desc">认准的品牌、系列或净含量规格</string>
+    <string name="staple_brand_placeholder">例如：千禾御藏 180天 500ml</string>
+    <string name="staple_brand_empty">未填写品牌与规格</string>
+    <string name="staple_notes_desc">常买渠道、用途区别或回购提醒</string>
+    <string name="staple_notes_placeholder">例如：盒马/山姆常买，炒菜提鲜用这款，别买成老抽</string>
+    <string name="staple_notes_empty">未填写用途与购买备注</string>
+    <string name="staple_field_ingredient">关联标准食材</string>
+    <string name="staple_field_ingredient_opt">关联标准食材（选填）</string>
+    <string name="staple_link_explain">用于一键“补入库存”时自动匹配食材分类与默认保质期，并联动菜谱配菜</string>
+    <string name="staple_field_photos">包装与实物照片（点击可看完整大图）</string>
+    <string name="staple_field_photos_req">包装与实物照片 *（最多6张）</string>
+    <string name="staple_photo_explain">拍一张正面包装或瓶身，家人买菜时一眼就能对上</string>
+    <string name="staple_inline_brand">品牌：%1$s</string>
+    <string name="staple_inline_notes">备注：%1$s</string>
 </resources>
