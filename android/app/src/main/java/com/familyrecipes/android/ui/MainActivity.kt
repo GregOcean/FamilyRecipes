@@ -1143,6 +1143,7 @@ class MainActivity : AppCompatActivity() {
                     PreferenceManager.currentGroupId = kitchen.groupId
                     updateCurrentKitchen(kitchen.name)
                     (supportFragmentManager.findFragmentByTag("main:meals") as? MealFragment)?.reload()
+                    (supportFragmentManager.findFragmentByTag("main:recipes") as? RecipeListFragment)?.onKitchenReady()
                     continuePendingAction()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

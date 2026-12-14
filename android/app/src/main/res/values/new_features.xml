@@ -453,4 +453,8 @@
     <string name="recipe_empty_scene_fridge_btn">去冰箱库存添加</string>
     <string name="recipe_empty_scene_nostalgia">还没有超过两周未做的收藏或拿手菜，先逛逛点个收藏或爱吃吧～</string>
     <string name="recipe_empty_scene_reset_btn">查看全部菜谱</string>
+    <string name="recipe_vis_current_kitchen">当前厨房可见（%1$s）</string>
+    <string name="recipe_save_current_kitchen">设为当前厨房可见并保存</string>
+    <string name="recipe_detail_family_lovers">❤️ 爱吃这道菜：%1$s</string>
+    <string name="recipe_detail_edit_lovers">调整</string>
 </resources>

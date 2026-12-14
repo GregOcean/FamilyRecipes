@@ -102,7 +102,8 @@ class ImportActivity : AppCompatActivity() {
             try {
                 val part = MultipartBody.Part.createFormData("file", name,
                     file.asRequestBody("application/json".toMediaTypeOrNull()))
-                val response = ApiClient.getService().importRecipes(part)
+                val currentKitchenId = com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId
+                val response = ApiClient.getService().importRecipes(part, currentKitchenId)
                 val result = Ui.data(response)
                 render(result)
             } catch (e: CancellationException) {

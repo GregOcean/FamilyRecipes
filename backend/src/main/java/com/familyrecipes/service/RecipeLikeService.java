@@ -22,6 +22,8 @@ public class RecipeLikeService {
   @Autowired private RecipeAccessService access;
   @Autowired private KitchenService kitchens;
   @Autowired private GroupChatMapper groups;
+  @Autowired(required = false) private org.springframework.jdbc.core.JdbcTemplate db;
+  @Autowired(required = false) private com.fasterxml.jackson.databind.ObjectMapper json;
 
   public static class GroupLikeMember {
     private Long id;
@@ -142,6 +144,7 @@ public class RecipeLikeService {
       return false;
     }
     if (likes.insert(target, recipeId) > 0) recipes.incrementLikeCount(recipeId);
+    ensureTargetCanSeeLikedRecipe(actor, recipeId, Set.of(target));
     return true;
   }
 
@@ -159,6 +162,8 @@ public class RecipeLikeService {
       if (!target.equals(actor) && likes.sharedGroups(actor, target) == 0)
         throw new ApiException(403, "只能标记自己或同一家庭群里的成员");
     }
+    Set<Long> nonSelfTargets = new java.util.LinkedHashSet<>(uniqueTargets);
+    nonSelfTargets.remove(actor);
     int updated = 0;
     for (Long recipeId : new java.util.LinkedHashSet<>(recipeIds)) {
       if (recipeId == null || !recipes.isVisible(recipeId, actor)) continue;
@@ -170,9 +175,84 @@ public class RecipeLikeService {
           if (likes.delete(target, recipeId) > 0) recipes.decrementLikeCount(recipeId);
         }
       }
+      if (liked && !nonSelfTargets.isEmpty()) {
+        ensureTargetCanSeeLikedRecipe(actor, recipeId, nonSelfTargets);
+      }
       updated++;
     }
     return updated;
+  }
+
+  /**
+   * 当创建者（或有权限成员）给同群家人标记“爱吃”时，确保被标记的家人及共同家庭群对该菜谱可见：
+   * 避免菜谱当初误落在私人厨房或仅自己可见时，出现“我标了TA喜欢，TA却完全看不见这道菜”的割裂问题。
+   */
+  private void ensureTargetCanSeeLikedRecipe(Long actor, Long recipeId, Set<Long> targets) {
+    if (db == null || actor == null || recipeId == null || targets == null || targets.isEmpty()) return;
+    for (Long target : targets) {
+      if (target == null || target.equals(actor)) continue;
+      db.update(
+          "INSERT IGNORE INTO recipe_user_share(recipe_id, from_user, to_user) VALUES(?, ?, ?)",
+          recipeId,
+          actor,
+          target);
+    }
+    Recipe r = recipes.findById(recipeId);
+    if (r == null || !actor.equals(r.getCreatorId())) return;
+    if ("public".equals(r.getVisibility())) return;
+
+    // 找出创建者与被标记成员共同所在的非私人家庭群，自动加入 shared_group_ids 并确保 visibility='group'
+    Set<Long> sharedNonPersonalGroups = new java.util.LinkedHashSet<>();
+    for (Long target : targets) {
+      if (target == null || target.equals(actor)) continue;
+      List<Long> common =
+          db.queryForList(
+              "SELECT DISTINCT gm1.group_id"
+                  + " FROM group_member gm1"
+                  + " JOIN group_member gm2 ON gm2.group_id = gm1.group_id"
+                  + " JOIN group_chat gc ON gc.id = gm1.group_id"
+                  + " WHERE gm1.user_id = ? AND gm2.user_id = ? AND COALESCE(gc.personal, 0) = 0",
+              Long.class,
+              actor,
+              target);
+      sharedNonPersonalGroups.addAll(common);
+    }
+    if (sharedNonPersonalGroups.isEmpty()) return;
+
+    Set<Long> mergedGroups = new java.util.LinkedHashSet<>();
+    if (r.getSharedGroupIds() != null && !r.getSharedGroupIds().isBlank() && json != null) {
+      try {
+        Long[] existing = json.readValue(r.getSharedGroupIds(), Long[].class);
+        if (existing != null) {
+          for (Long gid : existing) if (gid != null) mergedGroups.add(gid);
+        }
+      } catch (Exception ignored) {
+      }
+    }
+    boolean changed = mergedGroups.addAll(sharedNonPersonalGroups) || "private".equals(r.getVisibility());
+    if (changed) {
+      String encoded =
+          json != null
+              ? runWriteJson(mergedGroups)
+              : "[" + String.join(",", mergedGroups.stream().map(String::valueOf).toList()) + "]";
+      Long ownerGroup = r.getOwnerGroupId();
+      if (ownerGroup == null) {
+        ownerGroup = sharedNonPersonalGroups.iterator().next();
+      }
+      db.update(
+          "UPDATE recipe SET visibility = 'group', owner_group_id = ?, shared_group_ids = ? WHERE id = ?",
+          ownerGroup,
+          encoded,
+          recipeId);
+    }
+  }
+
+  private String runWriteJson(Set<Long> ids) {
+    try {
+      return json.writeValueAsString(ids);
+    } catch (Exception e) {
+      return "[]";
+    }
   }
 
   /** 过滤条件必须限定在当前厨房的家庭群内（私人厨房下允许筛选同群家人），避免借 likedBy 探测陌生人。 */

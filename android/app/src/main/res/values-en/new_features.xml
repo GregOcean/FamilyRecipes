@@ -450,4 +450,8 @@ Open to see the brand, notes and photos
     <string name="recipe_empty_scene_fridge_btn">Go to Fridge Stock</string>
     <string name="recipe_empty_scene_nostalgia">No long-unvisited favorites yet — star or like a few recipes first!</string>
     <string name="recipe_empty_scene_reset_btn">Browse all recipes</string>
+    <string name="recipe_vis_current_kitchen">Current kitchen (%1$s)</string>
+    <string name="recipe_save_current_kitchen">Save to current kitchen</string>
+    <string name="recipe_detail_family_lovers">❤️ Loved by: %1$s</string>
+    <string name="recipe_detail_edit_lovers">Edit</string>
 </resources>

@@ -193,12 +193,23 @@ public class RecipeWorkflowService {
       args.add(likedByUserId);
     }
 
+    String familyCreator =
+        "EXISTS(SELECT 1 FROM group_member fg1 JOIN group_member fg2 ON fg2.group_id=fg1.group_id"
+            + " JOIN group_chat fgc ON fgc.id=fg1.group_id"
+            + " WHERE COALESCE(fgc.personal,0)=0 AND fg1.user_id=? AND fg2.user_id=r.creator_id)";
+    String sharedPredicate =
+        "((r.visibility='group' OR "
+            + familyCreator
+            + " OR "
+            + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
+            + ") AND r.creator_id<>?)";
+
     String mine =
         "(r.creator_id=? OR EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND"
             + " f.user_id=?) OR EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND"
-            + " c.user_id=?) OR ((r.visibility='group' OR "
-            + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
-            + ") AND r.creator_id<>?))";
+            + " f.user_id=?) OR "
+            + sharedPredicate
+            + ")";
 
     if (!selectedSources.isEmpty()) {
       var predicates = new ArrayList<String>();
@@ -217,11 +228,8 @@ public class RecipeWorkflowService {
             args.add(user);
           }
           case "shared" -> {
-            predicates.add(
-                "((r.visibility='group' OR "
-                    + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
-                    + ") AND r.creator_id<>?)");
-            Collections.addAll(args, user, user, user, user);
+            predicates.add(sharedPredicate);
+            Collections.addAll(args, user, user, user, user, user);
           }
           default -> throw new ApiException(400, "来源筛选不合法");
         }
@@ -231,7 +239,7 @@ public class RecipeWorkflowService {
 
     if (selectedSources.isEmpty() && scope.equals("mine")) {
       where += " AND " + mine;
-      Collections.addAll(args, user, user, user, user, user, user, user);
+      Collections.addAll(args, user, user, user, user, user, user, user, user);
     }
     if (selectedSources.isEmpty() && origin.equals("created")) {
       where += " AND r.creator_id=?";
@@ -240,11 +248,8 @@ public class RecipeWorkflowService {
       where += " AND EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)";
       args.add(user);
     } else if (selectedSources.isEmpty() && origin.equals("shared")) {
-      where +=
-          " AND (r.visibility='group' OR "
-              + ("(" + RecipeMapper.MEAL_SHARED + " OR " + RecipeMapper.CHAT_SHARED + " OR " + RecipeMapper.USER_SHARED + ")").replace("#{viewerId}", "?")
-              + ") AND r.creator_id<>?";
-      Collections.addAll(args, user, user, user, user);
+      where += " AND " + sharedPredicate;
+      Collections.addAll(args, user, user, user, user, user);
     }
     if (selectedSources.isEmpty() && known) {
       where += " AND EXISTS(SELECT 1 FROM recipe_cook c WHERE c.recipe_id=r.id AND c.user_id=?)";
@@ -438,8 +443,13 @@ public class RecipeWorkflowService {
     StringBuilder score = new StringBuilder("(MOD(CRC32(CONCAT(r.id,':',?)),100)/25.0");
     args.add(seed);
 
-    // 1. 家人爱吃 / 收藏 / 会做适度加权（削弱原来的死焊权重，配合随机抖动保持新鲜感）
-    score.append(" + 3.5*EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)");
+    // 1. 自家厨房与同群家人手建私房菜 + 本人/家人爱吃优先置顶，避免被数千道公共库菜谱淹没
+    score.append(" + 5.5*(r.creator_id=? OR r.visibility='group' OR EXISTS(SELECT 1 FROM group_member fg1 JOIN group_member fg2 ON fg2.group_id=fg1.group_id JOIN group_chat fgc ON fgc.id=fg1.group_id WHERE COALESCE(fgc.personal,0)=0 AND fg1.user_id=? AND fg2.user_id=r.creator_id))");
+    args.add(user);
+    args.add(user);
+    score.append(" + 6.5*EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)");
+    args.add(user);
+    score.append(" + 3.8*EXISTS(SELECT 1 FROM user_recipe_like fl JOIN group_member lg1 ON lg1.user_id=fl.user_id JOIN group_member lg2 ON lg2.group_id=lg1.group_id JOIN group_chat lgc ON lgc.id=lg1.group_id WHERE fl.recipe_id=r.id AND lg2.user_id=? AND COALESCE(lgc.personal,0)=0)");
     args.add(user);
     score.append(" + 2.8*EXISTS(SELECT 1 FROM user_favorite f WHERE f.recipe_id=r.id AND f.user_id=?)");
     args.add(user);
@@ -637,8 +647,17 @@ public class RecipeWorkflowService {
               Long.class,
               ncArgs.toArray()));
 
-      // 同厨房群成员谁标过爱吃这道菜
+      // 同家庭群成员（或当前厨房成员）谁标过爱吃这道菜：即便当前顶栏停在私人厨房，也展示同群家人的爱吃角标
+      boolean sharedKitchenSelected = false;
       if (kitchen != null) {
+        List<Integer> pRows =
+            db.queryForList(
+                "SELECT COALESCE(gc.personal, 0) FROM kitchen k JOIN group_chat gc ON gc.id = k.group_id WHERE k.id = ?",
+                Integer.class,
+                kitchen);
+        sharedKitchenSelected = !pRows.isEmpty() && pRows.get(0) != null && pRows.get(0) == 0;
+      }
+      if (sharedKitchenSelected) {
         var lkArgs = new ArrayList<Object>();
         lkArgs.add(kitchen);
         lkArgs.add(kitchen);
@@ -652,6 +671,28 @@ public class RecipeWorkflowService {
                 + " WHERE k.id = ? AND l.recipe_id IN ("
                 + placeholders
                 + ")",
+            rs -> {
+              long rid = rs.getLong("recipe_id");
+              String who = rs.getString("who");
+              if (who != null && !who.isBlank()) {
+                familyLoverByRecipe.merge(rid, who, (a, b) -> a.contains(b) ? a : a + "、" + b);
+              }
+            },
+            lkArgs.toArray());
+      } else {
+        var lkArgs = new ArrayList<Object>();
+        lkArgs.add(user);
+        lkArgs.addAll(ids);
+        db.query(
+            "SELECT l.recipe_id, COALESCE(MAX(NULLIF(TRIM(gm.nickname),'')), u.username) AS who"
+                + " FROM user_recipe_like l"
+                + " JOIN user u ON u.id = l.user_id"
+                + " JOIN group_member gm ON gm.user_id = l.user_id"
+                + " WHERE gm.group_id IN (SELECT group_id FROM group_member WHERE user_id = ?)"
+                + " AND l.recipe_id IN ("
+                + placeholders
+                + ")"
+                + " GROUP BY l.recipe_id, u.id, u.username",
             rs -> {
               long rid = rs.getLong("recipe_id");
               String who = rs.getString("who");

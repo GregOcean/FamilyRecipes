@@ -123,15 +123,21 @@ class EditRecipeActivity : AppCompatActivity() {
     private data class EditorDraft(val title: String, val content: String, val tags: String,
         val images: List<String>, val metadata: Map<String, RecipeImage>, val links: List<ParsedExternalLink>,
         val visibility: String, val groups: List<Long>, val original: Recipe?, val ingredientText:String?=null,val timeText:String?=null,val tasteText:String?=null,val stepData:List<StepDraft>?=null,val cuisineText:String?=null,val adaptSourceId:Long?=null,
-        val restaurantLinks: List<ParsedExternalLink>? = null)
+        val restaurantLinks: List<ParsedExternalLink>? = null,
+        val targetKitchenId: Long? = null,
+        val targetOwnerGroupId: Long? = null)
     private var adaptSourceId:Long?=null
     private lateinit var draftKey:String
     private var recipeId: Long? = null  // 如果是编辑模式，这里保存菜谱ID
     private var existingRecipe: Recipe? = null  // 保存现有菜谱数据
 
-    // 权限相关
-    private var selectedVisibility: String = "public" // public, group
+    // 权限相关（新建菜谱默认归属当前所选厨房/群组，无需附图即可让当前群厨房成员看见）
+    private var selectedVisibility: String = "group" // group, public, private
     private val selectedGroupIds = mutableListOf<Long>() // 分享的群组ID列表
+    private var targetKitchenId: Long? = PreferenceManager.currentKitchenId
+    private var targetOwnerGroupId: Long? = PreferenceManager.currentGroupId
+    private var kitchenNameById: Map<Long, String> = emptyMap()
+    private var groupNameById: Map<Long, String> = emptyMap()
 
     /**
      * 解析后的外部链接数据
@@ -379,7 +385,7 @@ class EditRecipeActivity : AppCompatActivity() {
         val draft=EditorDraft(binding.etRecipeTitle.text.toString(),binding.etRecipeContent.text.toString(),
             binding.etTags.text.toString(),selectedImages.map { it.toString() },photoMeta.toMap(),externalLinks.toList(),
             selectedVisibility,selectedGroupIds.toList(),existingRecipe,ingredientField.text.toString(),timeField.text.toString(),tasteField.text.toString(),stepDrafts.toList(),cuisineField.text.toString(),adaptSourceId,
-            restaurantLinks.toList())
+            restaurantLinks.toList(), targetKitchenId, targetOwnerGroupId)
         DraftWrites.put(account,draftKey,com.google.gson.Gson().toJson(draft))
     }
     private fun restoreDraft(draft: EditorDraft) {
@@ -390,6 +396,8 @@ class EditRecipeActivity : AppCompatActivity() {
         externalLinks.clear();externalLinks.addAll(draft.links)
         restaurantLinks.clear();restaurantLinks.addAll(draft.restaurantLinks.orEmpty())
         selectedVisibility=draft.visibility;selectedGroupIds.clear();selectedGroupIds.addAll(draft.groups)
+        targetKitchenId = draft.targetKitchenId ?: draft.original?.kitchenId ?: PreferenceManager.currentKitchenId
+        targetOwnerGroupId = draft.targetOwnerGroupId ?: draft.original?.ownerGroupId ?: PreferenceManager.currentGroupId
         adaptSourceId=draft.adaptSourceId;cuisineField.setText(draft.cuisineText)
         existingRecipe=draft.original;imageAdapter.notifyDataSetChanged();linkAdapter.notifyDataSetChanged();restaurantLinkAdapter.notifyDataSetChanged();updatePermissionDisplay()
     }
@@ -761,8 +769,16 @@ class EditRecipeActivity : AppCompatActivity() {
      * 设置权限选择
      */
     private fun setupPermission() {
-        // 初始化显示当前厨房名称
         updatePermissionDisplay()
+        // 异步拉取真实厨房与群组名称映射，杜绝将落在私人厨房的旧菜谱误显示为当前顶栏群厨房名称
+        lifecycleScope.launch {
+            runCatching {
+                val ks = ApiClient.getService().getKitchens().body()?.data.orEmpty()
+                kitchenNameById = ks.mapNotNull { k -> k.id?.let { it to UiStrings.kitchenName(k.name) } }.toMap()
+                groupNameById = ks.mapNotNull { k -> k.groupId?.let { it to UiStrings.kitchenName(k.name) } }.toMap()
+                updatePermissionDisplay()
+            }
+        }
 
         binding.layoutPermission.setOnClickListener {
             showPermissionDialog()
@@ -770,19 +786,27 @@ class EditRecipeActivity : AppCompatActivity() {
     }
 
     /**
-     * 更新权限显示
+     * 更新权限显示（严格展示菜谱真实的归属厨房/共享群，不拿顶栏临时厨房名张冠李戴）
      */
     private fun updatePermissionDisplay() {
         val subtitle = when (selectedVisibility) {
             "public" -> UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43)
             "private" -> UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab)
             "group" -> {
-                if (selectedGroupIds.isEmpty()) {
-                    // 显示当前厨房名称
-                    val currentKitchenName = com.familyrecipes.android.data.local.PreferenceManager.currentKitchenName
-                    currentKitchenName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_c0b80e2244)
+                if (selectedGroupIds.isNotEmpty()) {
+                    if (selectedGroupIds.size == 1) {
+                        groupNameById[selectedGroupIds.first()]
+                            ?: UiStrings.f(com.familyrecipes.android.R.string.shared_groups_count, 1)
+                    } else {
+                        UiStrings.f(com.familyrecipes.android.R.string.shared_groups_count, selectedGroupIds.size)
+                    }
                 } else {
-                    UiStrings.f(com.familyrecipes.android.R.string.shared_groups_count, selectedGroupIds.size)
+                    val realName = targetKitchenId?.let { kitchenNameById[it] }
+                        ?: targetOwnerGroupId?.let { groupNameById[it] }
+                        ?: if (targetKitchenId == PreferenceManager.currentKitchenId) {
+                            PreferenceManager.currentKitchenName?.let { UiStrings.kitchenName(it) }
+                        } else null
+                    realName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_c0b80e2244)
                 }
             }
             else -> UiStrings.s(com.familyrecipes.android.R.string.ui_c0b80e2244)
@@ -796,26 +820,42 @@ class EditRecipeActivity : AppCompatActivity() {
      * 显示权限选择对话框
      */
     private fun showPermissionDialog() {
+        val curKitchenLabel = UiStrings.kitchenName(
+            PreferenceManager.currentKitchenName ?: UiStrings.s(com.familyrecipes.android.R.string.ui_c0b80e2244)
+        )
         val options = listOf(
+            getString(R.string.recipe_vis_current_kitchen, curKitchenLabel),
+            UiStrings.s(com.familyrecipes.android.R.string.ui_012b318667),
             UiStrings.s(com.familyrecipes.android.R.string.ui_034929bf43),
-            UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab),
-            UiStrings.s(com.familyrecipes.android.R.string.ui_012b318667)
+            UiStrings.s(com.familyrecipes.android.R.string.ui_4d4d119aab)
         )
 
-        val checked = when (selectedVisibility) {
-            "private" -> setOf(1)
-            "group" -> setOf(2)
-            else -> setOf(0)
+        val isCurrentKitchenGroup =
+            selectedVisibility == "group" &&
+                selectedGroupIds.isEmpty() &&
+                targetKitchenId == PreferenceManager.currentKitchenId
+        val checked = when {
+            isCurrentKitchenGroup -> setOf(0)
+            selectedVisibility == "group" -> setOf(1)
+            selectedVisibility == "public" -> setOf(2)
+            else -> setOf(3)
         }
         Ui.chooseSheet(this, UiStrings.s(com.familyrecipes.android.R.string.ui_f964950720), options, checked = checked) { picked ->
             when (picked.firstOrNull()) {
-                0 -> choosePublicVisibility()
-                1 -> {
+                0 -> {
+                    selectedVisibility = "group"
+                    selectedGroupIds.clear()
+                    targetKitchenId = PreferenceManager.currentKitchenId
+                    targetOwnerGroupId = PreferenceManager.currentGroupId
+                    updatePermissionDisplay()
+                }
+                1 -> showGroupSelectionDialog()
+                2 -> choosePublicVisibility()
+                3 -> {
                     selectedVisibility = "private"
                     selectedGroupIds.clear()
                     updatePermissionDisplay()
                 }
-                2 -> showGroupSelectionDialog()
             }
         }
     }
@@ -848,9 +888,11 @@ class EditRecipeActivity : AppCompatActivity() {
             .setPositiveButton(R.string.recipe_add_image) { _, _ ->
                 pickImageLauncher.launch("image/*")
             }
-            .setNegativeButton(R.string.recipe_save_private) { _, _ ->
-                selectedVisibility = "private"
+            .setNegativeButton(R.string.recipe_save_current_kitchen) { _, _ ->
+                selectedVisibility = "group"
                 selectedGroupIds.clear()
+                targetKitchenId = PreferenceManager.currentKitchenId
+                targetOwnerGroupId = PreferenceManager.currentGroupId
                 updatePermissionDisplay()
                 save()
             }
@@ -991,8 +1033,8 @@ class EditRecipeActivity : AppCompatActivity() {
                     sharedGroupIds = if (selectedGroupIds.isNotEmpty()) {
                         com.google.gson.Gson().toJson(selectedGroupIds)
                     } else null,
-                    kitchenId = if(adaptSourceId!=null) kitchenId else existingRecipe?.kitchenId ?: com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId,
-                    ownerGroupId = com.familyrecipes.android.data.local.PreferenceManager.currentGroupId,
+                    kitchenId = if(adaptSourceId!=null) kitchenId else targetKitchenId ?: com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId,
+                    ownerGroupId = targetOwnerGroupId ?: com.familyrecipes.android.data.local.PreferenceManager.currentGroupId,
                     creator = null,
                     tags = null,
                     ingredients = null,
@@ -1121,8 +1163,8 @@ class EditRecipeActivity : AppCompatActivity() {
                     sharedGroupIds = if (selectedGroupIds.isNotEmpty()) {
                         com.google.gson.Gson().toJson(selectedGroupIds)
                     } else null,
-                    kitchenId = if(adaptSourceId!=null) kitchenId else existingRecipe?.kitchenId ?: com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId,
-                    ownerGroupId = existingRecipe?.ownerGroupId
+                    kitchenId = if(adaptSourceId!=null) kitchenId else targetKitchenId ?: existingRecipe?.kitchenId ?: com.familyrecipes.android.data.local.PreferenceManager.currentKitchenId,
+                    ownerGroupId = targetOwnerGroupId ?: existingRecipe?.ownerGroupId
                         ?: com.familyrecipes.android.data.local.PreferenceManager.currentGroupId,
                     creator = null,
                     tags = null,
@@ -1270,7 +1312,11 @@ class EditRecipeActivity : AppCompatActivity() {
                     displayExistingRecipe(existingRecipe!!)
                     if(adaptSourceId!=null) {
                         binding.etRecipeTitle.setText(existingRecipe!!.name)
-                        selectedVisibility="public";selectedGroupIds.clear();updatePermissionDisplay()
+                        selectedVisibility="group"
+                        selectedGroupIds.clear()
+                        targetKitchenId = PreferenceManager.currentKitchenId
+                        targetOwnerGroupId = PreferenceManager.currentGroupId
+                        updatePermissionDisplay()
                     }
                     draftReady=true
                     setEditingEnabled(true)
@@ -1347,12 +1393,14 @@ class EditRecipeActivity : AppCompatActivity() {
         }
         restaurantLinkAdapter.notifyDataSetChanged()
 
-        // 加载权限信息
+        // 加载权限信息（忠实还原该菜谱真实的归属厨房与群组）
+        targetKitchenId = recipe.kitchenId
+        targetOwnerGroupId = recipe.ownerGroupId
         selectedVisibility = recipe.visibility?.takeIf { it == "group" || it == "private" } ?: "public"
+        selectedGroupIds.clear()
         recipe.sharedGroupIds?.let { json ->
             try {
                 val groupIds = com.google.gson.Gson().fromJson(json, Array<Long>::class.java)
-                selectedGroupIds.clear()
                 selectedGroupIds.addAll(groupIds)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) {

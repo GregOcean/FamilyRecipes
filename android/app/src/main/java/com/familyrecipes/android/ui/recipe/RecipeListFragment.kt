@@ -367,6 +367,15 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         if (::list.isInitialized) load()
     }
 
+    /** 首次冷启动异步拿到厨房 ID 后，立即补拉家庭成员爱吃列表并在必要时刷新菜谱流。 */
+    fun onKitchenReady() {
+        if (!isAdded) return
+        loadLikeMembers()
+        if (::list.isInitialized && cacheReady && loadedContext != contextKey) {
+            load()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshSessionBar()

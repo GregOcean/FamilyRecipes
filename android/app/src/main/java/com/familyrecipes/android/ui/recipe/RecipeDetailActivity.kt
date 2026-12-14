@@ -713,9 +713,18 @@ class RecipeDetailActivity : AppCompatActivity() {
         if (!PreferenceManager.isLoggedIn()) return
         familyPreferencesJob = lifecycleScope.launch {
             try {
-                val rows = Ui.data(ApiClient.getService().recipePreferences(recipeId))
-                if (!::binding.isInitialized || rows.isEmpty()) return@launch
-                renderFamilyPreferences(rows)
+                val kitchen = PreferenceManager.currentKitchenId
+                val lovers = if (kitchen != null) {
+                    runCatching {
+                        Ui.data(ApiClient.getService().recipeLikeMembers(recipeId, kitchen))
+                            .filter { it.liked }
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+                val rows = runCatching {
+                    Ui.data(ApiClient.getService().recipePreferences(recipeId))
+                }.getOrDefault(emptyList())
+                if (!::binding.isInitialized || (rows.isEmpty() && lovers.isEmpty())) return@launch
+                renderFamilyPreferences(rows, lovers)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -725,8 +734,41 @@ class RecipeDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderFamilyPreferences(rows: List<com.familyrecipes.android.data.model.SharedRecipePreference>) {
+    private fun renderFamilyPreferences(
+        rows: List<com.familyrecipes.android.data.model.SharedRecipePreference>,
+        lovers: List<com.familyrecipes.android.data.model.GroupLikeMember> = emptyList()
+    ) {
         binding.familyPreferencesList.removeAllViews()
+        if (lovers.isNotEmpty()) {
+            val names = lovers.joinToString("、") { m ->
+                if (m.id == PreferenceManager.userId) "${m.displayName}(${getString(R.string.recipe_preference_you)})"
+                else m.displayName
+            }
+            val loverRow = Ui.row(this).apply {
+                setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+                background = with(Ui) { this@RecipeDetailActivity.paperCard(Ui.pale, 12, Ui.outlineSoft) }
+            }
+            loverRow.addView(
+                Ui.text(this, getString(R.string.recipe_detail_family_lovers, names), 14f, true).apply {
+                    setTextColor(Ui.primaryDark)
+                    setPadding(0, 0, 6.dp(), 0)
+                },
+                android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            recipe?.let { cur ->
+                loverRow.addView(
+                    Ui.pillButton(this, getString(R.string.recipe_detail_edit_lovers)) {
+                        editFamilyLikes(cur)
+                    }
+                )
+            }
+            binding.familyPreferencesList.addView(
+                loverRow,
+                android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                    if (rows.isNotEmpty()) bottomMargin = 8.dp()
+                }
+            )
+        }
         rows.groupBy { it.userId }.forEach { (memberId, preferences) ->
             val block = Ui.box(this, 0).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -903,6 +945,7 @@ class RecipeDetailActivity : AppCompatActivity() {
                     recipe=recipe?.let{it.copy(isLiked=liked,likeCount=((it.likeCount?:0)+if(liked)1 else -1).coerceAtLeast(0))}
                     updateLikeButton(liked)
                     binding.tvLikeCount.text=getString(R.string.recipe_like_count_compact,recipe?.likeCount?:0)
+                    loadFamilyPreferences()
                     returnUpdatedRecipe()
                 } catch(e:CancellationException){throw e} catch(e:Exception){Ui.toast(this@RecipeDetailActivity,e)}
                 finally{reactionBusy=false;binding.btnLike.isEnabled=true;binding.btnFavorite.isEnabled=true;binding.btnDislike.isEnabled=true}
