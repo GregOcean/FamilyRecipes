@@ -116,7 +116,12 @@ for attempt in {1..45}; do
     fi
     sleep 2
 done
-[[ "$fr_ready" == true ]] || { echo "后端 90 秒内未通过健康检查，开始回滚。"; false; }
+[[ "$fr_ready" == true ]] || {
+    echo "后端 90 秒内未通过健康检查，最近启动日志：" >&2
+    journalctl -u familyrecipes --no-pager -n 40 >&2 || true
+    echo "开始回滚。" >&2
+    false
+}
 install -m 0644 FamilyRecipes-${fr_version}.apk /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk.next
 mv /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk.next /var/www/familyrecipes-apk/FamilyRecipes-${fr_version}.apk
 install -m 0644 FamilyRecipes-${fr_version}.apk /var/www/familyrecipes-apk/FamilyRecipes-latest.apk.next
