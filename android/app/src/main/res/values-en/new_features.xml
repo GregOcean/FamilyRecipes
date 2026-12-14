@@ -454,4 +454,18 @@ Open to see the brand, notes and photos
     <string name="recipe_save_current_kitchen">Save to current kitchen</string>
     <string name="recipe_detail_family_lovers">❤️ Loved by: %1$s</string>
     <string name="recipe_detail_edit_lovers">Edit</string>
+    <string name="family_like_sheet_title">❤️ Filter by Family Likes</string>
+    <string name="family_like_select_all_members">Select all members</string>
+    <string name="family_like_mode_any">Any likes (Union)</string>
+    <string name="family_like_mode_all">All like (Common)</string>
+    <string name="family_like_mode_any_desc">Union: Show dishes loved by at least one selected member</string>
+    <string name="family_like_mode_all_desc">Common: Only show dishes loved by every selected member</string>
+    <string name="family_like_clear_filter">No like filter</string>
+    <string name="family_like_apply_btn">Apply</string>
+    <string name="family_like_pill_all_any">❤️ Any member likes</string>
+    <string name="family_like_pill_all_common">❤️ All members like</string>
+    <string name="family_like_pill_n_any">❤️ Any of %1$d likes</string>
+    <string name="family_like_pill_n_common">❤️ Common to %1$d</string>
+    <string name="family_like_empty_common">No common favorites shared by all selected members yet — try switching to “Any likes (Union)”!</string>
+    <string name="family_like_switch_to_any_btn">Switch to Any likes (Union)</string>
 </resources>

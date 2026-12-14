@@ -138,12 +138,83 @@ public class RecipeWorkflowService {
       Long likedByUserId,
       String scene,
       boolean english) {
+    return browse(
+        user,
+        kitchen,
+        scope,
+        origin,
+        keyword,
+        taste,
+        minutes,
+        missing,
+        known,
+        seed,
+        page,
+        cuisine,
+        sources,
+        tastes,
+        cuisines,
+        times,
+        stocks,
+        likedByUserId,
+        "",
+        "any",
+        scene,
+        english);
+  }
+
+  public PageResult<Recipe> browse(
+      Long user,
+      Long kitchen,
+      String scope,
+      String origin,
+      String keyword,
+      String taste,
+      Integer minutes,
+      Integer missing,
+      boolean known,
+      String seed,
+      int page,
+      String cuisine,
+      String sources,
+      String tastes,
+      String cuisines,
+      String times,
+      String stocks,
+      Long likedByUserId,
+      String likedByUserIds,
+      String likeMatchMode,
+      String scene,
+      boolean english) {
     boolean tagOnly = keyword != null && keyword.trim().startsWith("#");
     if (tagOnly) keyword = keyword.trim().substring(1).trim();
     if (keyword == null) keyword = "";
     String safeScene = scene == null ? "" : scene.trim();
     if (!Set.of("", "fridge", "quick", "nostalgia").contains(safeScene)) {
       throw new ApiException(400, "场景参数不合法");
+    }
+    String safeLikeMode =
+        (likeMatchMode == null || likeMatchMode.isBlank())
+            ? "any"
+            : likeMatchMode.trim().toLowerCase(Locale.ROOT);
+    if (!Set.of("any", "all").contains(safeLikeMode)) {
+      throw new ApiException(400, "喜好筛选模式不合法");
+    }
+    Set<Long> likedUsers = new LinkedHashSet<>();
+    if (likedByUserId != null) likedUsers.add(likedByUserId);
+    if (likedByUserIds != null && !likedByUserIds.isBlank()) {
+      for (String token : likedByUserIds.split(",")) {
+        String t = token.trim();
+        if (t.isEmpty()) continue;
+        try {
+          long uid = Long.parseLong(t);
+          if (uid <= 0) throw new ApiException(400, "成员筛选参数不合法");
+          likedUsers.add(uid);
+        } catch (NumberFormatException e) {
+          throw new ApiException(400, "成员筛选参数不合法");
+        }
+        if (likedUsers.size() > 30) throw new ApiException(400, "最多同时选择 30 位家人");
+      }
     }
 
     var tasteValues = selections(tastes, 12, 20);
@@ -171,11 +242,13 @@ public class RecipeWorkflowService {
         || minutes != null && minutes < 1 && minutes != -60
         || missing != null && missing < -1) throw new ApiException(400, "筛选参数不合法");
     if (kitchen != null) kitchens.requireMember(kitchen, user);
-    if (kitchen == null && user != null && "fridge".equals(safeScene)) {
+    if (kitchen == null && user != null && ("fridge".equals(safeScene) || !likedUsers.isEmpty())) {
       var myKitchens = kitchens.list(user);
       if (!myKitchens.isEmpty()) kitchen = myKitchens.get(0).getId();
     }
-    likes.validateLikedBy(kitchen, likedByUserId, user);
+    for (Long uid : likedUsers) {
+      likes.validateLikedBy(kitchen, uid, user);
+    }
     if ((missing != null || !stockValues.isEmpty() || "fridge".equals(safeScene)) && kitchen == null)
       throw new ApiException(400, "请先登录并选择厨房");
     if ("nostalgia".equals(safeScene) && user == null) throw new ApiException(401, "请先登录");
@@ -188,9 +261,22 @@ public class RecipeWorkflowService {
     String where = " WHERE " + RecipeMapper.VISIBLE.replace("#{viewerId}", "?");
     for (int i = 0; i < RecipeMapper.VISIBLE.split("#\\{viewerId\\}", -1).length - 1; i++) args.add(user);
 
-    if (likedByUserId != null) {
+    if (likedUsers.size() == 1) {
       where += " AND EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)";
-      args.add(likedByUserId);
+      args.add(likedUsers.iterator().next());
+    } else if (likedUsers.size() > 1 && "all".equals(safeLikeMode)) {
+      // 交集（共同爱吃）：每位所选成员都必须标过喜欢
+      for (Long uid : likedUsers) {
+        where += " AND EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?)";
+        args.add(uid);
+      }
+    } else if (likedUsers.size() > 1) {
+      // 并集（任一爱吃）：满足任意一位所选成员喜欢即可
+      where +=
+          " AND EXISTS(SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id IN ("
+              + String.join(",", Collections.nCopies(likedUsers.size(), "?"))
+              + "))";
+      args.addAll(likedUsers);
     }
 
     String familyCreator =
@@ -413,7 +499,7 @@ public class RecipeWorkflowService {
       args.add(user);
       args.add(seed);
     } else if (scope.equals("discovery")) {
-      order = buildSmartDiscoveryOrder(user, seed, freshStock, memoWords, args);
+      order = buildSmartDiscoveryOrder(user, seed, freshStock, memoWords, likedUsers, safeLikeMode, args);
     }
 
     args.add((page - 1) * 20);
@@ -435,6 +521,8 @@ public class RecipeWorkflowService {
       String seed,
       List<StockItemLite> freshStock,
       List<String> memoWords,
+      Set<Long> likedUsers,
+      String safeLikeMode,
       List<Object> args) {
     if (user == null) {
       args.add(seed);
@@ -442,6 +530,14 @@ public class RecipeWorkflowService {
     }
     StringBuilder score = new StringBuilder("(MOD(CRC32(CONCAT(r.id,':',?)),100)/25.0");
     args.add(seed);
+
+    // 多人并集筛选时，被更多位所选成员同时爱吃的菜自然优先排在前面
+    if (likedUsers != null && likedUsers.size() > 1 && "any".equals(safeLikeMode)) {
+      score.append(" + 3.0*(SELECT COUNT(*) FROM user_recipe_like lm WHERE lm.recipe_id=r.id AND lm.user_id IN (")
+          .append(String.join(",", Collections.nCopies(likedUsers.size(), "?")))
+          .append("))");
+      args.addAll(likedUsers);
+    }
 
     // 1. 自家厨房与同群家人手建私房菜 + 本人/家人爱吃优先置顶，避免被数千道公共库菜谱淹没
     score.append(" + 5.5*(r.creator_id=? OR r.visibility='group' OR EXISTS(SELECT 1 FROM group_member fg1 JOIN group_member fg2 ON fg2.group_id=fg1.group_id JOIN group_chat fgc ON fgc.id=fg1.group_id WHERE COALESCE(fgc.personal,0)=0 AND fg1.user_id=? AND fg2.user_id=r.creator_id))");

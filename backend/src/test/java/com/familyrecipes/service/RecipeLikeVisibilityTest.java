@@ -56,4 +56,50 @@ class RecipeLikeVisibilityTest {
             "[888]",
             500L);
   }
+
+  @Test
+  void browseSupportsMultiMemberUnionAndIntersectionLikeFiltering() {
+    JdbcTemplate db = mock(JdbcTemplate.class);
+    KitchenService kitchens = mock(KitchenService.class);
+    RecipeLikeService likes = mock(RecipeLikeService.class);
+    com.familyrecipes.entity.Kitchen k = new com.familyrecipes.entity.Kitchen();
+    k.setId(5L);
+    when(kitchens.requireMember(5L, 10L)).thenReturn(k);
+    when(db.queryForObject(startsWith("SELECT COUNT(*) FROM recipe r WHERE"), eq(Long.class), any(Object[].class)))
+        .thenReturn(0L);
+    when(db.queryForList(startsWith("SELECT r.id FROM recipe r WHERE"), eq(Long.class), any(Object[].class)))
+        .thenReturn(List.of());
+
+    RecipeWorkflowService workflow = new RecipeWorkflowService();
+    ReflectionTestUtils.setField(workflow, "db", db);
+    ReflectionTestUtils.setField(workflow, "kitchens", kitchens);
+    ReflectionTestUtils.setField(workflow, "likes", likes);
+
+    // 1. 并集（any）：生成单条 IN (?,?) 子句
+    workflow.browse(
+        10L, 5L, "discovery", "all", "", "", null, null, false, "0", 1,
+        "", "", "", "", "", "", null, "20,30", "any", "", false);
+    verify(likes).validateLikedBy(5L, 20L, 10L);
+    verify(likes).validateLikedBy(5L, 30L, 10L);
+    verify(db)
+        .queryForObject(
+            argThat(sql -> sql.contains("l.user_id IN (?,?)")),
+            eq(Long.class),
+            any(Object[].class));
+
+    // 2. 交集（all）：为每位勾选成员生成独立的 EXISTS 子句
+    clearInvocations(db);
+    workflow.browse(
+        10L, 5L, "discovery", "all", "", "", null, null, false, "0", 1,
+        "", "", "", "", "", "", null, "20,30", "all", "", false);
+    verify(db)
+        .queryForObject(
+            argThat(sql -> {
+              String marker = "SELECT 1 FROM user_recipe_like l WHERE l.recipe_id=r.id AND l.user_id=?";
+              int first = sql.indexOf(marker);
+              return first >= 0 && sql.indexOf(marker, first + marker.length()) > first;
+            }),
+            eq(Long.class),
+            any(Object[].class));
+  }
 }

@@ -457,4 +457,18 @@
     <string name="recipe_save_current_kitchen">设为当前厨房可见并保存</string>
     <string name="recipe_detail_family_lovers">❤️ 爱吃这道菜：%1$s</string>
     <string name="recipe_detail_edit_lovers">调整</string>
+    <string name="family_like_sheet_title">❤️ 按家人喜好筛选</string>
+    <string name="family_like_select_all_members">全选家人</string>
+    <string name="family_like_mode_any">任一爱吃（并集）</string>
+    <string name="family_like_mode_all">共同爱吃（交集）</string>
+    <string name="family_like_mode_any_desc">并集：勾选成员中任意一人爱吃即展示（适合凑一桌菜）</string>
+    <string name="family_like_mode_all_desc">交集：仅展示勾选成员全部都爱吃的菜（适合挑一道大家都吃的菜）</string>
+    <string name="family_like_clear_filter">不限喜好</string>
+    <string name="family_like_apply_btn">确定筛选</string>
+    <string name="family_like_pill_all_any">❤️ 全家任一爱吃</string>
+    <string name="family_like_pill_all_common">❤️ 全家共同爱吃</string>
+    <string name="family_like_pill_n_any">❤️ %1$d人任一爱吃</string>
+    <string name="family_like_pill_n_common">❤️ %1$d人共同爱吃</string>
+    <string name="family_like_empty_common">所选家人暂时没有共同标过「爱吃」的菜谱，可试试切换为「任一爱吃（并集）」～</string>
+    <string name="family_like_switch_to_any_btn">切换为任一爱吃（并集）</string>
 </resources>

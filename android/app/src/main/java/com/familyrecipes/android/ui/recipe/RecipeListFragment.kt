@@ -41,7 +41,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
     private var missing: Int? = null
     private var known = false
     private var keyword = ""
-    private var likedByUserId: Long? = null
+    private val likedUserIds = linkedSetOf<Long>()
+    private var likeMatchMode = "any" // "any" (并集/任一爱吃) | "all" (交集/共同爱吃)
     private var likeMembers: List<GroupLikeMember> = emptyList()
     private var memberBar: LinearLayout? = null
     private var sessionBar: LinearLayout? = null
@@ -93,7 +94,9 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         val times: String? = null,
         val stocks: String? = null,
         val likedByUserId: Long? = null,
-        val scene: String? = null
+        val scene: String? = null,
+        val likedByUserIds: String? = null,
+        val likeMatchMode: String? = null
     )
 
     private data class BrowserCache(
@@ -103,8 +106,26 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         val page: Int
     )
 
+    private fun likedUserIdsCsv(): String = likedUserIds.joinToString(",")
+
     private fun params() =
-        BrowserParams(scope, origin, keyword, taste, minutes, missing, known, seed, sources, times, stocks, likedByUserId, scene)
+        BrowserParams(
+            scope,
+            origin,
+            keyword,
+            taste,
+            minutes,
+            missing,
+            known,
+            seed,
+            sources,
+            times,
+            stocks,
+            likedUserIds.singleOrNull(),
+            scene,
+            likedUserIdsCsv(),
+            likeMatchMode
+        )
 
     private val cacheKey
         get() = "${PreferenceManager.currentKitchenId}:${if(picking)"picker" else "main"}:${ApiClient.contentLanguage()}"
@@ -131,7 +152,12 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         stocks=state?.getString("stocks") ?: missing?.toString().orEmpty()
         seed = state?.getString("seed") ?: "0"
         scene = state?.getString("scene").orEmpty()
-        likedByUserId = state?.getLong("liked_by_user_id", 0L)?.takeIf { it > 0L }
+        likeMatchMode = if (state?.getString("like_match_mode") == "all") "all" else "any"
+        likedUserIds.clear()
+        state?.getString("liked_user_ids")?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0L }?.let {
+            likedUserIds.addAll(it)
+        }
+        state?.getLong("liked_by_user_id", 0L)?.takeIf { it > 0L }?.let { likedUserIds.add(it) }
         scrollPosition=state?.getInt("scroll_y") ?: 0
         sources=state?.getString("sources") ?: arguments?.getString("sources") ?: RecipeSources.fromLegacy(scope,origin,known)
         if (state == null && arguments == null) {
@@ -147,6 +173,11 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                     sources=p.sources ?: RecipeSources.fromLegacy(p.scope,p.origin,p.known)
                     keyword = p.keyword
                     scene = p.scene.orEmpty()
+                    likeMatchMode = if (p.likeMatchMode == "all") "all" else "any"
+                    p.likedByUserIds?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0L }?.let {
+                        likedUserIds.addAll(it)
+                    }
+                    p.likedByUserId?.takeIf { it > 0L }?.let { likedUserIds.add(it) }
                     known = p.known
                     seed = p.seed
                 }
@@ -167,7 +198,8 @@ class RecipeListFragment : Fragment(), SearchableFragment {
         out.putString("stocks",stocks)
         out.putString("sources",sources)
         out.putString("scene", scene)
-        out.putLong("liked_by_user_id", likedByUserId ?: 0L)
+        out.putString("liked_user_ids", likedUserIdsCsv())
+        out.putString("like_match_mode", likeMatchMode)
         out.putString("scope", scope)
         out.putString("origin", origin)
         out.putString("query", keyword)
@@ -416,11 +448,11 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                     ApiClient.getAccountService(account).groupLikeMembers(kitchen))
                 if (!isAdded || requestContext != contextKey) return@launch
                 likeMembers = list
-                val hadFilter = likedByUserId
-                if (hadFilter != null && list.none { it.id == hadFilter }) {
-                    likedByUserId = null
+                val validIds = list.map { it.id }.toSet()
+                val removedInvalid = likedUserIds.retainAll(validIds)
+                if (removedInvalid && likedUserIds.isEmpty()) {
                     renderMemberFilters()
-                    // 被筛选成员已经没有任何可见喜欢，回到“全部”并重新拉列表，避免标题与内容不一致。
+                    // 被筛选成员已经没有任何可见喜欢，回到“不限喜好”并重新拉列表，避免标题与内容不一致。
                     if (::list.isInitialized) load()
                     return@launch
                 }
@@ -561,33 +593,33 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             }
         }
 
-        // 2. 家人喜好下拉胶囊（当当前厨房有成员标过爱吃时展示）
+        // 2. 家人喜好下拉胶囊（支持多人勾选 + 并集/交集切换，彻底区分“不限喜好”与“全选家人”）
         if (likeMembers.isNotEmpty()) {
-            val activeMember = likeMembers.firstOrNull { it.id == likedByUserId }
-            val likeLabel = if (activeMember != null) {
-                "❤️ ${activeMember.displayName} ▾"
-            } else {
-                getString(com.familyrecipes.android.R.string.recipe_pill_family_likes) + " ▾"
-            }
-            addCapsule(likeLabel, active = activeMember != null) {
-                val options = listOf(getString(com.familyrecipes.android.R.string.recipe_like_filter_all)) +
-                    likeMembers.map { m ->
-                        "${m.displayName}  ${getString(com.familyrecipes.android.R.string.recipe_like_count_compact, m.likeCount)}"
-                    }
-                val currentIdx = if (likedByUserId == null) 0 else (likeMembers.indexOfFirst { it.id == likedByUserId } + 1).coerceAtLeast(0)
-                Ui.chooseSheet(
-                    ctx,
-                    getString(com.familyrecipes.android.R.string.recipe_pill_family_likes),
-                    options,
-                    checked = setOf(currentIdx),
-                    multi = false
-                ) { picked ->
-                    val idx = picked.firstOrNull() ?: 0
-                    likedByUserId = if (idx <= 0) null else likeMembers.getOrNull(idx - 1)?.id
-                    scrollPosition = 0
-                    renderSmartFilterStrip()
-                    load()
+            val activeMembers = likeMembers.filter { it.id in likedUserIds }
+            val isCommon = likeMatchMode == "all"
+            val likeLabel = when {
+                activeMembers.isEmpty() ->
+                    getString(com.familyrecipes.android.R.string.recipe_pill_family_likes) + " ▾"
+                activeMembers.size == 1 ->
+                    "❤️ ${activeMembers[0].displayName} ▾"
+                activeMembers.size == likeMembers.size && likeMembers.size >= 2 ->
+                    getString(
+                        if (isCommon) com.familyrecipes.android.R.string.family_like_pill_all_common
+                        else com.familyrecipes.android.R.string.family_like_pill_all_any
+                    ) + " ▾"
+                activeMembers.size == 2 -> {
+                    val sep = if (isCommon) " & " else " / "
+                    "❤️ ${activeMembers[0].displayName}$sep${activeMembers[1].displayName} ▾"
                 }
+                else ->
+                    getString(
+                        if (isCommon) com.familyrecipes.android.R.string.family_like_pill_n_common
+                        else com.familyrecipes.android.R.string.family_like_pill_n_any,
+                        activeMembers.size
+                    ) + " ▾"
+            }
+            addCapsule(likeLabel, active = activeMembers.isNotEmpty()) {
+                openFamilyLikesFilterSheet(ctx)
             }
         }
 
@@ -616,6 +648,199 @@ class RecipeListFragment : Fragment(), SearchableFragment {
             if (::scroll.isInitialized) scroll.scrollTo(0, 0)
             load()
         }
+    }
+
+    /**
+     * 专属「家人喜好」筛选面板：
+     * - 彻底拆开「不限喜好（清除过滤，看全部菜谱）」与「全选家人（看家人标过爱吃的菜）」；
+     * - 支持勾选多位家人，并自由切换「任一爱吃（并集 /）」或「共同爱吃（交集 &）」。
+     */
+    private fun openFamilyLikesFilterSheet(ctx: android.content.Context) {
+        if (likeMembers.isEmpty()) return
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
+        val root = Ui.box(ctx, 18)
+
+        val pendingIds = likedUserIds.toMutableSet()
+        var pendingMode = likeMatchMode
+
+        // 1. 顶部标题 + 右侧「全选家人」快捷按钮
+        val header = Ui.row(ctx)
+        header.addView(
+            Ui.text(ctx, getString(com.familyrecipes.android.R.string.family_like_sheet_title), 19f, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        val rowViews = mutableListOf<Pair<LinearLayout, CheckBox>>()
+        fun syncMemberRowStyles() {
+            likeMembers.forEachIndexed { idx, member ->
+                val (rowView, cb) = rowViews.getOrNull(idx) ?: return@forEachIndexed
+                val checked = member.id in pendingIds
+                cb.isChecked = checked
+                rowView.background = with(Ui) {
+                    ctx.paperCard(
+                        if (checked) Ui.pale else Ui.surface,
+                        14,
+                        if (checked) Ui.blue else Ui.outlineSoft
+                    )
+                }
+            }
+        }
+        val selectAllBtn = Ui.pillButton(
+            ctx,
+            getString(com.familyrecipes.android.R.string.family_like_select_all_members)
+        ) {
+            pendingIds.clear()
+            pendingIds.addAll(likeMembers.map { it.id })
+            syncMemberRowStyles()
+        }
+        header.addView(selectAllBtn)
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dp(10) })
+
+        // 2. 多人关系切换器：[ 任一爱吃（并集） | 共同爱吃（交集） ] + 一句话直白解释
+        val modeSwitch = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(ctx.dp(3), ctx.dp(3), ctx.dp(3), ctx.dp(3))
+            background = GradientDrawable().apply {
+                setColor(Ui.surfaceAlt)
+                cornerRadius = ctx.dp(14).toFloat()
+                setStroke(ctx.dp(1), Ui.outline)
+            }
+        }
+        val anyTab = TextView(ctx)
+        val allTab = TextView(ctx)
+        val modeDesc = Ui.text(ctx, "", 12f).apply {
+            setTextColor(Ui.muted)
+            setPadding(ctx.dp(4), ctx.dp(5), ctx.dp(4), ctx.dp(10))
+        }
+        fun refreshModeSwitch() {
+            listOf(
+                Triple(anyTab, "any", getString(com.familyrecipes.android.R.string.family_like_mode_any)),
+                Triple(allTab, "all", getString(com.familyrecipes.android.R.string.family_like_mode_all))
+            ).forEach { (tv, key, label) ->
+                val active = pendingMode == key
+                tv.text = label
+                tv.textSize = 13f
+                tv.paint.isFakeBoldText = true
+                tv.gravity = Gravity.CENTER
+                tv.setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(10), ctx.dp(8))
+                tv.setTextColor(if (active) Ui.onBlue else Ui.ink)
+                tv.background = if (active) {
+                    GradientDrawable().apply {
+                        setColor(Ui.blue)
+                        cornerRadius = ctx.dp(11).toFloat()
+                    }
+                } else null
+                tv.setOnClickListener {
+                    if (pendingMode != key) {
+                        pendingMode = key
+                        refreshModeSwitch()
+                    }
+                }
+            }
+            modeDesc.text = getString(
+                if (pendingMode == "all") com.familyrecipes.android.R.string.family_like_mode_all_desc
+                else com.familyrecipes.android.R.string.family_like_mode_any_desc
+            )
+        }
+        modeSwitch.addView(anyTab, LinearLayout.LayoutParams(0, -2, 1f))
+        modeSwitch.addView(allTab, LinearLayout.LayoutParams(0, -2, 1f))
+        refreshModeSwitch()
+        root.addView(modeSwitch, LinearLayout.LayoutParams(-1, -2))
+        root.addView(modeDesc, LinearLayout.LayoutParams(-1, -2))
+
+        // 3. 家庭成员多选列表
+        val memberList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        likeMembers.forEach { member ->
+            val rView = Ui.row(ctx).apply {
+                minimumHeight = ctx.dp(48)
+                setPadding(ctx.dp(12), ctx.dp(6), ctx.dp(10), ctx.dp(6))
+                isClickable = true
+                isFocusable = true
+            }
+            val nameText = if (member.id == PreferenceManager.userId) {
+                getString(com.familyrecipes.android.R.string.batch_self_label, member.displayName)
+            } else {
+                member.displayName
+            }
+            rView.addView(
+                Ui.text(ctx, nameText, 15f, true).apply { setPadding(0, 0, 0, 0) },
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            rView.addView(
+                Ui.text(
+                    ctx,
+                    getString(com.familyrecipes.android.R.string.recipe_like_count_compact, member.likeCount),
+                    13f,
+                    true
+                ).apply {
+                    setTextColor(Ui.primaryDark)
+                    setPadding(0, 0, ctx.dp(8), 0)
+                }
+            )
+            val cb = CheckBox(ctx).apply {
+                isClickable = false
+                isFocusable = false
+                buttonTintList = android.content.res.ColorStateList.valueOf(Ui.blue)
+                minWidth = 0
+                minimumWidth = 0
+            }
+            rView.addView(cb, LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(32)))
+            rView.setOnClickListener {
+                if (member.id in pendingIds) pendingIds.remove(member.id) else pendingIds.add(member.id)
+                syncMemberRowStyles()
+            }
+            rowViews.add(rView to cb)
+            memberList.addView(rView, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dp(5) })
+        }
+        syncMemberRowStyles()
+        val scrollBox = ScrollView(ctx).apply {
+            isFillViewport = false
+            addView(memberList)
+        }
+        val maxListHeight = ctx.dp(280)
+        root.addView(
+            scrollBox,
+            LinearLayout.LayoutParams(-1, minOf(likeMembers.size * ctx.dp(54) + ctx.dp(4), maxListHeight))
+        )
+
+        // 4. 底部操作栏：左侧「不限喜好」（重置筛选看全部菜谱） + 右侧「确定筛选」
+        val footer = Ui.row(ctx).apply { setPadding(0, ctx.dp(12), 0, 0) }
+        val clearBtn = Ui.button(
+            ctx,
+            getString(com.familyrecipes.android.R.string.family_like_clear_filter),
+            false
+        ) {
+            likedUserIds.clear()
+            likeMatchMode = "any"
+            scrollPosition = 0
+            renderSmartFilterStrip()
+            load()
+            dialog.dismiss()
+        }.apply {
+            minHeight = ctx.dp(44)
+            minimumHeight = ctx.dp(44)
+        }
+        val applyBtn = Ui.button(
+            ctx,
+            getString(com.familyrecipes.android.R.string.family_like_apply_btn),
+            true
+        ) {
+            likedUserIds.clear()
+            likedUserIds.addAll(pendingIds)
+            likeMatchMode = pendingMode
+            scrollPosition = 0
+            renderSmartFilterStrip()
+            load()
+            dialog.dismiss()
+        }.apply {
+            minHeight = ctx.dp(44)
+            minimumHeight = ctx.dp(44)
+        }
+        footer.addView(clearBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ctx.dp(6) })
+        footer.addView(applyBtn, LinearLayout.LayoutParams(0, -2, 1.3f))
+        root.addView(footer, LinearLayout.LayoutParams(-1, -2))
+
+        dialog.setContentView(root)
+        dialog.show()
     }
 
     private fun load(append: Boolean = false) {
@@ -649,7 +874,11 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                                     null,
                                     scope == "mine" && known,
                                     seed,
-                                    next, "", sources, taste, "", times, stocks, likedByUserId, scene))
+                                    next, "", sources, taste, "", times, stocks,
+                                    likedUserIds.singleOrNull(),
+                                    scene,
+                                    likedUserIdsCsv(),
+                                    likeMatchMode))
                     if (revision != generation || requestContext!=contextKey)
                         return@launch
                     if (!append) rows.clear()
@@ -778,7 +1007,9 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 gravity = android.view.Gravity.CENTER
                 setPadding(c.dp(24), c.dp(32), c.dp(24), c.dp(32))
             }
+            val isEmptyCommonIntersection = likedUserIds.size >= 2 && likeMatchMode == "all"
             val message = when {
+                isEmptyCommonIntersection -> getString(com.familyrecipes.android.R.string.family_like_empty_common)
                 scene == "fridge" -> getString(com.familyrecipes.android.R.string.recipe_empty_scene_fridge)
                 scene == "nostalgia" -> getString(com.familyrecipes.android.R.string.recipe_empty_scene_nostalgia)
                 sources == "created" -> getString(com.familyrecipes.android.R.string.recipe_empty_created)
@@ -790,16 +1021,28 @@ class RecipeListFragment : Fragment(), SearchableFragment {
                 setTextColor(Ui.muted)
                 setPadding(0, 0, 0, c.dp(12))
             })
+            if (isEmptyCommonIntersection) {
+                emptyBox.addView(
+                    Ui.pillButton(c, getString(com.familyrecipes.android.R.string.family_like_switch_to_any_btn)) {
+                        likeMatchMode = "any"
+                        scrollPosition = 0
+                        renderSmartFilterStrip()
+                        load()
+                    },
+                    LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = c.dp(8) }
+                )
+            }
             if (scene == "fridge" && !picking) {
                 emptyBox.addView(Ui.pillButton(c, getString(com.familyrecipes.android.R.string.recipe_empty_scene_fridge_btn)) {
                     (activity as? com.familyrecipes.android.ui.MainActivity)?.showPage("stock")
                 })
-            } else if (scene.isNotEmpty() || keyword.isNotEmpty() || sources.isNotEmpty() || likedByUserId != null) {
+            } else if (scene.isNotEmpty() || keyword.isNotEmpty() || sources.isNotEmpty() || likedUserIds.isNotEmpty()) {
                 emptyBox.addView(Ui.pillButton(c, getString(com.familyrecipes.android.R.string.recipe_empty_scene_reset_btn)) {
                     scene = ""
                     keyword = ""
                     sources = ""
-                    likedByUserId = null
+                    likedUserIds.clear()
+                    likeMatchMode = "any"
                     if (::search.isInitialized) search.setText("")
                     (activity as? com.familyrecipes.android.ui.MainActivity)?.setRecipeSearchQuery("")
                     renderSmartFilterStrip()

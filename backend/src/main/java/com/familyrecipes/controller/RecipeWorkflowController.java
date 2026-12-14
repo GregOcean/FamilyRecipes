@@ -34,6 +34,8 @@ public class RecipeWorkflowController {
       @RequestParam(defaultValue = "0") String seed,
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(required = false) Long likedByUserId,
+      @RequestParam(defaultValue = "") String likedByUserIds,
+      @RequestParam(defaultValue = "any") String likeMatchMode,
       HttpServletRequest r) {
     boolean english = "en".equals(TranslationService.language(r.getHeader("Accept-Language")));
     return Result.success(
@@ -56,6 +58,8 @@ public class RecipeWorkflowController {
             times,
             stocks,
             likedByUserId,
+            likedByUserIds,
+            likeMatchMode,
             scene,
             english));
   }
