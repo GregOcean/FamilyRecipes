@@ -16,6 +16,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equals(request.getMethod())) return true;
         String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean publicFeedbackSubmit = "POST".equals(request.getMethod()) && path.equals("/api/feedback");
+        boolean mediaFileRead = "GET".equals(request.getMethod()) && path.startsWith("/api/upload/files/");
         String header = request.getHeader("Authorization");
         if (header != null) {
             if (header.startsWith("Bearer ")) {
@@ -30,7 +31,19 @@ public class AuthInterceptor implements HandlerInterceptor {
                     return true;
                 }
             }
-            if (!publicFeedbackSubmit) return reject(response);
+            if (!publicFeedbackSubmit && !mediaFileRead) return reject(response);
+        } else if (mediaFileRead && request.getCookies() != null) {
+            // PWA / Web 端 <img src="/api/upload/files/..."> 无法附带 Authorization 头，
+            // 仅对只读图片资源接受同站 SameSite=Strict 的 fr_media_token Cookie 识别查看权限。
+            for (var cookie : request.getCookies()) {
+                if ("fr_media_token".equals(cookie.getName()) && cookie.getValue() != null) {
+                    var claims = jwtUtil.parseValidToken(cookie.getValue());
+                    if (claims != null) {
+                        request.setAttribute("userId", Long.parseLong(claims.getSubject()));
+                    }
+                    break;
+                }
+            }
         }
         boolean publicMealShare = path.matches("/api/public/meals/[0-9a-f]{32}")
             || path.matches("/api/public/meals/[0-9a-f]{32}/check");

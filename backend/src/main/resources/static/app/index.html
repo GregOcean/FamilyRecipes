@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#FFF9F2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="家肴">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="icon" href="/app-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="/app-logo.png">
+  <title>家肴 · FamilyRecipes</title>
+  <link rel="stylesheet" href="/app/style.css">
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- iOS Safari / 微信内打开时的智能主屏幕引导条 -->
+    <div id="installBanner" class="install-banner" hidden></div>
+
+    <!-- 顶栏：厨房切换 + 上下文搜索/视图切换 + 头像 -->
+    <header id="appHeader" class="app-header"></header>
+
+    <!-- 主内容视口 -->
+    <main id="appMain" class="app-main"></main>
+
+    <!-- 底栏：[ 菜谱 | 库存 | ＋ | 安排 | 消息 ] -->
+    <nav id="appNav" class="app-nav" aria-label="主导航"></nav>
+  </div>
+
+  <!-- 抽屉 / 底部面板 / 全屏详情层 -->
+  <div id="overlayRoot" class="overlay-root" hidden></div>
+  <div id="sheetRoot" class="sheet-root" hidden></div>
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <!-- 隐藏的相机/相册输入控件（供 iPhone 拍小票、传封面、传常备包装图调用） -->
+  <input id="hiddenCameraInput" type="file" accept="image/*" capture="environment" hidden>
+  <input id="hiddenGalleryInput" type="file" accept="image/*" hidden>
+
+  <script type="module" src="/app/main.js"></script>
+</body>
+</html>
