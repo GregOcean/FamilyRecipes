@@ -12,9 +12,9 @@
     <string name="link_note_add">Add note</string>
     <string name="link_note_edit">Edit note</string>
 
-    <string name="restaurant_links_title">Restaurant / delivery links</string>
-    <string name="restaurant_links_privacy_short">Visible only to you, friends &amp; group members — never public</string>
-    <string name="restaurant_links_privacy_edit">Visible only to you, friends, and group members; never exposed when the recipe is public</string>
+    <string name="restaurant_links_title">Shop, restaurant &amp; delivery links</string>
+    <string name="restaurant_links_privacy_short">Hidden in public catalog; visible to you, family/friends &amp; active shares</string>
+    <string name="restaurant_links_privacy_edit">Hidden in the public catalog; shown in full to you, family/friends, and anyone you actively share this recipe with</string>
     <string name="restaurant_link_add_btn">Add restaurant or delivery link</string>
     <string name="restaurant_link_dialog_title">Add restaurant / delivery link</string>
     <string name="restaurant_link_edit_title">Edit restaurant / delivery link</string>

@@ -26,19 +26,25 @@ public class RecipeAccessService {
         this.groups = groups;
     }
 
+    void setRecipeMapper(RecipeMapper recipes) {
+        this.recipes = recipes;
+    }
+
     public void requireRead(Long id, Long userId) {
         if (!recipes.isVisible(id, userId)) throw new ApiException(404, "菜谱不存在");
     }
 
     /**
-     * 外部饭店/外卖链接永不公开：仅创建者本人、创建者的好友、以及与创建者同群的成员可见。
+     * 店铺/饭店/外卖链接不在「公开菜谱广场」对陌生人裸露；
+     * 但创建者本人、好友、同群成员，以及通过主动分享（发给好友/发到群聊/菜单分享）获得该菜谱的用户均可查看完整内容。
      */
     public boolean canViewRestaurantLinks(Recipe recipe, Long viewerId) {
         if (recipe == null || viewerId == null || recipe.getCreatorId() == null) return false;
         Long creatorId = recipe.getCreatorId();
         if (viewerId.equals(creatorId)) return true;
         if (friendships != null && friendships.isFriend(creatorId, viewerId)) return true;
-        return groups != null && groups.sharesAnyGroup(creatorId, viewerId);
+        if (groups != null && groups.sharesAnyGroup(creatorId, viewerId)) return true;
+        return recipe.getId() != null && recipes != null && recipes.isActivelySharedTo(recipe.getId(), viewerId);
     }
     public Recipe requireEdit(Long id, Long userId) {
         Recipe recipe = recipes.lockById(id);

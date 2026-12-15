@@ -29,6 +29,10 @@ public interface RecipeMapper {
     @Select("SELECT COUNT(*) > 0 FROM recipe r WHERE r.id = #{id} AND " + VISIBLE)
     boolean isVisible(@Param("id") Long id, @Param("viewerId") Long viewerId);
 
+    @Select("SELECT COUNT(*) > 0 FROM recipe r WHERE r.id = #{id} AND r.deleted_at IS NULL AND ("
+        + MEAL_SHARED + " OR " + CHAT_SHARED + " OR " + USER_SHARED + ")")
+    boolean isActivelySharedTo(@Param("id") Long id, @Param("viewerId") Long viewerId);
+
     @Select("SELECT r.* FROM user_favorite f JOIN recipe r ON r.id=f.recipe_id "
         + "WHERE f.user_id=#{userId} AND " + VISIBLE
         + " ORDER BY f.created_at DESC,f.id DESC LIMIT 50")

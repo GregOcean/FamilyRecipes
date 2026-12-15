@@ -46,9 +46,24 @@ public class PublicRecipeController {
     return image(service.stepImage(token, number));
   }
 
+  @GetMapping("/public/recipes/{token}/images/{index}")
+  public ResponseEntity<Resource> galleryImage(
+      @PathVariable String token, @PathVariable int index) {
+    return image(service.galleryImage(token, index));
+  }
+
   private ResponseEntity<Resource> image(Path path) {
+    String lower = path.getFileName() == null ? "" : path.getFileName().toString().toLowerCase();
+    MediaType type =
+        lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+            ? MediaType.IMAGE_JPEG
+            : lower.endsWith(".gif")
+                ? MediaType.IMAGE_GIF
+                : lower.endsWith(".webp")
+                    ? MediaType.parseMediaType("image/webp")
+                    : MediaType.IMAGE_PNG;
     return ResponseEntity.ok()
-        .contentType(MediaType.IMAGE_PNG)
+        .contentType(type)
         .header("X-Content-Type-Options", "nosniff")
         .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())
         .body(new FileSystemResource(path));

@@ -4,6 +4,7 @@ import com.familyrecipes.common.ApiException;
 import com.familyrecipes.entity.Recipe;
 import com.familyrecipes.mapper.FriendshipMapper;
 import com.familyrecipes.mapper.GroupChatMapper;
+import com.familyrecipes.mapper.RecipeMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -39,7 +40,9 @@ class RecipeAccessServiceTest {
     void restaurantLinksAreHiddenFromPublicAndStrangersEvenWhenRecipeIsPublic() {
         FriendshipMapper friendships = Mockito.mock(FriendshipMapper.class);
         GroupChatMapper groups = Mockito.mock(GroupChatMapper.class);
+        RecipeMapper recipeMapper = Mockito.mock(RecipeMapper.class);
         access.setSocialMappers(friendships, groups);
+        access.setRecipeMapper(recipeMapper);
 
         Recipe publicRecipe = new Recipe();
         publicRecipe.setId(10L);
@@ -48,8 +51,10 @@ class RecipeAccessServiceTest {
 
         when(friendships.isFriend(100L, 200L)).thenReturn(true);
         when(groups.sharesAnyGroup(100L, 300L)).thenReturn(true);
+        when(recipeMapper.isActivelySharedTo(10L, 400L)).thenReturn(true);
         when(friendships.isFriend(100L, 999L)).thenReturn(false);
         when(groups.sharesAnyGroup(100L, 999L)).thenReturn(false);
+        when(recipeMapper.isActivelySharedTo(10L, 999L)).thenReturn(false);
 
         // Anonymous viewer cannot see restaurant links on public recipe
         assertFalse(access.canViewRestaurantLinks(publicRecipe, null));
@@ -61,5 +66,7 @@ class RecipeAccessServiceTest {
         assertTrue(access.canViewRestaurantLinks(publicRecipe, 200L));
         // Common group member can see
         assertTrue(access.canViewRestaurantLinks(publicRecipe, 300L));
+        // User who received the recipe via active share (direct/chat/meal share) can see
+        assertTrue(access.canViewRestaurantLinks(publicRecipe, 400L));
     }
 }

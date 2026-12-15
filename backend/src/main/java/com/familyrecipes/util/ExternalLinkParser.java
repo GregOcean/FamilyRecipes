@@ -183,6 +183,13 @@ public class ExternalLinkParser {
             {"美团","meituan.com","meituan.net"},
             {"大众点评","dianping.com","dpurl.cn"},
             {"饿了么","ele.me"},
+            {"淘宝","taobao.com","tb.cn"},
+            {"天猫","tmall.com"},
+            {"京东","jd.com","3.cn"},
+            {"拼多多","pinduoduo.com","yangkeduo.com"},
+            {"高德地图","amap.com"},
+            {"盒马","freshhema.com"},
+            {"山姆","samsclub.cn"},
             {"Uber Eats","ubereats.com"},
             {"DoorDash","doordash.com"},
             {"Yelp","yelp.com"}

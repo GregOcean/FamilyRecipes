@@ -663,7 +663,7 @@ export async function openRecipeDetail(recipeId, onChanged) {
       const restLinks = r.restaurant_links || [];
       if (restLinks.length) {
         body.appendChild(el('div', { className: 'paper-card' },
-          el('strong', { style: { display: 'block', fontSize: '15.5px', marginBottom: '4px' } }, t('🏪 私藏宝藏馆子（仅好友与家人可见）', '🏪 Private Restaurant Links')),
+          el('strong', { style: { display: 'block', fontSize: '15.5px', marginBottom: '4px' } }, t('🏪 店铺 / 饭店 / 外卖链接（公开广场隐藏，主动分享可见）', '🏪 Shop & Restaurant Links (hidden in public catalog, shown on share)')),
           ...restLinks.map(lk => el('a', {
             href: lk.url, target: '_blank', rel: 'noopener noreferrer',
             style: { display: 'block', padding: '7px 0', color: 'var(--primary-dark)', textDecoration: 'none', borderBottom: '1px solid var(--outline-soft)' }

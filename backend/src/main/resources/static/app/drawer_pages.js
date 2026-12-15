@@ -791,8 +791,8 @@ export function openSettingsPage(onSessionChanged) {
         onClick: () => openChangePasswordSheet()
       }, '🔒 ' + t('修改登录密码', 'Change Password')) : null,
       el('div', { className: 'muted', style: { fontSize: '12px', lineHeight: '1.6', marginTop: '6px' } },
-        t('家肴 FamilyRecipes v1.3.2 · 核心菜谱、共享厨房与协作菜单完全免费无上限；云端 AI 识图与菜谱文字整理设有每日免费硬上限（每日最多 8 次或 50,000 Tokens，含最多 3 次拍图识别，次日 00:00 自动重置）。',
-          'FamilyRecipes v1.3.2 · Core recipes, shared kitchens & meal collaboration are free with no cap. Cloud AI helpers include a daily free hard cap (up to 8 calls or 50,000 tokens/day, resetting at midnight).'))
+        t('家肴 FamilyRecipes v1.3.3 · 核心菜谱、共享厨房与协作菜单完全免费无上限；云端 AI 识图与菜谱文字整理设有每日免费硬上限（每日最多 8 次或 50,000 Tokens，含最多 3 次拍图识别，次日 00:00 自动重置）。',
+          'FamilyRecipes v1.3.3 · Core recipes, shared kitchens & meal collaboration are free with no cap. Cloud AI helpers include a daily free hard cap (up to 8 calls or 50,000 tokens/day, resetting at midnight).'))
     );
 
     body.append(

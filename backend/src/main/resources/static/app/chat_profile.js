@@ -646,7 +646,7 @@ export async function renderProfileTab(container, { onSessionChanged } = {}) {
       }, false, true)
     ),
     el('div', { className: 'muted', style: { textAlign: 'center', fontSize: '12px', padding: '8px 16px 24px' } },
-      '家肴 FamilyRecipes Web/iOS PWA · v1.3.2')
+      '家肴 FamilyRecipes Web/iOS PWA · v1.3.3')
   );
 
   // 异步拉取数量统计

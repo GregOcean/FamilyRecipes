@@ -12,9 +12,9 @@
     <string name="link_note_add">添加备注</string>
     <string name="link_note_edit">修改备注</string>
 
-    <string name="restaurant_links_title">饭店 / 外卖链接</string>
-    <string name="restaurant_links_privacy_short">仅自己、好友及同群成员可见，公开菜谱不展示</string>
-    <string name="restaurant_links_privacy_edit">仅自己、好友及同群成员可见，菜谱设为公开时不会公开此部分</string>
+    <string name="restaurant_links_title">饭店 / 外卖 / 店铺链接</string>
+    <string name="restaurant_links_privacy_short">公开菜谱广场不展示；自己、家人好友及主动分享均可见</string>
+    <string name="restaurant_links_privacy_edit">公开菜谱广场不会公开此部分；自己、家人好友查看及主动分享出去时会完整展示</string>
     <string name="restaurant_link_add_btn">添加饭店或外卖菜品链接</string>
     <string name="restaurant_link_dialog_title">添加饭店 / 外卖链接</string>
     <string name="restaurant_link_edit_title">编辑饭店 / 外卖链接</string>

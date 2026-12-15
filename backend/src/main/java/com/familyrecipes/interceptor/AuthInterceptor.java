@@ -53,7 +53,8 @@ public class AuthInterceptor implements HandlerInterceptor {
         boolean publicRecipeShare = "GET".equals(request.getMethod()) && (
             path.matches("/api/public/recipes/[0-9a-f]{32}")
             || path.matches("/api/public/recipes/[0-9a-f]{32}/cover")
-            || path.matches("/api/public/recipes/[0-9a-f]{32}/steps/[0-9]+"));
+            || path.matches("/api/public/recipes/[0-9a-f]{32}/steps/[0-9]+")
+            || path.matches("/api/public/recipes/[0-9a-f]{32}/images/[0-9]+"));
         boolean publicRead = "GET".equals(request.getMethod()) && (
             path.equals("/api/recipes/cuisines/tree") || path.equals("/api/recipes/browse") || path.equals("/api/recipes/search") ||
             path.equals("/api/recipes/search-hints") || path.matches("/api/recipes/[0-9]+") ||
