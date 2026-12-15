@@ -503,4 +503,22 @@ Open to see the brand, notes and photos
     <string name="similar_adapt_banner">📋 Copy-editing from “%1$s” (saves as your own recipe in current kitchen)</string>
     <string name="chat_send_photo">Photos</string>
     <string name="chat_take_photo">Camera</string>
+    <string name="staple_purchase_links_title">🛒 Shop, Delivery &amp; Online Links</string>
+    <string name="staple_purchase_links_opt">Shop, Delivery &amp; Online Links (optional)</string>
+    <string name="staple_purchase_links_desc">Save online store or delivery links so family can reorder the exact item in one tap</string>
+    <string name="staple_purchase_links_empty">No purchase links added</string>
+    <string name="staple_purchase_link_add">Add shop / delivery / online link</string>
+    <string name="staple_purchase_link_edit">Edit purchase link</string>
+    <string name="staple_purchase_link_url_label">Share text or URL (http/https) *</string>
+    <string name="staple_purchase_link_url_hint">Paste online shop / delivery share text or http(s) URL</string>
+    <string name="staple_purchase_link_title_label">Shop or item title (optional)</string>
+    <string name="staple_purchase_link_title_hint">e.g. Official Store · 500ml bottle</string>
+    <string name="staple_purchase_link_notes_label">Buying notes (optional)</string>
+    <string name="staple_purchase_link_notes_hint">e.g. glass bottle, 2-pack</string>
+    <string name="staple_purchase_link_open">Open link</string>
+    <string name="staple_purchase_link_copy">Copy URL</string>
+    <string name="staple_purchase_link_copied">Purchase link copied</string>
+    <string name="staple_purchase_link_remove">Remove</string>
+    <string name="staple_purchase_link_limit">Up to 20 purchase links allowed</string>
+    <string name="staple_purchase_link_inline_count">🛒 %1$d buy link(s)</string>
 </resources>

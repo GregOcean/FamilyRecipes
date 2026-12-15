@@ -35,6 +35,7 @@ public class PublicStapleService {
   public static class PublicStaple {
     public String name, brand, notes, kitchenName;
     public List<String> images;
+    public List<StapleService.PurchaseLink> purchaseLinks;
   }
 
   @Transactional
@@ -79,6 +80,15 @@ public class PublicStapleService {
               view.notes = rs.getString("notes");
               view.kitchenName = rs.getString("kitchen_name");
               view.images = publicImages(token, readImages(rs.getString("images")));
+              String rawLinks = null;
+              var meta = rs.getMetaData();
+              for (int i = 1; i <= meta.getColumnCount(); i++) {
+                if ("purchase_links".equalsIgnoreCase(meta.getColumnLabel(i))) {
+                  rawLinks = rs.getString(i);
+                  break;
+                }
+              }
+              view.purchaseLinks = StapleService.parsePurchaseLinksJson(json, rawLinks);
               return view;
             },
             token);

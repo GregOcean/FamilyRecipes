@@ -463,6 +463,8 @@ export async function openStapleDetail(stapleId, onChanged) {
         }).catch(() => {});
       }
 
+      const purchaseLinks = (s.purchase_links || s.purchaseLinks || []).filter(l => l && l.url);
+
       body.replaceChildren(
         el('div', { className: 'paper-card', style: { background: 'var(--pale)', color: 'var(--primary-dark)', fontSize: '12.5px', fontWeight: '700' } },
           t('★ 厨房常备档案 · 记录常买同款，方便家人照图回购或一键补入库存', '★ Kitchen Staple Profile · Keep exact brands & photos for easy restocking')
@@ -479,6 +481,35 @@ export async function openStapleDetail(stapleId, onChanged) {
           el('div', { className: 'field-label' }, t('用途与购买备注', 'Usage & Buying Notes')),
           el('div', { className: 'field-desc' }, t('常买渠道、用途区别或回购提醒', 'Where to buy or cooking tips')),
           el('div', { style: { fontSize: '15.5px', whiteSpace: 'pre-wrap', color: s.notes ? 'var(--ink)' : 'var(--muted)' } }, s.notes || t('未填写用途与购买备注', 'No notes'))
+        ),
+        el('div', { className: 'paper-card' },
+          el('div', { className: 'field-label', style: { marginTop: '0' } }, t('🛒 外卖 / 店铺 / 网购链接', '🛒 Shop, Delivery & Online Links')),
+          el('div', { className: 'field-desc', style: { marginBottom: '8px' } }, t('保存常买店铺或商品链接，缺货时一键直达回购同款', 'Direct links to reorder the exact item')),
+          purchaseLinks.length
+            ? el('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                ...purchaseLinks.map(lk => el('a', {
+                  href: lk.url,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  style: {
+                    display: 'block',
+                    textDecoration: 'none',
+                    color: 'var(--ink)',
+                    background: 'var(--surface-alt)',
+                    border: '1px solid var(--outline-soft)',
+                    borderRadius: '12px',
+                    padding: '9px 11px'
+                  }
+                },
+                  el('div', { className: 'row-between' },
+                    el('strong', { style: { fontSize: '14.5px', color: 'var(--primary-dark)' } }, `🏪 ${lk.title || lk.url} ↗`),
+                    lk.source ? el('span', { className: 'chip', style: { padding: '2px 8px', fontSize: '11px' } }, lk.source) : null
+                  ),
+                  lk.notes ? el('div', { style: { fontSize: '12.5px', marginTop: '4px', whiteSpace: 'pre-wrap' } }, lk.notes) : null,
+                  el('div', { className: 'muted', style: { fontSize: '11.5px', marginTop: '3px', wordBreak: 'break-all' } }, lk.url)
+                ))
+              )
+            : el('div', { className: 'muted', style: { fontSize: '14px' } }, t('未添加购买链接（点击右上角“编辑”可粘贴淘宝/京东/美团/山姆/盒马链接）', 'No purchase links added yet'))
         ),
         (s.images || []).length ? el('div', { className: 'paper-card' },
           el('div', { className: 'field-label', style: { marginTop: '0', marginBottom: '8px' } }, t('包装与实物照片（点击可看完整大图）', 'Package Photos (tap to zoom)')),
@@ -529,11 +560,106 @@ export async function openStapleDetail(stapleId, onChanged) {
 
 export function openStapleEditor(existing, onSaved) {
   let images = [...(existing?.images || [])];
+  let purchaseLinks = [...(existing?.purchase_links || existing?.purchaseLinks || [])].map(l => ({
+    title: l.title || '',
+    url: l.url || '',
+    source: l.source || '',
+    notes: l.notes || ''
+  }));
   openOverlay(existing?.id ? t('编辑常用品', 'Edit Staple') : t('新增常用品', 'New Staple'), (body, close, head) => {
     const nameInp = el('input', { className: 'field-input', value: existing?.name || '', placeholder: t('例如：头道生抽、五常大米、无盐黄油', 'e.g. Light soy sauce, Unsalted butter') });
     const brandInp = el('input', { className: 'field-input', value: existing?.brand || '', placeholder: t('例如：千禾御藏 180天 500ml', 'e.g. Kikkoman 500ml') });
     const notesInp = el('textarea', { className: 'field-textarea', value: existing?.notes || '', placeholder: t('例如：山姆/盒马常买，炒菜提鲜用这款，别买成老抽', 'Where to buy & notes') });
+    const linksHost = el('div');
     const photosHost = el('div');
+
+    const openLinkModal = (editIdx = -1) => {
+      const cur = editIdx >= 0 ? purchaseLinks[editIdx] : null;
+      openSheet((panel, closeSheet) => {
+        const rawUrlInp = el('textarea', {
+          className: 'field-textarea',
+          value: cur?.url || '',
+          placeholder: t('直接粘贴淘宝/天猫/京东/拼多多/美团/盒马/山姆/点评分享文本或 http(s) 链接', 'Paste shop/delivery share text or http(s) URL')
+        });
+        const titleInp = el('input', {
+          className: 'field-input',
+          value: cur?.title || '',
+          placeholder: t('店铺或商品名称（可留空自动提取）', 'Shop or item title (optional)')
+        });
+        const linkNoteInp = el('input', {
+          className: 'field-input',
+          value: cur?.notes || '',
+          placeholder: t('备注（选填，如：买500ml玻璃瓶装 / 满2件包邮）', 'Notes (optional, e.g. 500ml glass bottle)')
+        });
+        panel.append(
+          el('strong', { style: { fontSize: '17px', display: 'block', marginBottom: '8px' } },
+            editIdx >= 0 ? t('编辑购买链接', 'Edit Purchase Link') : t('添加外卖 / 店铺 / 网购链接', 'Add Purchase Link')),
+          el('label', { className: 'field-label' }, t('分享口令文本或网址 *', 'Share Text or URL *')),
+          rawUrlInp,
+          el('label', { className: 'field-label' }, t('链接标题（选填）', 'Title (optional)')),
+          titleInp,
+          el('label', { className: 'field-label' }, t('规格/回购备注（选填）', 'Notes (optional)')),
+          linkNoteInp,
+          el('button', {
+            className: 'btn primary',
+            style: { width: '100%', marginTop: '12px' },
+            onClick: () => {
+              const raw = rawUrlInp.value.trim();
+              const m = raw.match(/https?:\/\/[^\s<>"，。！？；（）]+/i);
+              if (!m) {
+                toast(t('请粘贴包含 http:// 或 https:// 的有效链接', 'Please enter a valid http(s) URL'));
+                return;
+              }
+              const cleanUrl = m[0].replace(/[.,!;:）)]+$/, '');
+              let autoTitle = titleInp.value.trim();
+              if (!autoTitle) {
+                const rest = raw.replace(m[0], '').replace(/[【】\[\]「」]/g, ' ').trim();
+                autoTitle = rest ? rest.split(/\n/)[0].trim().slice(0, 80) : (nameInp.value.trim() || cleanUrl);
+              }
+              const entry = {
+                title: autoTitle,
+                url: cleanUrl,
+                source: cur?.source || '',
+                notes: linkNoteInp.value.trim()
+              };
+              if (editIdx >= 0) purchaseLinks[editIdx] = entry;
+              else purchaseLinks.push(entry);
+              drawLinks();
+              closeSheet();
+            }
+          }, t('确定', 'Done'))
+        );
+      });
+    };
+
+    const drawLinks = () => {
+      linksHost.replaceChildren(
+        ...purchaseLinks.map((lk, idx) => el('div', {
+          style: {
+            background: 'var(--surface-alt)',
+            border: '1px solid var(--outline-soft)',
+            borderRadius: '12px',
+            padding: '8px 10px',
+            marginBottom: '8px'
+          }
+        },
+          el('div', { className: 'row-between' },
+            el('strong', { style: { fontSize: '14px' } }, `🏪 ${lk.title || lk.url}`),
+            el('div', { style: { display: 'flex', gap: '4px' } },
+              el('button', { className: 'btn sm', onClick: () => openLinkModal(idx) }, t('编辑', 'Edit')),
+              el('button', { className: 'btn sm danger', onClick: () => { purchaseLinks.splice(idx, 1); drawLinks(); } }, t('移除', 'Remove'))
+            )
+          ),
+          lk.notes ? el('div', { className: 'muted', style: { fontSize: '12px', marginTop: '2px' } }, lk.notes) : null,
+          el('div', { className: 'muted', style: { fontSize: '11.5px', marginTop: '2px', wordBreak: 'break-all' } }, lk.url)
+        )),
+        purchaseLinks.length < 20 ? el('button', {
+          className: 'btn sm',
+          onClick: () => openLinkModal(-1)
+        }, t('＋ 添加外卖 / 店铺 / 网购链接', '＋ Add shop / online link')) : null
+      );
+    };
+    drawLinks();
 
     const drawPhotos = () => {
       photosHost.replaceChildren(
@@ -581,6 +707,7 @@ export function openStapleEditor(existing, onSaved) {
               brand: brandInp.value.trim(),
               notes: notesInp.value.trim(),
               images,
+              purchase_links: purchaseLinks,
             }
           });
           toast(t('常备用品已保存！', 'Staple saved!'));
@@ -599,6 +726,9 @@ export function openStapleEditor(existing, onSaved) {
         el('div', { className: 'field-desc' }, t('认准的品牌、系列或净含量规格', 'Preferred brand or package size')), brandInp,
         el('label', { className: 'field-label' }, t('用途与购买备注', 'Usage & Buying Notes')),
         el('div', { className: 'field-desc' }, t('常买渠道、用途区别或回购提醒', 'Where to buy or cooking tips')), notesInp,
+        el('label', { className: 'field-label' }, t('外卖 / 店铺 / 网购链接（选填）', 'Shop, Delivery & Online Links (optional)')),
+        el('div', { className: 'field-desc' }, t('可直接粘贴淘宝/京东/拼多多/美团/山姆/盒马分享文本或链接', 'Paste Taobao/JD/delivery share text or URL')),
+        linksHost,
         el('label', { className: 'field-label' }, t('包装与实物照片 *（最多6张）', 'Package Photos * (up to 6)')),
         el('div', { className: 'field-desc' }, t('拍一张正面包装或瓶身，家人买菜时一眼就能对上', 'Snap the front label so family can spot it easily')),
         photosHost

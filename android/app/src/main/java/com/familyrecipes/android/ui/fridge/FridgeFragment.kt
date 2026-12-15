@@ -462,7 +462,10 @@ class FridgeFragment : Fragment(), SearchableFragment {
         val filtered = if (q.isEmpty()) allStaples else allStaples.filter {
             it.name.contains(q, ignoreCase = true) ||
                 it.brand.contains(q, ignoreCase = true) ||
-                it.notes.contains(q, ignoreCase = true)
+                it.notes.contains(q, ignoreCase = true) ||
+                it.purchaseLinks.orEmpty().any { lk ->
+                    lk.title.contains(q, ignoreCase = true) || lk.notes.orEmpty().contains(q, ignoreCase = true)
+                }
         }
         binding.tvInventoryEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         if (filtered.isEmpty()) {
@@ -532,6 +535,15 @@ class FridgeFragment : Fragment(), SearchableFragment {
                     setTextColor(Ui.muted)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
+                })
+            }
+            val linkCount = s.purchaseLinks.orEmpty().size
+            if (linkCount > 0) {
+                info.addView(TextView(ctx).apply {
+                    text = getString(R.string.staple_purchase_link_inline_count, linkCount)
+                    textSize = 11f
+                    setTextColor(Ui.blue)
+                    maxLines = 1
                 })
             }
             card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))

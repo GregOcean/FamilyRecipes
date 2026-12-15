@@ -535,7 +535,24 @@ data class RecipeComment(
 )
 
 
-data class KitchenStaple(val id:Long?=null,@SerializedName("kitchen_id") val kitchenId:Long?,val name:String="",val brand:String="",val notes:String="",@SerializedName("ingredient_id") val ingredientId:Long?=null,val images:List<String> = emptyList(),val editable:Boolean=true)
+data class StaplePurchaseLink(
+    val title: String = "",
+    val url: String = "",
+    val source: String? = null,
+    val notes: String? = null
+)
+
+data class KitchenStaple(
+    val id: Long? = null,
+    @SerializedName("kitchen_id") val kitchenId: Long?,
+    val name: String = "",
+    val brand: String = "",
+    val notes: String = "",
+    @SerializedName("ingredient_id") val ingredientId: Long? = null,
+    val images: List<String> = emptyList(),
+    val editable: Boolean = true,
+    @SerializedName("purchase_links") val purchaseLinks: List<StaplePurchaseLink>? = null
+)
 data class StapleMatch(val id:Long,@SerializedName("ingredient_id") val ingredientId:Long?=null,val name:String="",val brand:String="",val image:String?=null)
 
 /** 成就徽章 */

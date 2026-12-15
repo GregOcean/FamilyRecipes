@@ -28,6 +28,7 @@ public class BackupExportService {
     private static final int THUMB_WIDTH = 360;
 
     @Autowired private JdbcTemplate db;
+    @Autowired private com.fasterxml.jackson.databind.ObjectMapper json;
     @Value("${file.upload-dir}") private String uploadDir;
     @Value("${file.base-url}") private String baseUrl;
 
@@ -78,7 +79,7 @@ public class BackupExportService {
                 "JOIN user u ON u.id=gm.user_id WHERE gm.group_id IN (SELECT group_id FROM group_member WHERE user_id=?) ORDER BY gm.group_id,gm.id", userId)
             .forEach(row -> groupMembers.computeIfAbsent(((Number) row.get("group_id")).longValue(), k -> new ArrayList<>()).add(str(row.get("name"))));
         List<Map<String, Object>> staples = db.queryForList(
-                "SELECT s.name,s.brand,s.notes,s.updated_at,k.name AS kitchen FROM kitchen_staple s JOIN kitchen k ON k.id=s.kitchen_id " +
+                "SELECT s.name,s.brand,s.notes,s.purchase_links,s.updated_at,k.name AS kitchen FROM kitchen_staple s JOIN kitchen k ON k.id=s.kitchen_id " +
                 "WHERE s.deleted=FALSE AND k.group_id IN (SELECT group_id FROM group_member WHERE user_id=?) ORDER BY s.id", userId);
         List<Map<String, Object>> cooking = db.queryForList(
                 "SELECT r.name,h.cooked_at,h.rating,h.notes FROM cooking_history h JOIN recipe r ON r.id=h.recipe_id " +
@@ -198,6 +199,11 @@ public class BackupExportService {
             b.append("<p>").append(esc(str(s.get("name"))));
             if (!str(s.get("brand")).isEmpty()) b.append(" <span class=\"muted\">").append(esc(str(s.get("brand")))).append("</span>");
             if (!str(s.get("notes")).isEmpty()) b.append(" — ").append(esc(str(s.get("notes"))));
+            var pLinks = StapleService.parsePurchaseLinksJson(json, str(s.get("purchase_links")));
+            for (var pl : pLinks) {
+                b.append("<br>· <a href=\"").append(esc(pl.url())).append("\">").append(esc(pl.title())).append("</a>");
+                if (pl.notes() != null && !pl.notes().isBlank()) b.append(" <span class=\"muted\">(").append(esc(pl.notes())).append(")</span>");
+            }
             b.append("</p>");
         }
         b.append("</div>");

@@ -506,4 +506,22 @@
     <string name="similar_adapt_banner">📋 正在基于「%1$s」Copy 改编（保存后将作为你的新菜谱存入当前厨房）</string>
     <string name="chat_send_photo">相册图片</string>
     <string name="chat_take_photo">拍照发送</string>
+    <string name="staple_purchase_links_title">🛒 外卖 / 店铺 / 网购链接</string>
+    <string name="staple_purchase_links_opt">外卖 / 店铺 / 网购链接（选填）</string>
+    <string name="staple_purchase_links_desc">保存常买网店、闪购或线下店铺链接，用完一键直达回购同款</string>
+    <string name="staple_purchase_links_empty">未添加购买链接</string>
+    <string name="staple_purchase_link_add">添加外卖 / 店铺 / 网购链接</string>
+    <string name="staple_purchase_link_edit">编辑购买链接</string>
+    <string name="staple_purchase_link_url_label">分享口令文本或网址（含 http/https） *</string>
+    <string name="staple_purchase_link_url_hint">直接粘贴淘宝/天猫/京东/拼多多/美团/盒马/山姆/点评分享文本或网址</string>
+    <string name="staple_purchase_link_title_label">店铺或商品名称（可留空自动提取）</string>
+    <string name="staple_purchase_link_title_hint">如：天猫超市 · 千禾御藏180天 500ml</string>
+    <string name="staple_purchase_link_notes_label">规格 / 回购备注（选填）</string>
+    <string name="staple_purchase_link_notes_hint">如：买玻璃瓶装、满2件包邮</string>
+    <string name="staple_purchase_link_open">打开购买</string>
+    <string name="staple_purchase_link_copy">复制链接</string>
+    <string name="staple_purchase_link_copied">已复制购买链接</string>
+    <string name="staple_purchase_link_remove">移除</string>
+    <string name="staple_purchase_link_limit">最多添加 20 条购买链接</string>
+    <string name="staple_purchase_link_inline_count">🛒 %1$d 个购买链接</string>
 </resources>

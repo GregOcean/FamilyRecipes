@@ -18,12 +18,19 @@ header{display:flex;align-items:center;gap:11px;padding:2px 4px 16px}
 .eyebrow{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.08em}
 h1{font-size:clamp(29px,8vw,42px);line-height:1.16;letter-spacing:-.8px;margin:8px 0 8px}
 .brandline{color:var(--muted);font-size:14px}
-.photo{margin:18px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--pale)}
-.photo img{width:100%;display:block;max-height:520px;object-fit:cover}
+.photo{margin:18px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#F3E6D3}
+.photo img{width:100%;display:block;max-height:520px;object-fit:contain;margin:auto}
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.gallery .photo{margin:0;border-radius:14px}.gallery .photo img{height:160px}
+.gallery .photo{margin:0;border-radius:14px}.gallery .photo img{height:180px;object-fit:contain}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin:14px 0}
 .card h2{font-size:16px;margin:0 0 8px;color:var(--accent-dark)}
+.links{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.link-item{display:block;text-decoration:none;color:inherit;background:#FFFDF8;border:1px solid #E3CEB4;border-radius:15px;padding:11px 13px}
+.link-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.link-title{font-weight:750;font-size:15.5px;word-break:break-word}
+.link-badge{flex:none;background:var(--pale);color:var(--accent-dark);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:750}
+.link-notes{margin-top:4px;font-size:13.5px;color:var(--ink);white-space:pre-wrap}
+.link-url{margin-top:3px;font-size:12px;color:var(--muted);word-break:break-all}
 .notes{white-space:pre-wrap;font-size:17px}.empty{color:var(--muted)}
 .hint{background:var(--pale);border:1px solid var(--line);border-radius:16px;padding:13px 15px;color:#7A4B32;font-size:13px;margin-top:14px}
 footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
@@ -45,14 +52,16 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
 <script>
 const copy={
  zh:{sub:'家里的厨房常用品',eyebrow:'厨房常用品档案',fallbackName:'这件常用品',about:'用途与购买备注',
+  shopLinks:'🛒 外卖 / 店铺 / 网购链接',
   labelBrand:'品牌与规格：',labelKitchen:'所属厨房：',emptyBrand:'未填写',
-  hint:'这是家里常备认准的食材或调料。点开图片可以长按保存，买菜时照着品牌与包装认准同款。',
+  hint:'这是家里常备认准的食材或调料。点开图片可以长按保存，买菜或网购时照着品牌、包装与链接直接回购同款。',
   footer:'来自 Family Recipes · 不用注册也能查看',loading:'正在打开这件常用品…',
   errorTitle:'这件常用品打不开',incomplete:'这个分享链接不完整，请让家里人重新发一次。',
   notFound:'常用品不存在',retry:'重新加载',translating:'正在翻译…',unavailable:'暂时无法提供翻译，先显示原文。'},
  en:{sub:'Pantry staples from our kitchen',eyebrow:'KITCHEN STAPLE PROFILE',fallbackName:'This staple',about:'Usage & Buying Notes',
+  shopLinks:'🛒 Shop, Delivery & Online Links',
   labelBrand:'Brand & Size: ',labelKitchen:'Kitchen: ',emptyBrand:'Not specified',
-  hint:'A staple kept in our kitchen. Long-press a photo to save it and match the exact brand & package when shopping.',
+  hint:'A staple kept in our kitchen. Long-press a photo or tap a shop link to reorder the exact brand & package.',
   footer:'From Family Recipes · No account needed',loading:'Opening this staple…',
   errorTitle:'This staple can’t open',incomplete:'This share link is incomplete. Ask the family to send it again.',
   notFound:'This staple was not found',retry:'Reload',translating:'Translating…',unavailable:'Translation is unavailable right now. Showing the original.'}
@@ -117,6 +126,26 @@ function render(data){
     const card=el('section','card');
     card.appendChild(el('h2',null,t('about')));
     card.appendChild(el('div','notes',notes));
+    content.appendChild(card);
+  }
+
+  const links=(data.purchase_links||data.purchaseLinks||[]).filter(l=>l&&/^https?:\/\//i.test(l.url||''));
+  if(links.length){
+    const card=el('section','card');
+    card.appendChild(el('h2',null,t('shopLinks')));
+    const list=el('div','links');
+    links.forEach(lk=>{
+      const a=el('a','link-item');
+      a.href=lk.url;a.target='_blank';a.rel='noopener noreferrer';
+      const head=el('div','link-head');
+      head.appendChild(el('span','link-title','🏪 '+(lk.title||lk.url)+' ↗'));
+      if(lk.source)head.appendChild(el('span','link-badge',lk.source));
+      a.appendChild(head);
+      if((lk.notes||'').trim())a.appendChild(el('div','link-notes',lk.notes.trim()));
+      a.appendChild(el('div','link-url',lk.url));
+      list.appendChild(a);
+    });
+    card.appendChild(list);
     content.appendChild(card);
   }
 

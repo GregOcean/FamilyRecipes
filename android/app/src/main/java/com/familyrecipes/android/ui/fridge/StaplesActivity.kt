@@ -254,13 +254,20 @@ class StaplesActivity : AppCompatActivity() {
                     setPadding(0, 0, 0, dp(2))
                 })
             }
+            val photoMeta = resources.getQuantityString(R.plurals.staple_photo_count, s.images.size, s.images.size)
+            val linkCount = s.purchaseLinks.orEmpty().size
+            val metaLine = if (linkCount > 0) {
+                "$photoMeta · ${getString(R.string.staple_purchase_link_inline_count, linkCount)}"
+            } else {
+                photoMeta
+            }
             text.addView(
                 Ui.text(
                     this,
-                    resources.getQuantityString(R.plurals.staple_photo_count, s.images.size, s.images.size),
+                    metaLine,
                     12f
                 ).apply {
-                    setTextColor(Ui.muted)
+                    setTextColor(if (linkCount > 0) Ui.blue else Ui.muted)
                     setPadding(0, 0, 0, 0)
                 }
             )
@@ -295,6 +302,11 @@ class StaplesActivity : AppCompatActivity() {
 
     private fun itemActions(s: KitchenStaple) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
+        s.purchaseLinks.orEmpty().firstOrNull()?.let { firstLink ->
+            actions.add(getString(R.string.staple_purchase_link_open) to {
+                openPurchaseUrl(firstLink.url)
+            })
+        }
         actions.add(getString(R.string.staple_stock) to {
             startActivity(Intent(this, AddIngredientActivity::class.java).putExtra("staple_id", s.id))
         })
@@ -624,6 +636,101 @@ class StaplesActivity : AppCompatActivity() {
         )
         root.addView(infoCard)
 
+        // 2.5 外卖 / 店铺 / 网购链接卡（可一键跳转购买或复制链接）
+        val linksCard = Ui.card(this)
+        linksCard.addView(
+            Ui.text(this, getString(R.string.staple_purchase_links_title), 13f, true).apply {
+                setTextColor(Ui.primaryDark)
+                setPadding(0, 0, 0, dp(2))
+            }
+        )
+        linksCard.addView(
+            Ui.text(this, getString(R.string.staple_purchase_links_desc), 11.5f).apply {
+                setTextColor(Ui.muted)
+                setPadding(0, 0, 0, dp(8))
+            }
+        )
+        val links = s.purchaseLinks.orEmpty().filter { it.url.isNotBlank() }
+        if (links.isEmpty()) {
+            linksCard.addView(
+                Ui.text(this, getString(R.string.staple_purchase_links_empty), 14.5f).apply {
+                    setTextColor(Ui.muted)
+                }
+            )
+        } else {
+            links.forEachIndexed { idx, lk ->
+                val platform = LinkPlatform.fromUrl(lk.url)
+                val badgeText = lk.source?.takeIf { it.isNotBlank() } ?: platform.label
+                val itemBox = Ui.box(this, 0).apply {
+                    setPadding(dp(11), dp(9), dp(11), dp(9))
+                    background = GradientDrawable().apply {
+                        setColor(Ui.surfaceAlt)
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), Ui.outlineSoft)
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { openPurchaseUrl(lk.url) }
+                }
+                val topRow = Ui.row(this)
+                topRow.addView(
+                    Ui.text(this, "🏪 " + lk.title.ifBlank { lk.url }, 14.5f, true).apply {
+                        setTextColor(Ui.ink)
+                        setPadding(0, 0, dp(6), 0)
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+                topRow.addView(
+                    Ui.text(this, badgeText, 11f, true).apply {
+                        setTextColor(Color.WHITE)
+                        setPadding(dp(8), dp(2), dp(8), dp(2))
+                        background = GradientDrawable().apply {
+                            setColor(platform.background.toInt())
+                            cornerRadius = dp(10).toFloat()
+                        }
+                    }
+                )
+                itemBox.addView(topRow)
+                if (!lk.notes.isNullOrBlank()) {
+                    itemBox.addView(
+                        Ui.text(this, lk.notes, 12.5f).apply {
+                            setTextColor(Ui.ink)
+                            setPadding(0, dp(4), 0, 0)
+                        }
+                    )
+                }
+                itemBox.addView(
+                    Ui.text(this, lk.url, 11.5f).apply {
+                        setTextColor(Ui.muted)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.MIDDLE
+                        setPadding(0, dp(3), 0, dp(6))
+                    }
+                )
+                val actionRow = Ui.row(this)
+                actionRow.addView(
+                    Ui.pillButton(this, getString(R.string.staple_purchase_link_open)) {
+                        openPurchaseUrl(lk.url)
+                    },
+                    LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+                )
+                actionRow.addView(
+                    Ui.pillButton(this, getString(R.string.staple_purchase_link_copy)) {
+                        copyPurchaseUrl(lk.url)
+                    },
+                    LinearLayout.LayoutParams(-2, -2)
+                )
+                itemBox.addView(actionRow)
+                linksCard.addView(
+                    itemBox,
+                    LinearLayout.LayoutParams(-1, -2).apply {
+                        if (idx < links.lastIndex) bottomMargin = dp(8)
+                    }
+                )
+            }
+        }
+        root.addView(linksCard)
+
         // 3. 包装与实物照片卡（完整比例展示瓶身/包装，支持点击全屏看大图）
         if (s.images.isNotEmpty()) {
             val photoCard = Ui.card(this)
@@ -807,6 +914,97 @@ class StaplesActivity : AppCompatActivity() {
         }
         root.addView(formCard)
 
+        // 外卖 / 店铺 / 网购链接编辑区块
+        val linksEditCard = Ui.card(this)
+        linksEditCard.addView(
+            Ui.text(this, getString(R.string.staple_purchase_links_opt), 13.5f, true).apply {
+                setTextColor(Ui.primaryDark)
+                setPadding(0, 0, 0, dp(2))
+            }
+        )
+        linksEditCard.addView(
+            Ui.text(this, getString(R.string.staple_purchase_links_desc), 12f).apply {
+                setTextColor(Ui.muted)
+                setPadding(0, 0, 0, dp(8))
+            }
+        )
+        val currentLinks = s.purchaseLinks.orEmpty()
+        currentLinks.forEachIndexed { idx, lk ->
+            val platform = LinkPlatform.fromUrl(lk.url)
+            val badge = lk.source?.takeIf { it.isNotBlank() } ?: platform.label
+            val rowCard = Ui.box(this, 0).apply {
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Ui.surfaceAlt)
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), Ui.outlineSoft)
+                }
+            }
+            val headRow = Ui.row(this)
+            headRow.addView(
+                Ui.text(this, "🏪 ${lk.title.ifBlank { lk.url }}", 14f, true).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            headRow.addView(
+                Ui.text(this, badge, 11f, true).apply {
+                    setTextColor(Ui.primaryDark)
+                    setPadding(dp(6), dp(1), dp(6), dp(1))
+                    background = GradientDrawable().apply {
+                        setColor(Ui.pale)
+                        cornerRadius = dp(8).toFloat()
+                    }
+                }
+            )
+            rowCard.addView(headRow)
+            if (!lk.notes.isNullOrBlank()) {
+                rowCard.addView(
+                    Ui.text(this, lk.notes, 12f).apply {
+                        setTextColor(Ui.muted)
+                        setPadding(0, dp(2), 0, 0)
+                    }
+                )
+            }
+            rowCard.addView(
+                Ui.text(this, lk.url, 11.5f).apply {
+                    setTextColor(Ui.muted)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.MIDDLE
+                    setPadding(0, dp(2), 0, dp(6))
+                }
+            )
+            val btnRow = Ui.row(this)
+            btnRow.addView(
+                Ui.pillButton(this, getString(R.string.edit)) {
+                    showPurchaseLinkDialog(idx)
+                },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+            )
+            btnRow.addView(
+                Ui.pillButton(this, getString(R.string.staple_purchase_link_remove)) {
+                    val updated = model!!.purchaseLinks.orEmpty().filterIndexed { j, _ -> j != idx }
+                    model = model!!.copy(purchaseLinks = updated)
+                    persist()
+                    editor()
+                }.apply { setTextColor(Color.rgb(179, 38, 30)) },
+                LinearLayout.LayoutParams(-2, -2)
+            )
+            rowCard.addView(btnRow)
+            linksEditCard.addView(rowCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        if (currentLinks.size < 20) {
+            linksEditCard.addView(
+                Ui.button(this, "＋ " + getString(R.string.staple_purchase_link_add)) {
+                    showPurchaseLinkDialog(-1)
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(-1, -2)
+                }
+            )
+        }
+        root.addView(linksEditCard)
+
         // 照片区块
         val photoCard = Ui.card(this)
         photoCard.addView(
@@ -853,7 +1051,8 @@ class StaplesActivity : AppCompatActivity() {
                     return@button
                 }
                 runTask {
-                    model = Ui.data(api.saveStaple(model!!))
+                    val payload = model!!.copy(purchaseLinks = model!!.purchaseLinks.orEmpty())
+                    model = Ui.data(api.saveStaple(payload))
                     DraftWrites.clear(account, draftKey)
                     detail()
                 }
@@ -929,5 +1128,103 @@ class StaplesActivity : AppCompatActivity() {
         dialog.setOnDismissListener { job?.cancel() }
         dialog.show()
         searchNow("")
+    }
+
+    private fun extractPurchaseUrlAndTitle(raw: String): Pair<String?, String?> {
+        val text = raw.trim()
+        if (text.isEmpty()) return null to null
+        val match = Regex("https?://[^\\s<>\"，。！？；（）]+", RegexOption.IGNORE_CASE).find(text) ?: return null to null
+        val cleanUrl = match.value.trimEnd('.', ',', '!', ';', ':', '）', ')')
+        val uri = runCatching { java.net.URI(cleanUrl) }.getOrNull() ?: return null to null
+        if (uri.scheme?.lowercase() !in listOf("http", "https") || uri.host.isNullOrBlank()) {
+            return null to null
+        }
+        val remainder = text.replace(match.value, " ")
+            .replace(Regex("[【】\\[\\]「」]"), " ")
+            .lines()
+            .map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.contains("复制") && !it.contains("打开") }
+            ?.take(120)
+        return cleanUrl to remainder
+    }
+
+    private fun showPurchaseLinkDialog(editIndex: Int) {
+        val curList = model?.purchaseLinks.orEmpty()
+        if (editIndex < 0 && curList.size >= 20) {
+            Toast.makeText(this, R.string.staple_purchase_link_limit, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val existing = curList.getOrNull(editIndex)
+        val box = Ui.box(this)
+        val urlInput = Ui.field(this, getString(R.string.staple_purchase_link_url_hint), existing?.url.orEmpty(), true).apply {
+            minLines = 2
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1500))
+        }
+        val titleInput = Ui.field(this, getString(R.string.staple_purchase_link_title_hint), existing?.title.orEmpty()).apply {
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        val notesInput = Ui.field(this, getString(R.string.staple_purchase_link_notes_hint), existing?.notes.orEmpty(), true).apply {
+            minLines = 2
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+        }
+        box.addView(Ui.text(this, getString(R.string.staple_purchase_link_url_label), 13.5f, true))
+        box.addView(urlInput)
+        box.addView(Ui.text(this, getString(R.string.staple_purchase_link_title_label), 13.5f, true).apply { setPadding(0, dp(8), 0, 0) })
+        box.addView(titleInput)
+        box.addView(Ui.text(this, getString(R.string.staple_purchase_link_notes_label), 13.5f, true).apply { setPadding(0, dp(8), 0, 0) })
+        box.addView(notesInput)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (editIndex >= 0) R.string.staple_purchase_link_edit else R.string.staple_purchase_link_add)
+            .setView(Ui.scroll(this, box))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val (cleanUrl, extractedTitle) = extractPurchaseUrlAndTitle(urlInput.text?.toString().orEmpty())
+                if (cleanUrl == null) {
+                    urlInput.error = getString(R.string.restaurant_link_url_invalid)
+                    return@setOnClickListener
+                }
+                val platform = LinkPlatform.fromUrl(cleanUrl)
+                val typedTitle = titleInput.text?.toString().orEmpty().trim()
+                val baseName = model?.name.orEmpty().trim()
+                val finalTitle = when {
+                    typedTitle.isNotEmpty() -> typedTitle.take(200)
+                    !extractedTitle.isNullOrBlank() -> extractedTitle
+                    platform != LinkPlatform.WEB && baseName.isNotEmpty() -> "${platform.label} · $baseName"
+                    baseName.isNotEmpty() -> baseName
+                    else -> platform.label
+                }
+                val newLink = StaplePurchaseLink(
+                    title = finalTitle,
+                    url = cleanUrl,
+                    source = platform.label,
+                    notes = notesInput.text?.toString().orEmpty().trim().takeIf { it.isNotEmpty() }
+                )
+                val next = curList.toMutableList()
+                if (editIndex in next.indices) next[editIndex] = newLink else next.add(newLink)
+                model = model!!.copy(purchaseLinks = next)
+                persist()
+                dialog.dismiss()
+                editor()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun openPurchaseUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (e: Exception) {
+            copyPurchaseUrl(url)
+        }
+    }
+
+    private fun copyPurchaseUrl(url: String) {
+        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("purchase_link", url))
+        Toast.makeText(this, R.string.staple_purchase_link_copied, Toast.LENGTH_SHORT).show()
     }
 }

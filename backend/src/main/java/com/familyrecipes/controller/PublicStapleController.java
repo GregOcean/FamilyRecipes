@@ -29,8 +29,17 @@ class PublicStapleRestController {
   @GetMapping("/public/staples/{token}/images/{index}")
   public ResponseEntity<Resource> image(@PathVariable String token, @PathVariable int index) {
     Path path = service.image(token, index);
+    String lower = path.getFileName() == null ? "" : path.getFileName().toString().toLowerCase();
+    MediaType type =
+        lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+            ? MediaType.IMAGE_JPEG
+            : lower.endsWith(".gif")
+                ? MediaType.IMAGE_GIF
+                : lower.endsWith(".webp")
+                    ? MediaType.parseMediaType("image/webp")
+                    : MediaType.IMAGE_PNG;
     return ResponseEntity.ok()
-        .contentType(MediaType.IMAGE_PNG)
+        .contentType(type)
         .header("X-Content-Type-Options", "nosniff")
         .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
         .body(new FileSystemResource(path));

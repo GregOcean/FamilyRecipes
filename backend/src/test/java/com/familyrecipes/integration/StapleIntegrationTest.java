@@ -17,9 +17,9 @@ class StapleIntegrationTest {
  long user,kitchen,other,otherKitchen;
  long user(){db.update("INSERT INTO user(email,password,username) VALUES(?,?,?)",UUID.randomUUID()+"@test.example","irrelevant",UUID.randomUUID().toString());return db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);}
  @BeforeEach void setup(){user=user();other=user();kitchen=kitchens.list(user).get(0).getId();otherKitchen=kitchens.list(other).get(0).getId();}
- StapleService.Staple create(){return service.save(new StapleService.Staple(null,kitchen,"辣酱","品牌 200g","蒸鱼使用",null,List.of("https://example.com/sauce.jpg"),true),user);}
+ StapleService.Staple create(){return service.save(StapleService.Staple.of(null,kitchen,"辣酱","品牌 200g","蒸鱼使用",null,List.of("https://example.com/sauce.jpg"),true),user);}
  @Test void permanentKitchenItemRequiresImagesAndMembership(){
-  assertThrows(ApiException.class,()->service.save(new StapleService.Staple(null,kitchen,"酱","","",null,List.of(),true),user));
+  assertThrows(ApiException.class,()->service.save(StapleService.Staple.of(null,kitchen,"酱","","",null,List.of(),true),user));
   var s=create();assertEquals(1,service.list(kitchen,user).size());assertThrows(ApiException.class,()->service.get(s.id(),other));assertThrows(ApiException.class,()->service.list(kitchen,other));
   assertTrue(media.references(s.images().get(0))>0);assertTrue(media.stapleReferences(s.images().get(0),user)>0);assertEquals(0,media.stapleReferences(s.images().get(0),other));
   service.delete(s.id(),user);assertTrue(service.list(kitchen,user).isEmpty());assertThrows(ApiException.class,()->service.get(s.id(),user));
@@ -42,7 +42,7 @@ class StapleIntegrationTest {
   db.update("INSERT INTO group_member(group_id,user_id,role) VALUES(?,?,'member')",group,user);
   String client=UUID.randomUUID().toString();var m=service.share(s.id(),group,user,client);assertTrue(m.getContent().contains(s.images().get(0)));assertEquals(m.getId(),service.share(s.id(),group,user,client).getId());
   assertFalse(service.get(s.id(),other).editable());assertTrue(media.stapleReferences(s.images().get(0),other)>0);
-  assertThrows(ApiException.class,()->service.delete(s.id(),other));assertThrows(ApiException.class,()->service.save(new StapleService.Staple(s.id(),otherKitchen,"bad","","",null,s.images(),true),other));
+  assertThrows(ApiException.class,()->service.delete(s.id(),other));assertThrows(ApiException.class,()->service.save(StapleService.Staple.of(s.id(),otherKitchen,"bad","","",null,s.images(),true),other));
   var copy=service.copy(s.id(),otherKitchen,other);assertNotEquals(s.id(),copy.id());assertTrue(copy.editable());assertEquals(s.images(),copy.images());
  }
 }
